@@ -24,6 +24,11 @@ import java.util.Objects;
 public class Complex implements Serializable, Cloneable {
 
     /**
+     * Exponent used to compute the square root of a complex number.
+     */
+    private static final double SQRT_EXPONENT = 0.5;
+
+    /**
      * Real part of the complex number.
      */
     private double real;
@@ -111,12 +116,12 @@ public class Complex implements Serializable, Cloneable {
     /**
      * Sets both real and imaginary parts of this complex number.
      *
-     * @param real      Real part.
-     * @param imaginary Imaginary part.
+     * @param realPart      Real part.
+     * @param imaginaryPart Imaginary part.
      */
-    public void setRealAndImaginary(final double real, final double imaginary) {
-        this.real = real;
-        this.imaginary = imaginary;
+    public void setRealAndImaginary(final double realPart, final double imaginaryPart) {
+        this.real = realPart;
+        this.imaginary = imaginaryPart;
     }
 
     /**
@@ -185,7 +190,7 @@ public class Complex implements Serializable, Cloneable {
 
     /**
      * Adds this instance with provided complex value and stores the result
-     * in provided instance
+     * in provided instance.
      *
      * @param other  Complex to be added to current instance.
      * @param result Complex instance where result is stored.
@@ -209,7 +214,7 @@ public class Complex implements Serializable, Cloneable {
     }
 
     /**
-     * Adds provided complex into this instance
+     * Adds provided complex into this instance.
      *
      * @param other Complex to be added to current instance.
      */
@@ -231,7 +236,7 @@ public class Complex implements Serializable, Cloneable {
 
     /**
      * Subtracts provided instance from this instance and returns the result
-     * as a new instance
+     * as a new instance.
      *
      * @param other Complex to be subtracted from current instance.
      * @return Result of subtraction.
@@ -355,7 +360,7 @@ public class Complex implements Serializable, Cloneable {
     }
 
     /**
-     * Multiplies this instance by provided scalar
+     * Multiplies this instance by provided scalar.
      *
      * @param scalar Value to multiply this instance by.
      */
@@ -388,7 +393,7 @@ public class Complex implements Serializable, Cloneable {
     }
 
     /**
-     * Computes the power of this instance by provided exponent
+     * Computes the power of this instance by provided exponent.
      *
      * @param exponent Exponent to power this instance by.
      */
@@ -403,7 +408,7 @@ public class Complex implements Serializable, Cloneable {
      * @param result Complex where squared root is stored.
      */
     public void sqrt(final Complex result) {
-        pow(0.5, result);
+        pow(SQRT_EXPONENT, result);
     }
 
     /**
@@ -419,7 +424,7 @@ public class Complex implements Serializable, Cloneable {
     }
 
     /**
-     * Computes the squared root of this instance
+     * Computes the squared root of this instance.
      */
     public void sqrt() {
         sqrt(this);

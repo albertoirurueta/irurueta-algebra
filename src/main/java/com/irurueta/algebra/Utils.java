@@ -37,14 +37,84 @@ public class Utils {
     public static final double DEFAULT_ORTHOGONAL_THRESHOLD = 1e-12;
 
     /**
-     * Constant defining machine precision
+     * Constant defining machine precision.
      */
     public static final double EPSILON = 1e-12;
 
     /**
-     * Constant defining minimum allowed threshold
+     * Constant defining minimum allowed threshold.
      */
     public static final double MIN_THRESHOLD = 0.0;
+
+    /**
+     * Length of 3D vectors and size of the square skew-symmetric matrices.
+     */
+    private static final int VECTOR_LENGTH = 3;
+
+    /**
+     * Row index within the skew matrix jacobian.
+     */
+    private static final int IDX_5 = 5;
+
+    /**
+     * Row index within the skew matrix jacobian.
+     */
+    private static final int IDX_7 = 7;
+
+    /**
+     * Row index within the skew matrix jacobian.
+     */
+    private static final int IDX_6 = 6;
+
+    /**
+     * Row index within the skew matrix jacobian.
+     */
+    private static final int IDX_3 = 3;
+
+    /**
+     * Number of rows of the jacobian of a skew-symmetric matrix.
+     */
+    private static final int SKEW_JACOBIAN_ROWS = 9;
+
+    /**
+     * Number of columns of the jacobian of a skew-symmetric matrix.
+     */
+    private static final int SKEW_JACOBIAN_COLUMNS = 3;
+
+    /**
+     * Error message used when a skew-symmetric matrix jacobian has a wrong size.
+     */
+    private static final String JACOBIAN_9X3_MESSAGE = "jacobian must be 9x3";
+
+    /**
+     * Error message used when the jacobian of the first vector has a wrong size.
+     */
+    private static final String JACOBIAN_V1_MESSAGE = "if provided jacobian of v1 is not 3x3";
+
+    /**
+     * Error message used when the jacobian of the second vector has a wrong size.
+     */
+    private static final String JACOBIAN_V2_MESSAGE = "if provided jacobian of v2 is not 3x3";
+
+    /**
+     * Error message used when a matrix is not square.
+     */
+    private static final String MATRIX_NOT_SQUARE_MESSAGE = "matrix must be square";
+
+    /**
+     * Error message used when a position is not lower than the number of rows.
+     */
+    private static final String POS_TOO_LARGE_MESSAGE = "pos must be lower than rows";
+
+    /**
+     * Error message used when a position is zero.
+     */
+    private static final String POS_ZERO_MESSAGE = "pos must be greater than 0";
+
+    /**
+     * Error message used when dot product operands have wrong sizes.
+     */
+    private static final String DOT_OPERANDS_MESSAGE = "first operand must be 1xN, and second operand must be Nx1";
 
     /**
      * Constructor.
@@ -423,7 +493,7 @@ public class Utils {
             // resize result matrix
             result.resize(columns, rows);
         }
-        Utils.solve(m, Matrix.identity(rows, rows), result);
+        solve(m, Matrix.identity(rows, rows), result);
     }
 
     /**
@@ -442,7 +512,7 @@ public class Utils {
     public static Matrix inverse(final Matrix m) throws WrongSizeException, RankDeficientMatrixException,
             DecomposerException {
         final var rows = m.getRows();
-        return Utils.solve(m, Matrix.identity(rows, rows));
+        return solve(m, Matrix.identity(rows, rows));
     }
 
     /**
@@ -464,7 +534,7 @@ public class Utils {
             // resize result matrix
             result.resize(array.length, array.length);
         }
-        Utils.solve(Matrix.newFromArray(array, true), Matrix.identity(array.length, array.length), result);
+        solve(Matrix.newFromArray(array, true), Matrix.identity(array.length, array.length), result);
     }
 
     /**
@@ -482,7 +552,7 @@ public class Utils {
             RankDeficientMatrixException, DecomposerException {
         final var length = array.length;
         final var identity = Matrix.identity(length, length);
-        return Utils.solve(Matrix.newFromArray(array, true), identity);
+        return solve(Matrix.newFromArray(array, true), identity);
     }
 
     /**
@@ -502,7 +572,7 @@ public class Utils {
      * to the inverse.
      * Also notice that pseudo-inverse can be used to solve overdetermined
      * systems of linear equations with least minimum square error (LMSE).
-     * Finally, notice that Utils.inverse(Matrix) also can return a
+     * Finally, notice that inverse(Matrix) also can return a
      * pseudo-inverse, however, this method since it uses SVD decomposition is
      * numerically more stable at the expense of being computationally more
      * expensive.
@@ -550,7 +620,7 @@ public class Utils {
      * Computes Moore-Penrose pseudo-inverse of provided array considering it as
      * a column matrix.
      *
-     * @param array Input array
+     * @param array Input array.
      * @return More-Penrose pseudo-inverse
      * @throws DecomposerException Exception thrown if matrix cannot be
      *                             inverted, usually because matrix contains numerically unstable values
@@ -558,32 +628,7 @@ public class Utils {
      * @see #pseudoInverse(Matrix)
      */
     public static Matrix pseudoInverse(final double[] array) throws DecomposerException {
-        final var decomposer = new SingularValueDecomposer(Matrix.newFromArray(array, true));
-        try {
-            decomposer.decompose();
-            final var u = decomposer.getU();
-            final var v = decomposer.getV();
-            final var s = decomposer.getSingularValues();
-            final var rows = array.length;
-            final var cols = 1;
-            final var threshold = EPSILON * Math.max(rows, cols) * s[0];
-            final var invW = new Matrix(cols, cols);
-            invW.initialize(0.0);
-            double value;
-            for (var n = 0; n < cols; n++) {
-                value = s[n];
-                if (value > threshold) {
-                    invW.setElementAt(n, n, 1.0 / value);
-                }
-            }
-            // V * invW * U', where U' is transposed of U
-            u.transpose();
-            return v.multiplyAndReturnNew(invW.multiplyAndReturnNew(u));
-        } catch (final DecomposerException e) {
-            throw e;
-        } catch (final Exception e) {
-            throw new DecomposerException(e);
-        }
+        return pseudoInverse(Matrix.newFromArray(array, true));
     }
 
     /**
@@ -612,12 +657,12 @@ public class Utils {
      *                            have length equal to 3.
      */
     public static void skewMatrix(final double[] array, final Matrix result) throws WrongSizeException {
-        if (array.length != 3) {
+        if (array.length != VECTOR_LENGTH) {
             throw new WrongSizeException("array length must be 3");
         }
 
-        if (result.getRows() != 3 || result.getColumns() != 3) {
-            result.resize(3, 3);
+        if (result.getRows() != VECTOR_LENGTH || result.getColumns() != VECTOR_LENGTH) {
+            result.resize(VECTOR_LENGTH, VECTOR_LENGTH);
         }
         result.initialize(0.0);
 
@@ -658,23 +703,11 @@ public class Utils {
      */
     public static void skewMatrix(final double[] array, final Matrix result, final Matrix jacobian)
             throws WrongSizeException {
-        if (jacobian != null && (jacobian.getRows() != 9 || jacobian.getColumns() != 3)) {
-            throw new WrongSizeException("jacobian must be 9x3");
-        }
+        checkSkewJacobianSize(jacobian);
 
         skewMatrix(array, result);
 
-        if (jacobian != null) {
-            jacobian.initialize(0.0);
-            jacobian.setElementAt(5, 0, 1.0);
-            jacobian.setElementAt(7, 0, -1.0);
-
-            jacobian.setElementAt(2, 1, -1.0);
-            jacobian.setElementAt(6, 1, 1.0);
-
-            jacobian.setElementAt(1, 2, 1.0);
-            jacobian.setElementAt(3, 2, -1.0);
-        }
+        fillSkewJacobian(jacobian);
     }
 
     /**
@@ -701,13 +734,13 @@ public class Utils {
      *                            have length equal to 3.
      */
     public static Matrix skewMatrix(final double[] array) throws WrongSizeException {
-        final var sk = new Matrix(3, 3);
+        final var sk = new Matrix(VECTOR_LENGTH, VECTOR_LENGTH);
         skewMatrix(array, sk);
         return sk;
     }
 
     /**
-     * Internal method to compute skew matrix
+     * Internal method to compute skew matrix.
      *
      * @param m          Matrix of size 3x1 or 1x3 that will be used to compute the
      *                   skew-symmetric matrix.
@@ -718,9 +751,9 @@ public class Utils {
      */
     private static void internalSkewMatrix(
             final Matrix m, final Matrix result, final boolean columnwise) throws WrongSizeException {
-        if (result.getRows() != 3 || result.getColumns() != 3) {
+        if (result.getRows() != VECTOR_LENGTH || result.getColumns() != VECTOR_LENGTH) {
             // resize result
-            result.resize(3, 3);
+            result.resize(VECTOR_LENGTH, VECTOR_LENGTH);
         }
 
         result.initialize(0.0);
@@ -761,9 +794,9 @@ public class Utils {
      */
     public static void skewMatrix(final Matrix m, final Matrix result) throws WrongSizeException {
         boolean columnwise;
-        if (m.getRows() == 3 && m.getColumns() == 1) {
+        if (m.getRows() == VECTOR_LENGTH && m.getColumns() == 1) {
             columnwise = false;
-        } else if (m.getRows() == 1 && m.getColumns() == 3) {
+        } else if (m.getRows() == 1 && m.getColumns() == VECTOR_LENGTH) {
             columnwise = true;
         } else {
             throw new WrongSizeException("m matrix must be 3x1 or 1x3");
@@ -801,23 +834,11 @@ public class Utils {
      */
     public static void skewMatrix(final Matrix m, final Matrix result, final Matrix jacobian)
             throws WrongSizeException {
-        if (jacobian != null && (jacobian.getRows() != 9 || jacobian.getColumns() != 3)) {
-            throw new WrongSizeException("jacobian must be 9x3");
-        }
+        checkSkewJacobianSize(jacobian);
 
         skewMatrix(m, result);
 
-        if (jacobian != null) {
-            jacobian.initialize(0.0);
-            jacobian.setElementAt(5, 0, 1.0);
-            jacobian.setElementAt(7, 0, -1.0);
-
-            jacobian.setElementAt(2, 1, -1.0);
-            jacobian.setElementAt(6, 1, 1.0);
-
-            jacobian.setElementAt(1, 2, 1.0);
-            jacobian.setElementAt(3, 2, -1.0);
-        }
+        fillSkewJacobian(jacobian);
     }
 
     /**
@@ -846,15 +867,15 @@ public class Utils {
      */
     public static Matrix skewMatrix(final Matrix m) throws WrongSizeException {
         boolean columnwise;
-        if (m.getRows() == 3 && m.getColumns() == 1) {
+        if (m.getRows() == VECTOR_LENGTH && m.getColumns() == 1) {
             columnwise = false;
-        } else if (m.getRows() == 1 && m.getColumns() == 3) {
+        } else if (m.getRows() == 1 && m.getColumns() == VECTOR_LENGTH) {
             columnwise = true;
         } else {
             throw new WrongSizeException();
         }
 
-        final var sk = new Matrix(3, 3);
+        final var sk = new Matrix(VECTOR_LENGTH, VECTOR_LENGTH);
         internalSkewMatrix(m, sk, columnwise);
         return sk;
     }
@@ -890,11 +911,11 @@ public class Utils {
             final double[] v1, final double[] v2, final double[] result,
             final Matrix jacobian1, final Matrix jacobian2) throws WrongSizeException {
 
-        if (jacobian1 != null && (jacobian1.getRows() != 3 || jacobian1.getColumns() != 3)) {
-            throw new WrongSizeException("if provided jacobian of v1 is not 3x3");
+        if (jacobian1 != null && (jacobian1.getRows() != VECTOR_LENGTH || jacobian1.getColumns() != VECTOR_LENGTH)) {
+            throw new WrongSizeException(JACOBIAN_V1_MESSAGE);
         }
-        if (jacobian2 != null && (jacobian2.getRows() != 3 || jacobian2.getColumns() != 3)) {
-            throw new WrongSizeException("if provided jacobian of v2 is not 3x3");
+        if (jacobian2 != null && (jacobian2.getRows() != VECTOR_LENGTH || jacobian2.getColumns() != VECTOR_LENGTH)) {
+            throw new WrongSizeException(JACOBIAN_V2_MESSAGE);
         }
 
         crossProduct(v1, v2, result);
@@ -936,11 +957,11 @@ public class Utils {
      */
     public static void crossProduct(final double[] v1, final double[] v2, final double[] result)
             throws WrongSizeException {
-        if (v1.length != 3 || v2.length != 3 || result.length != 3) {
+        if (v1.length != VECTOR_LENGTH || v2.length != VECTOR_LENGTH || result.length != VECTOR_LENGTH) {
             throw new WrongSizeException("v1, v2 and result must have length 3");
         }
 
-        final var skm = Utils.skewMatrix(v1);
+        final var skm = skewMatrix(v1);
         skm.multiply(Matrix.newFromArray(v2));
 
         final var buffer = skm.getBuffer();
@@ -972,11 +993,11 @@ public class Utils {
      * @see #Utils  for more information.
      */
     public static double[] crossProduct(final double[] v1, final double[] v2) throws WrongSizeException {
-        if (v1.length != 3 || v2.length != 3) {
+        if (v1.length != VECTOR_LENGTH || v2.length != VECTOR_LENGTH) {
             throw new WrongSizeException("v1, v2 must have length 3");
         }
 
-        final var skm = Utils.skewMatrix(v1);
+        final var skm = skewMatrix(v1);
         skm.multiply(Matrix.newFromArray(v2));
 
         return skm.toArray();
@@ -1011,11 +1032,11 @@ public class Utils {
             final double[] v1, final double[] v2, final Matrix jacobian1, final Matrix jacobian2)
             throws WrongSizeException {
 
-        if (jacobian1 != null && (jacobian1.getRows() != 3 || jacobian1.getColumns() != 3)) {
-            throw new WrongSizeException("if provided jacobian of v1 is not 3x3");
+        if (jacobian1 != null && (jacobian1.getRows() != VECTOR_LENGTH || jacobian1.getColumns() != VECTOR_LENGTH)) {
+            throw new WrongSizeException(JACOBIAN_V1_MESSAGE);
         }
-        if (jacobian2 != null && (jacobian2.getRows() != 3 || jacobian2.getColumns() != 3)) {
-            throw new WrongSizeException("if provided jacobian of v2 is not 3x3");
+        if (jacobian2 != null && (jacobian2.getRows() != VECTOR_LENGTH || jacobian2.getColumns() != VECTOR_LENGTH)) {
+            throw new WrongSizeException(JACOBIAN_V2_MESSAGE);
         }
 
         if (jacobian1 != null) {
@@ -1060,10 +1081,10 @@ public class Utils {
      * @see Utils#skewMatrix(Matrix)  for more information.
      */
     public static void crossProduct(final double[] v, final Matrix m, final Matrix result) throws WrongSizeException {
-        if (v.length != 3 || m.getColumns() != 3) {
+        if (v.length != VECTOR_LENGTH || m.getColumns() != VECTOR_LENGTH) {
             throw new WrongSizeException();
         }
-        Utils.skewMatrix(v).multiply(m, result);
+        skewMatrix(v).multiply(m, result);
     }
 
     /**
@@ -1094,11 +1115,11 @@ public class Utils {
      * @see Utils#skewMatrix(Matrix)  for more information.
      */
     public static Matrix crossProduct(final double[] v, final Matrix m) throws WrongSizeException {
-        if (v.length != 3 || m.getColumns() != 3) {
+        if (v.length != VECTOR_LENGTH || m.getColumns() != VECTOR_LENGTH) {
             throw new WrongSizeException();
         }
 
-        final var skm = Utils.skewMatrix(v);
+        final var skm = skewMatrix(v);
         skm.multiply(m);
 
         return skm;
@@ -1198,8 +1219,40 @@ public class Utils {
     }
 
     /**
+     * Checks that provided jacobian, if any, has the expected size for skew matrix computation.
+     *
+     * @param jacobian jacobian to be checked, can be null.
+     * @throws WrongSizeException if jacobian is not 9x3.
+     */
+    private static void checkSkewJacobianSize(final Matrix jacobian) throws WrongSizeException {
+        if (jacobian != null
+                && (jacobian.getRows() != SKEW_JACOBIAN_ROWS || jacobian.getColumns() != SKEW_JACOBIAN_COLUMNS)) {
+            throw new WrongSizeException(JACOBIAN_9X3_MESSAGE);
+        }
+    }
+
+    /**
+     * Fills the jacobian of the skew matrix, if provided.
+     *
+     * @param jacobian jacobian to be filled, can be null.
+     */
+    private static void fillSkewJacobian(final Matrix jacobian) {
+        if (jacobian != null) {
+            jacobian.initialize(0.0);
+            jacobian.setElementAt(IDX_5, 0, 1.0);
+            jacobian.setElementAt(IDX_7, 0, -1.0);
+
+            jacobian.setElementAt(2, 1, -1.0);
+            jacobian.setElementAt(IDX_6, 1, 1.0);
+
+            jacobian.setElementAt(1, 2, 1.0);
+            jacobian.setElementAt(IDX_3, 2, -1.0);
+        }
+    }
+
+    /**
      * Checks if the matrix is orthonormal (it is orthogonal and its Frobenius
-     * norm is one)
+     * norm is one).
      *
      * @param m         Input matrix
      * @param threshold Threshold value to determine if a matrix is orthonormal.
@@ -1208,12 +1261,12 @@ public class Utils {
      * @throws IllegalArgumentException Raised if provided threshold is negative
      */
     public static boolean isOrthonormal(final Matrix m, final double threshold) {
-        return isOrthogonal(m, threshold) && (Math.abs(Utils.normF(m) - 1.0) < threshold);
+        return isOrthogonal(m, threshold) && (Math.abs(normF(m) - 1.0) < threshold);
     }
 
     /**
      * Checks if the matrix is orthonormal up to DEFAULT_ORTHOGONAL_THRESHOLD
-     * (it is orthogonal and its Frobenius norm is one)
+     * (it is orthogonal and its Frobenius norm is one).
      *
      * @param m Input matrix
      * @return True if matrix is orthonormal, false otherwise.
@@ -1274,7 +1327,7 @@ public class Utils {
     public static double dotProduct(final Matrix firstOperand, final Matrix secondOperand) throws WrongSizeException {
         if (firstOperand.getColumns() != secondOperand.getRows() || firstOperand.getRows() != 1
                 || secondOperand.getColumns() != 1) {
-            throw new WrongSizeException("first operand must be 1xN, and second operand must be Nx1");
+            throw new WrongSizeException(DOT_OPERANDS_MESSAGE);
         }
 
         return dotProduct(firstOperand.getBuffer(), secondOperand.getBuffer());
@@ -1305,7 +1358,7 @@ public class Utils {
             final Matrix jacobianSecond) throws WrongSizeException {
         if (firstOperand.getColumns() != secondOperand.getRows() || firstOperand.getRows() != 1
                 || secondOperand.getColumns() != 1) {
-            throw new WrongSizeException("first operand must be 1xN, and second operand must be Nx1");
+            throw new WrongSizeException(DOT_OPERANDS_MESSAGE);
         }
 
         return dotProduct(firstOperand.getBuffer(), secondOperand.getBuffer(), jacobianFirst, jacobianSecond);
@@ -1360,21 +1413,23 @@ public class Utils {
      *                                      numerically unstable.
      * @see <a href="http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices">http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices</a>
      */
-    public static void schurc(final Matrix m, int pos, final boolean fromStart, final boolean sqrt, final Matrix result,
-                              final Matrix iA) throws DecomposerException, RankDeficientMatrixException {
+    public static void schurc(final Matrix m, final int pos, final boolean fromStart, final boolean sqrt,
+                              final Matrix result, final Matrix iA)
+            throws DecomposerException, RankDeficientMatrixException {
         final var rows = m.getRows();
         final var cols = m.getColumns();
         if (rows != cols) {
-            throw new IllegalArgumentException("matrix must be square");
+            throw new IllegalArgumentException(MATRIX_NOT_SQUARE_MESSAGE);
         }
         if (pos >= rows) {
-            throw new IllegalArgumentException("pos must be lower than rows");
+            throw new IllegalArgumentException(POS_TOO_LARGE_MESSAGE);
         }
         if (pos == 0) {
-            throw new IllegalArgumentException("pos must be greater than 0");
+            throw new IllegalArgumentException(POS_ZERO_MESSAGE);
         }
 
         try {
+            var blockPos = pos;
             final Matrix m2;
             if (fromStart) {
                 // if position is taken from origin, no reordering is needed
@@ -1401,7 +1456,7 @@ public class Utils {
                     }
                 }
 
-                pos = rows - pos;
+                blockPos = rows - pos;
             }
 
             final var decomposer = new CholeskyDecomposer(m2);
@@ -1413,21 +1468,22 @@ public class Utils {
             // s, which is the square root of Schur complement and is the result,
             // is an upper right matrix because it is a sub-matrix of r
             final var sizeMinus1 = rows - 1;
-            r.getSubmatrix(pos, pos, sizeMinus1, sizeMinus1, result);
+            r.getSubmatrix(blockPos, blockPos, sizeMinus1, sizeMinus1, result);
 
             if (!sqrt) {
                 // if the full version of the Schur complement is required
                 // we multiply by its transpose S = S'*S
                 final var transS = result.transposeAndReturnNew();
-                transS.multiply(result); //transS is now S'*S
+                // transS is now S'*S
+                transS.multiply(result);
                 result.copyFrom(transS);
             }
 
             if (iA != null) {
                 // minor of r is the square root of inverse block
-                final var posMinus1 = pos - 1;
+                final var posMinus1 = blockPos - 1;
                 r.getSubmatrix(0, 0, posMinus1, posMinus1, iA);
-                Utils.inverse(iA, iA);
+                inverse(iA, iA);
                 // to obtain full inverse block iA we need to multiply it by its
                 // transpose iA = iA * iA'
                 final var transiA = iA.transposeAndReturnNew();
@@ -1436,7 +1492,7 @@ public class Utils {
         } catch (final DecomposerException | RankDeficientMatrixException e) {
             // if matrix is numerically unstable or singular
             throw e;
-        } catch (final AlgebraException ignore) {
+        } catch (final AlgebraException ignored) {
             // Cholesky will not raise any other exception
         }
     }
@@ -1514,20 +1570,20 @@ public class Utils {
         final var rows = m.getRows();
         final var cols = m.getColumns();
         if (rows != cols) {
-            throw new IllegalArgumentException("matrix must be square");
+            throw new IllegalArgumentException(MATRIX_NOT_SQUARE_MESSAGE);
         }
         if (pos >= rows) {
-            throw new IllegalArgumentException("pos must be lower than rows");
+            throw new IllegalArgumentException(POS_TOO_LARGE_MESSAGE);
         }
         if (pos == 0) {
-            throw new IllegalArgumentException("pos must be greater than 0");
+            throw new IllegalArgumentException(POS_ZERO_MESSAGE);
         }
 
         final var size = fromStart ? pos : rows - pos;
         Matrix result = null;
         try {
             result = new Matrix(size, size);
-        } catch (final WrongSizeException ignore) {
+        } catch (final WrongSizeException ignored) {
             // never happens
         }
 
@@ -1602,7 +1658,7 @@ public class Utils {
                               final Matrix result) throws DecomposerException {
         try {
             schurc(m, pos, fromStart, sqrt, result, null);
-        } catch (final RankDeficientMatrixException ignore) {
+        } catch (final RankDeficientMatrixException ignored) {
             // if no iA is provided, this exception is never raised.
         }
     }
@@ -1627,7 +1683,7 @@ public class Utils {
             final Matrix m, final int pos, final boolean fromStart, final Matrix result) throws DecomposerException {
         try {
             schurc(m, pos, fromStart, result, null);
-        } catch (final RankDeficientMatrixException ignore) {
+        } catch (final RankDeficientMatrixException ignored) {
             // if no iA is provided, this exception is never raised.
         }
     }
@@ -1649,7 +1705,7 @@ public class Utils {
     public static void schurc(final Matrix m, final int pos, final Matrix result) throws DecomposerException {
         try {
             schurc(m, pos, result, null);
-        } catch (final RankDeficientMatrixException ignore) {
+        } catch (final RankDeficientMatrixException ignored) {
             // if no iA is provided, this exception is never raised.
         }
     }
@@ -1676,7 +1732,7 @@ public class Utils {
         Matrix result = null;
         try {
             result = schurcAndReturnNew(m, pos, fromStart, sqrt, null);
-        } catch (final RankDeficientMatrixException ignore) {
+        } catch (final RankDeficientMatrixException ignored) {
             // if no iA is provided, this exception is never raised.
         }
 
@@ -1703,7 +1759,7 @@ public class Utils {
         Matrix result = null;
         try {
             result = schurcAndReturnNew(m, pos, fromStart, null);
-        } catch (final RankDeficientMatrixException ignore) {
+        } catch (final RankDeficientMatrixException ignored) {
             // if no iA is provided, this exception is never raised.
         }
 
@@ -1727,7 +1783,7 @@ public class Utils {
         Matrix result = null;
         try {
             result = schurcAndReturnNew(m, pos, null);
-        } catch (final RankDeficientMatrixException ignore) {
+        } catch (final RankDeficientMatrixException ignored) {
             // if no iA is provided, this exception is never raised.
         }
 

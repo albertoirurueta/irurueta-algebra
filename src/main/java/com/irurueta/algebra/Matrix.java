@@ -17,7 +17,6 @@ package com.irurueta.algebra;
 
 import com.irurueta.statistics.GaussianRandomizer;
 import com.irurueta.statistics.UniformRandomizer;
-
 import java.io.Serializable;
 import java.util.Arrays;
 import java.util.Objects;
@@ -34,6 +33,11 @@ public class Matrix implements Serializable, Cloneable {
      * matrix. This can be useful when copying data to and from an array.
      */
     public static final boolean DEFAULT_USE_COLUMN_ORDER = true;
+
+    /**
+     * Constant defining one half, used to compute averages.
+     */
+    private static final double HALF = 0.5;
 
     /**
      * Number of matrix rows.
@@ -80,7 +84,7 @@ public class Matrix implements Serializable, Cloneable {
     public Matrix(final Matrix m) {
         try {
             internalResize(m.getRows(), m.getColumns());
-        } catch (final WrongSizeException ignore) {
+        } catch (final WrongSizeException ignored) {
             // never happens
         }
 
@@ -263,7 +267,7 @@ public class Matrix implements Serializable, Cloneable {
             // resets size and column index
             try {
                 output.resize(rows, columns);
-            } catch (final WrongSizeException ignore) {
+            } catch (final WrongSizeException ignored) {
                 // never happens
             }
         }
@@ -285,7 +289,7 @@ public class Matrix implements Serializable, Cloneable {
             // resets size and column index
             try {
                 resize(input.getRows(), input.getColumns());
-            } catch (final WrongSizeException ignore) {
+            } catch (final WrongSizeException ignored) {
                 // never happens
             }
         }
@@ -516,7 +520,7 @@ public class Matrix implements Serializable, Cloneable {
         if (result.rows != resultRows || result.columns != resultCols) {
             try {
                 result.resize(resultRows, resultCols);
-            } catch (final WrongSizeException ignore) {
+            } catch (final WrongSizeException ignored) {
                 // never thrown
             }
         }
@@ -538,7 +542,7 @@ public class Matrix implements Serializable, Cloneable {
         try {
             out = new Matrix(rows * other.rows, columns * other.columns);
             internalMultiplyKronecker(other, out);
-        } catch (final WrongSizeException ignore) {
+        } catch (final WrongSizeException ignored) {
             // never thrown
         }
         return out;
@@ -602,7 +606,7 @@ public class Matrix implements Serializable, Cloneable {
         try {
             out = new Matrix(rows, columns);
             multiplyByScalar(scalar, out);
-        } catch (final WrongSizeException ignore) {
+        } catch (final WrongSizeException ignored) {
             // never happens
         }
         return out;
@@ -726,9 +730,9 @@ public class Matrix implements Serializable, Cloneable {
      * current and provided instances and returns the result as a new instance.
      * Example:
      * Having matrices
-     * [1, 2, 3]		 [10, 11, 12]
-     * m1 =	[4, 5, 6]	m2 = [13, 14, 15]
-     * [7, 8, 9]		 [16, 17, 18]
+     * [1, 2, 3]   [10, 11, 12]
+     * m1 = [4, 5, 6] m2 = [13, 14, 15]
+     * [7, 8, 9]   [16, 17, 18]
      * Then their element by element product will be
      * [10,  22,  36 ]
      * m3 =    [52,  70,  90 ]
@@ -759,9 +763,9 @@ public class Matrix implements Serializable, Cloneable {
      * current and provided instances.
      * Example:
      * Having matrices
-     * [1, 2, 3]		 [10, 11, 12]
-     * m1 =	[4, 5, 6]	m2 = [13, 14, 15]
-     * [7, 8, 9]		 [16, 17, 18]
+     * [1, 2, 3]   [10, 11, 12]
+     * m1 = [4, 5, 6] m2 = [13, 14, 15]
+     * [7, 8, 9]   [16, 17, 18]
      * Then their element by element product will be
      * [10,  22,  36 ]
      * m3 =    [52,  70,  90 ]
@@ -795,7 +799,7 @@ public class Matrix implements Serializable, Cloneable {
         if (result.getRows() != columns || result.getColumns() != rows) {
             try {
                 result.resize(columns, rows);
-            } catch (final WrongSizeException ignore) {
+            } catch (final WrongSizeException ignored) {
                 // never happens
             }
         }
@@ -816,7 +820,7 @@ public class Matrix implements Serializable, Cloneable {
         try {
             out = new Matrix(columns, rows);
             internalTranspose(out);
-        } catch (final WrongSizeException ignore) {
+        } catch (final WrongSizeException ignored) {
             // never happens
         }
         return out;
@@ -852,7 +856,7 @@ public class Matrix implements Serializable, Cloneable {
     }
 
     /**
-     * Sets the contents of this matrix to provided value in all of its elements
+     * Sets the contents of this matrix to provided value in all of its elements.
      *
      * @param initValue Value to be set on all the elements of this matrix.
      */
@@ -865,27 +869,27 @@ public class Matrix implements Serializable, Cloneable {
      * Resizes current instance by removing its contents and resizing it to
      * provided size.
      *
-     * @param rows    Number of rows to be set
-     * @param columns Number of columns to be set
+     * @param numRows    Number of rows to be set
+     * @param numColumns Number of columns to be set
      * @throws WrongSizeException Exception raised if either rows or
      *                            columns is zero.
      */
-    public void resize(final int rows, final int columns) throws WrongSizeException {
-        internalResize(rows, columns);
+    public void resize(final int numRows, final int numColumns) throws WrongSizeException {
+        internalResize(numRows, numColumns);
     }
 
     /**
      * Resets current instance by removing its contents, resizing it to provided
      * size and setting all its elements to provided value.
      *
-     * @param rows      Number of rows to be set
-     * @param columns   Number of columns to be set
+     * @param numRows      Number of rows to be set
+     * @param numColumns   Number of columns to be set
      * @param initValue Value to be set in all of its elements
      * @throws WrongSizeException Exception raised if either rows or
      *                            columns is zero.
      */
-    public void reset(final int rows, final int columns, final double initValue) throws WrongSizeException {
-        internalResize(rows, columns);
+    public void reset(final int numRows, final int numColumns, final double initValue) throws WrongSizeException {
+        internalResize(numRows, numColumns);
         initialize(initValue);
     }
 
@@ -1010,7 +1014,7 @@ public class Matrix implements Serializable, Cloneable {
             // resize result
             try {
                 result.resize(subRows, subCols);
-            } catch (final WrongSizeException ignore) {
+            } catch (final WrongSizeException ignored) {
                 // never happens
             }
         }
@@ -1200,7 +1204,7 @@ public class Matrix implements Serializable, Cloneable {
 
     /**
      * Copies elements from provided sub-matrix into this matrix at provided
-     * location
+     * location.
      *
      * @param topLeftRow                 Top-left row index where sub-matrix copy starts
      * @param topLeftColumn              Top-left column index where sub-matrix copy starts
@@ -1221,6 +1225,7 @@ public class Matrix implements Serializable, Cloneable {
      *                                  top-left corners are indeed located below or at right side of
      *                                  bottom-right corners.
      */
+    @SuppressWarnings("checkstyle:ParameterNumber")
     public void setSubmatrix(
             final int topLeftRow, final int topLeftColumn, final int bottomRightRow, final int bottomRightColumn,
             final Matrix submatrix, final int submatrixTopLeftRow, final int submatrixTopLeftColumn,
@@ -1384,6 +1389,7 @@ public class Matrix implements Serializable, Cloneable {
      *                                  or if valuesStart and valuesEnd lie outside valid array positions or
      *                                  start is greater than end position.
      */
+    @SuppressWarnings("checkstyle:ParameterNumber")
     public void setSubmatrix(
             final int topLeftRow, final int topLeftColumn, final int bottomRightRow, final int bottomRightColumn,
             final double[] values, final int valuesStart, final int valuesEnd, final boolean isColumnOrder) {
@@ -1521,7 +1527,7 @@ public class Matrix implements Serializable, Cloneable {
     /**
      * Creates new matrix instance using provided size and containing uniformly
      * distributed random values with provided range and using provided random
-     * generator
+     * generator.
      *
      * @param rows     Number of rows of instantiated matrix
      * @param columns  Number of columns of instantiated matrix
@@ -1569,7 +1575,7 @@ public class Matrix implements Serializable, Cloneable {
 
     /**
      * Fills provided matrix with random Gaussian values with provided mean and
-     * standard deviation
+     * standard deviation.
      *
      * @param mean              Mean value of generated random values
      * @param standardDeviation Standard deviation of generated random values
@@ -1608,7 +1614,7 @@ public class Matrix implements Serializable, Cloneable {
     /**
      * Creates new matrix instance using provided size and containing
      * gaussian/normal distributed random values with provided median and
-     * standard deviation and using provided random generator
+     * standard deviation and using provided random generator.
      *
      * @param rows              Number of rows of instantiated matrix
      * @param columns           Number of columns of instantiated matrix
@@ -1666,7 +1672,7 @@ public class Matrix implements Serializable, Cloneable {
         try {
             out = new Matrix(diagonal.length, diagonal.length);
             diagonal(diagonal, out);
-        } catch (final WrongSizeException ignore) {
+        } catch (final WrongSizeException ignored) {
             // never happens
         }
 
@@ -1674,7 +1680,7 @@ public class Matrix implements Serializable, Cloneable {
     }
 
     /**
-     * Instantiates new matrix from array using DEFAULT_USE_COLUMN_ORDER
+     * Instantiates new matrix from array using DEFAULT_USE_COLUMN_ORDER.
      *
      * @param array Array used as source to copy values from
      * @return Returns matrix created from array
@@ -1684,7 +1690,7 @@ public class Matrix implements Serializable, Cloneable {
     }
 
     /**
-     * Instantiates new matrix from array using either column or row order
+     * Instantiates new matrix from array using either column or row order.
      *
      * @param array         Array used as source to copy values from
      * @param isColumnOrder True if column order must be used, false otherwise
@@ -1700,7 +1706,7 @@ public class Matrix implements Serializable, Cloneable {
                 m = new Matrix(1, array.length);
                 m.setSubmatrix(0, 0, 0, array.length - 1, array);
             }
-        } catch (final WrongSizeException ignore) {
+        } catch (final WrongSizeException ignored) {
             // never happens
         }
         return m;
@@ -1777,7 +1783,7 @@ public class Matrix implements Serializable, Cloneable {
                 pos2 = columnIndex[j] + i;
                 value2 = buffer[pos2];
 
-                avg = 0.5 * (value1 + value2);
+                avg = HALF * (value1 + value2);
                 result.buffer[pos1] = avg;
                 result.buffer[pos2] = avg;
             }
@@ -1953,28 +1959,28 @@ public class Matrix implements Serializable, Cloneable {
     /**
      * Method used internally to remove matrix contents and resizing it.
      *
-     * @param rows    Number of rows to be set
-     * @param columns Number of columns to be set.
+     * @param numRows    Number of rows to be set
+     * @param numColumns Number of columns to be set.
      * @throws WrongSizeException Exception raised if either rows or
      *                            columns is zero.
      */
-    private void internalResize(final int rows, final int columns) throws WrongSizeException {
-        if (rows == 0 || columns == 0) {
+    private void internalResize(final int numRows, final int numColumns) throws WrongSizeException {
+        if (numRows == 0 || numColumns == 0) {
             throw new WrongSizeException();
         }
 
-        this.rows = rows;
-        this.columns = columns;
+        this.rows = numRows;
+        this.columns = numColumns;
 
         // instantiate buffers of data
-        buffer = new double[rows * columns];
-        columnIndex = new int[columns];
+        buffer = new double[numRows * numColumns];
+        columnIndex = new int[numColumns];
 
         // initialize column index
         var counter = 0;
-        for (var i = 0; i < columns; i++) {
+        for (var i = 0; i < numColumns; i++) {
             columnIndex[i] = counter;
-            counter += rows;
+            counter += numRows;
         }
     }
 

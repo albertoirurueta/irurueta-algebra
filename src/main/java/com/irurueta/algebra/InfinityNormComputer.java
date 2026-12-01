@@ -79,18 +79,7 @@ public class InfinityNormComputer extends NormComputer {
      *                            length of array.
      */
     public static double norm(final double[] array, final Matrix jacobian) throws WrongSizeException {
-        if (jacobian != null && (jacobian.getRows() != 1 || jacobian.getColumns() != array.length)) {
-            throw new WrongSizeException();
-        }
-
-        final var norm = InfinityNormComputer.norm(array);
-
-        if (jacobian != null) {
-            jacobian.fromArray(array);
-            jacobian.multiplyByScalar(1.0 / norm);
-        }
-
-        return norm;
+        return normWithJacobian(array, jacobian, InfinityNormComputer::norm);
     }
 
     /**

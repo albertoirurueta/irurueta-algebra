@@ -47,12 +47,12 @@ public class LUDecomposer extends Decomposer {
     /**
      * Internal array containing pivotings after decomposition.
      */
-    int[] piv;
+    private int[] piv;
 
     /**
      * Member containing pivot sign after decomposition.
      */
-    int pivSign;
+    private int pivSign;
 
     /**
      * Constructor of this class.
@@ -75,7 +75,7 @@ public class LUDecomposer extends Decomposer {
     }
 
     /**
-     * Returns decomposer type corresponding to LU decomposition
+     * Returns decomposer type corresponding to LU decomposition.
      *
      * @return Decomposer type
      */
@@ -315,7 +315,7 @@ public class LUDecomposer extends Decomposer {
         if (pivottedL.getRows() != rows || pivottedL.getColumns() != columns) {
             try {
                 pivottedL.resize(rows, columns);
-            } catch (final WrongSizeException ignore) {
+            } catch (final WrongSizeException ignored) {
                 // never happens
             }
         }
@@ -361,7 +361,7 @@ public class LUDecomposer extends Decomposer {
         Matrix out = null;
         try {
             out = new Matrix(rows, columns);
-        } catch (final WrongSizeException ignore) {
+        } catch (final WrongSizeException ignored) {
             // never happens
         }
         getPivottedL(out);
@@ -396,7 +396,7 @@ public class LUDecomposer extends Decomposer {
         if (l.getRows() != rows || l.getColumns() != columns) {
             try {
                 l.resize(rows, columns);
-            } catch (final WrongSizeException ignore) {
+            } catch (final WrongSizeException ignored) {
                 // never happens
             }
         }
@@ -441,7 +441,7 @@ public class LUDecomposer extends Decomposer {
         Matrix out = null;
         try {
             out = new Matrix(rows, columns);
-        } catch (final WrongSizeException ignore) {
+        } catch (final WrongSizeException ignored) {
             //never happens
         }
         getL(out);
@@ -472,7 +472,7 @@ public class LUDecomposer extends Decomposer {
         if (u.getRows() != columns || u.getColumns() != columns) {
             try {
                 u.resize(columns, columns);
-            } catch (final WrongSizeException ignore) {
+            } catch (final WrongSizeException ignored) {
                 // never happens
             }
         }
@@ -510,7 +510,7 @@ public class LUDecomposer extends Decomposer {
         Matrix out = null;
         try {
             out = new Matrix(columns, columns);
-        } catch (final WrongSizeException ignore) {
+        } catch (final WrongSizeException ignored) {
             // never happens
         }
         getU(out);

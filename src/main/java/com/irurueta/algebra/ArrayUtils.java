@@ -389,8 +389,9 @@ public class ArrayUtils {
 
         final var result = new Complex[firstOperand.length];
         // initialize each element of result matrix
-        for (var i = 0; i < firstOperand.length; i++)
+        for (var i = 0; i < firstOperand.length; i++) {
             result[i] = firstOperand[i].addAndReturnNew(secondOperand[i]);
+        }
         return result;
     }
 
@@ -460,7 +461,7 @@ public class ArrayUtils {
 
     /**
      * Computes the dot product of provided arrays as the sum of the product
-     * of the elements of both arrays
+     * of the elements of both arrays.
      *
      * @param firstOperand  First operand
      * @param secondOperand Second operand
@@ -517,7 +518,7 @@ public class ArrayUtils {
                 } else {
                     jacobian.initialize(Double.MAX_VALUE);
                 }
-            } catch (final WrongSizeException ignore) {
+            } catch (final WrongSizeException ignored) {
                 // never thrown
             }
         }
