@@ -49,7 +49,7 @@ public abstract class NormComputer {
      * @param m Matrix being used for norm computation.
      * @return Norm of provided matrix.
      */
-    public abstract double getNorm(final Matrix m);
+    public abstract double getNorm(Matrix m);
 
     /**
      * Computes norm of provided array.
@@ -57,7 +57,7 @@ public abstract class NormComputer {
      * @param array Array being used for norm computation.
      * @return Norm of provided vector.
      */
-    public abstract double getNorm(final double[] array);
+    public abstract double getNorm(double[] array);
 
     /**
      * Computes norm of provided array and stores the jacobian into provided
@@ -108,5 +108,31 @@ public abstract class NormComputer {
      */
     public static NormComputer create() {
         return create(DEFAULT_NORM_TYPE);
+    }
+
+    /**
+     * Computes norm of provided array using provided function and stores the jacobian into provided instance.
+     *
+     * @param array    array being used for norm computation.
+     * @param jacobian instance where jacobian will be stored. Must be 1xN, where N is length of array.
+     * @param norm     function computing the norm of an array.
+     * @return norm of provided vector.
+     * @throws WrongSizeException if provided jacobian is not 1xN, where N is length of array.
+     */
+    static double normWithJacobian(
+            final double[] array, final Matrix jacobian, final java.util.function.ToDoubleFunction<double[]> norm)
+            throws WrongSizeException {
+        if (jacobian != null && (jacobian.getRows() != 1 || jacobian.getColumns() != array.length)) {
+            throw new WrongSizeException();
+        }
+
+        final var result = norm.applyAsDouble(array);
+
+        if (jacobian != null) {
+            jacobian.fromArray(array);
+            jacobian.multiplyByScalar(1.0 / result);
+        }
+
+        return result;
     }
 }

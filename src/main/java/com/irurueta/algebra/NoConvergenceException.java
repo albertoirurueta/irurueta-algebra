@@ -16,7 +16,7 @@
 package com.irurueta.algebra;
 
 /**
- * Exception thrown if some decomposer algorithm cannot converge
+ * Exception thrown if some decomposer algorithm cannot converge.
  */
 public class NoConvergenceException extends DecomposerException {
 

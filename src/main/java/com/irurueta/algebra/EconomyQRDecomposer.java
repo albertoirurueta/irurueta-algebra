@@ -272,7 +272,7 @@ public class EconomyQRDecomposer extends Decomposer {
         if (h.getRows() != rows || h.getColumns() != columns) {
             try {
                 h.resize(rows, columns);
-            } catch (final WrongSizeException ignore) {
+            } catch (final WrongSizeException ignored) {
                 // never happens
             }
         }
@@ -303,7 +303,7 @@ public class EconomyQRDecomposer extends Decomposer {
         Matrix out = null;
         try {
             out = new Matrix(rows, columns);
-        } catch (final WrongSizeException ignore) {
+        } catch (final WrongSizeException ignored) {
             // never happens
         }
         getH(out);
@@ -332,7 +332,7 @@ public class EconomyQRDecomposer extends Decomposer {
         if (r.getRows() != columns || r.getColumns() != columns) {
             try {
                 r.resize(columns, columns);
-            } catch (final WrongSizeException ignore) {
+            } catch (final WrongSizeException ignored) {
                 // never happens
             }
         }
@@ -372,7 +372,7 @@ public class EconomyQRDecomposer extends Decomposer {
         Matrix out = null;
         try {
             out = new Matrix(columns, columns);
-        } catch (final WrongSizeException ignore) {
+        } catch (final WrongSizeException ignored) {
             // never happens
         }
         getR(out);
@@ -407,7 +407,7 @@ public class EconomyQRDecomposer extends Decomposer {
         if (q.getRows() != rows || q.getColumns() != columns) {
             try {
                 q.resize(rows, columns);
-            } catch (final WrongSizeException ignore) {
+            } catch (final WrongSizeException ignored) {
                 // never happens
             }
         }
@@ -546,21 +546,10 @@ public class EconomyQRDecomposer extends Decomposer {
 
         final var rows = inputMatrix.getRows();
         final var columns = inputMatrix.getColumns();
-        final var rowsB = b.getRows();
         final var colsB = b.getColumns();
         double s;
 
-        if (rowsB != rows) {
-            throw new WrongSizeException();
-        }
-
-        if (roundingError < MIN_ROUND_ERROR) {
-            throw new IllegalArgumentException();
-        }
-
-        if (rows < columns) {
-            throw new WrongSizeException();
-        }
+        QRSolver.checkSolveArguments(rows, columns, b.getRows(), roundingError, MIN_ROUND_ERROR);
         if (!isFullRank(roundingError)) {
             throw new RankDeficientMatrixException();
         }
@@ -596,10 +585,7 @@ public class EconomyQRDecomposer extends Decomposer {
 
         // Pick only first columns rows of X in case of overdetermined systems
         // (where rows > columns), otherwise rows == columns and we pick them all
-        if (result.getRows() != columns || result.getColumns() != colsB) {
-            // resize result
-            result.resize(columns, colsB);
-        }
+        QRSolver.resizeResultIfNeeded(result, columns, colsB);
         result.setSubmatrix(0, 0, columns - 1, colsB - 1, x,
                 0, 0, columns - 1,
                 colsB - 1);

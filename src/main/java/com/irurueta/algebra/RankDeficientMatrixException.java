@@ -20,7 +20,7 @@ package com.irurueta.algebra;
  */
 public class RankDeficientMatrixException extends AlgebraException {
     /**
-     * Constructor
+     * Constructor.
      */
     public RankDeficientMatrixException() {
         super();

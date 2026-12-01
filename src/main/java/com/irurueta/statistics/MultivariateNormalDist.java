@@ -16,7 +16,6 @@
 package com.irurueta.statistics;
 
 import com.irurueta.algebra.*;
-
 import java.util.Arrays;
 
 /**
@@ -24,6 +23,36 @@ import java.util.Arrays;
  * distributions.
  */
 public class MultivariateNormalDist {
+
+    /**
+     * Error message: number of dimensions must be greater than zero.
+     */
+    private static final String DIMENSIONS_MUST_BE_POSITIVE = "number of dimensions must be greater than zero";
+
+    /**
+     * Error message: covariance matrix must be square.
+     */
+    private static final String COVARIANCE_MUST_BE_SQUARE = "covariance matrix must be square";
+
+    /**
+     * Error message: length of point must be equal to the length of mean.
+     */
+    private static final String POINT_LENGTH_MUST_MATCH_MEAN = "length of point must be equal to the length of mean";
+
+    /**
+     * Error message: mean and covariance not provided or invalid.
+     */
+    private static final String MEAN_AND_COVARIANCE_NOT_PROVIDED = "mean and covariance not provided or invalid";
+
+    /**
+     * Error message: mean not defined.
+     */
+    private static final String MEAN_NOT_DEFINED = "mean not defined";
+
+    /**
+     * Exponent factor of the multivariate Gaussian density.
+     */
+    private static final double MINUS_HALF = -0.5;
 
     /**
      * Mean value of Gaussian distribution.
@@ -65,14 +94,14 @@ public class MultivariateNormalDist {
      */
     public MultivariateNormalDist(final int dims) {
         if (dims <= 0) {
-            throw new IllegalArgumentException("number of dimensions must be greater than zero");
+            throw new IllegalArgumentException(DIMENSIONS_MUST_BE_POSITIVE);
         }
 
         mu = new double[dims];
         try {
             cov = Matrix.identity(dims, dims);
         } catch (final WrongSizeException e) {
-            throw new IllegalArgumentException("number of dimensions must be greater than zero", e);
+            throw new IllegalArgumentException(DIMENSIONS_MUST_BE_POSITIVE, e);
         }
     }
 
@@ -136,15 +165,15 @@ public class MultivariateNormalDist {
      * Length of provided mean must be equal to the number of rows of provided
      * covariance, otherwise instance won't be ready.
      *
-     * @param mu mean of multivariate Gaussian distribution.
+     * @param mean mean of multivariate Gaussian distribution.
      * @throws IllegalArgumentException if provided array has a length smaller
      *                                  than 1.
      */
-    public void setMean(final double[] mu) {
-        if (mu.length == 0) {
+    public void setMean(final double[] mean) {
+        if (mean.length == 0) {
             throw new IllegalArgumentException("length of mean array must be greater than zero");
         }
-        this.mu = mu;
+        this.mu = mean;
     }
 
     /**
@@ -171,33 +200,33 @@ public class MultivariateNormalDist {
     /**
      * Sets covariance of this multivariate Gaussian distribution.
      *
-     * @param cov covariance of this multivariate Gaussian distribution.
+     * @param covariance covariance of this multivariate Gaussian distribution.
      * @throws InvalidCovarianceMatrixException if provided matrix is not valid
      *                                          (not square or symmetric positive definite).
      */
-    public void setCovariance(final Matrix cov) throws InvalidCovarianceMatrixException {
-        setCovariance(cov, true);
+    public void setCovariance(final Matrix covariance) throws InvalidCovarianceMatrixException {
+        setCovariance(covariance, true);
     }
 
     /**
      * Sets covariance of this multivariate Gaussian distribution.
      *
-     * @param cov                               covariance of this multivariate Gaussian distribution.
+     * @param covariance                               covariance of this multivariate Gaussian distribution.
      * @param validateSymmetricPositiveDefinite true if matrix must be
      *                                          validated to be positive definite, false to skip validation.
      * @throws InvalidCovarianceMatrixException if provided matrix is not
      *                                          valid (nor square or symmetric positive definite if validation is
      *                                          enabled).
      */
-    public void setCovariance(final Matrix cov, final boolean validateSymmetricPositiveDefinite)
+    public void setCovariance(final Matrix covariance, final boolean validateSymmetricPositiveDefinite)
             throws InvalidCovarianceMatrixException {
-        if (cov.getRows() != cov.getColumns()) {
-            throw new InvalidCovarianceMatrixException("covariance matrix must be square");
+        if (covariance.getRows() != covariance.getColumns()) {
+            throw new InvalidCovarianceMatrixException(COVARIANCE_MUST_BE_SQUARE);
         }
 
         try {
             if (validateSymmetricPositiveDefinite) {
-                final var decomposer = new CholeskyDecomposer(cov);
+                final var decomposer = new CholeskyDecomposer(covariance);
                 decomposer.decompose();
                 if (!decomposer.isSPD()) {
                     throw new InvalidCovarianceMatrixException(
@@ -205,20 +234,20 @@ public class MultivariateNormalDist {
                 }
             }
 
-            this.cov = new Matrix(cov);
+            this.cov = new Matrix(covariance);
             covBasis = null;
             variances = null;
         } catch (final AlgebraException e) {
-            throw new InvalidCovarianceMatrixException("covariance matrix must be square", e);
+            throw new InvalidCovarianceMatrixException(COVARIANCE_MUST_BE_SQUARE, e);
         }
     }
 
     /**
      * Sets mean and covariance of this multivariate Gaussian distribution.
      *
-     * @param mu  array containing mean. Must have the same number of rows as
+     * @param mean  array containing mean. Must have the same number of rows as
      *            provided covariance matrix
-     * @param cov matrix containing covariance. Must be square, symmetric
+     * @param covariance matrix containing covariance. Must be square, symmetric
      *            and positive definite (i.e. non-singular) and must have the same number
      *            of rows as provided mean.
      * @throws IllegalArgumentException         if provided mean array has length
@@ -227,17 +256,17 @@ public class MultivariateNormalDist {
      * @throws InvalidCovarianceMatrixException if provided covariance matrix is
      *                                          not square, symmetric and positive definite (i.e. non singular).
      */
-    public final void setMeanAndCovariance(final double[] mu, final Matrix cov)
+    public final void setMeanAndCovariance(final double[] mean, final Matrix covariance)
             throws InvalidCovarianceMatrixException {
-        setMeanAndCovariance(mu, cov, true);
+        setMeanAndCovariance(mean, covariance, true);
     }
 
     /**
      * Sets mean and covariance of this multivariate Gaussian distribution.
      *
-     * @param mu                                array containing mean. Must have the same number of rows as
+     * @param mean                                array containing mean. Must have the same number of rows as
      *                                          provided covariance matrix
-     * @param cov                               matrix containing covariance. Must be square, symmetric
+     * @param covariance                               matrix containing covariance. Must be square, symmetric
      *                                          and positive definite (i.e. non-singular) and must have the same number
      *                                          of rows as provided mean.
      * @param validateSymmetricPositiveDefinite true if matrix must be
@@ -249,14 +278,14 @@ public class MultivariateNormalDist {
      *                                          not square, symmetric and positive definite (i.e. non singular).
      */
     public final void setMeanAndCovariance(
-            final double[] mu, final Matrix cov, final boolean validateSymmetricPositiveDefinite)
+            final double[] mean, final Matrix covariance, final boolean validateSymmetricPositiveDefinite)
             throws InvalidCovarianceMatrixException {
-        if (mu.length != cov.getRows()) {
+        if (mean.length != covariance.getRows()) {
             throw new IllegalArgumentException("mean array length must be equal to covariance number of rows");
         }
 
-        setCovariance(cov, validateSymmetricPositiveDefinite);
-        setMean(mu);
+        setCovariance(covariance, validateSymmetricPositiveDefinite);
+        setMean(mean);
     }
 
     /**
@@ -336,18 +365,18 @@ public class MultivariateNormalDist {
 
         final var k = x.length;
         if (k != mu.length) {
-            throw new IllegalArgumentException("length of point must be equal to the length of mean");
+            throw new IllegalArgumentException(POINT_LENGTH_MUST_MATCH_MEAN);
         }
 
         var detCov = 0.0;
         try {
             detCov = Utils.det(cov);
-        } catch (final WrongSizeException ignore) {
+        } catch (final WrongSizeException ignored) {
             // never thrown
         }
 
-        final var factor = 1.0 / (Math.sqrt(Math.pow(2.0 * Math.PI, k) * detCov));
-        return factor * Math.exp(-0.5 * squaredMahalanobisDistance(x));
+        final var factor = 1.0 / Math.sqrt(Math.pow(2.0 * Math.PI, k) * detCov);
+        return factor * Math.exp(MINUS_HALF * squaredMahalanobisDistance(x));
     }
 
     /**
@@ -378,7 +407,7 @@ public class MultivariateNormalDist {
 
         final var k = x.length;
         if (k != mu.length) {
-            throw new IllegalArgumentException("length of point must be equal to the length of mean");
+            throw new IllegalArgumentException(POINT_LENGTH_MUST_MATCH_MEAN);
         }
 
         var p = 1.0;
@@ -398,7 +427,7 @@ public class MultivariateNormalDist {
 
         } catch (final DecomposerException e) {
             throw e;
-        } catch (final AlgebraException ignore) {
+        } catch (final AlgebraException ignored) {
             // never thrown
         }
 
@@ -469,7 +498,7 @@ public class MultivariateNormalDist {
     public void invcdf(final double[] p, final double[] result, final Matrix basis) throws NotReadyException,
             DecomposerException {
         if (!isReady()) {
-            throw new NotReadyException("mean and covariance not provided or invalid");
+            throw new NotReadyException(MEAN_AND_COVARIANCE_NOT_PROVIDED);
         }
 
         final var k = p.length;
@@ -501,7 +530,7 @@ public class MultivariateNormalDist {
             }
         } catch (final DecomposerException e) {
             throw e;
-        } catch (final AlgebraException ignore) {
+        } catch (final AlgebraException ignored) {
             // never thrown
         }
     }
@@ -529,7 +558,7 @@ public class MultivariateNormalDist {
      */
     public double[] invcdf(final double[] p, final Matrix basis) throws NotReadyException, DecomposerException {
         if (mu == null) {
-            throw new NotReadyException("mean not defined");
+            throw new NotReadyException(MEAN_NOT_DEFINED);
         }
 
         final var result = new double[mu.length];
@@ -615,7 +644,7 @@ public class MultivariateNormalDist {
         }
 
         if (!isReady()) {
-            throw new NotReadyException("mean and covariance not provided or invalid");
+            throw new NotReadyException(MEAN_AND_COVARIANCE_NOT_PROVIDED);
         }
 
         final var k = result.length;
@@ -654,7 +683,7 @@ public class MultivariateNormalDist {
      */
     public double[] invcdf(final double p, final Matrix basis) throws NotReadyException, DecomposerException {
         if (mu == null) {
-            throw new NotReadyException("mean not defined");
+            throw new NotReadyException(MEAN_NOT_DEFINED);
         }
 
         final var result = new double[mu.length];
@@ -748,7 +777,7 @@ public class MultivariateNormalDist {
             transDiffMatrix.multiply(invCov);
             transDiffMatrix.multiply(diffMatrix);
 
-        } catch (final WrongSizeException ignore) {
+        } catch (final WrongSizeException ignored) {
             // never thrown
         }
 
@@ -888,7 +917,7 @@ public class MultivariateNormalDist {
                                  final MultivariateNormalDist result) throws WrongSizeException {
         try {
             propagate(evaluator, dist.getMean(), dist.getCovariance(), result);
-        } catch (final InvalidCovarianceMatrixException ignore) {
+        } catch (final InvalidCovarianceMatrixException ignored) {
             // never thrown
         }
     }
@@ -956,14 +985,14 @@ public class MultivariateNormalDist {
      */
     public interface JacobianEvaluator {
         /**
-         * Evaluates multivariate point
+         * Evaluates multivariate point.
          *
          * @param x        array containing multivariate point where function is
          *                 evaluated.
          * @param y        result of evaluating multivariate point.
          * @param jacobian jacobian of multivariate function at point x.
          */
-        void evaluate(final double[] x, final double[] y, final Matrix jacobian);
+        void evaluate(double[] x, double[] y, Matrix jacobian);
 
         /**
          * Number of variables in output of evaluated function. This is equal

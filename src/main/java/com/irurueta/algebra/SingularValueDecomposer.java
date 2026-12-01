@@ -52,6 +52,16 @@ public class SingularValueDecomposer extends Decomposer {
     public static final double EPS = 1e-12;
 
     /**
+     * Factor applied to the machine precision to compute the default negligible singular value threshold.
+     */
+    private static final double THRESHOLD_FACTOR = 0.5;
+
+    /**
+     * Increment factor used by the Shell sort of singular values.
+     */
+    private static final int SORT_INCREMENT_FACTOR = 3;
+
+    /**
      * Internal storage of U.
      */
     private Matrix u;
@@ -229,13 +239,13 @@ public class SingularValueDecomposer extends Decomposer {
         w = new double[n];
         try {
             v = new Matrix(n, n);
-        } catch (final WrongSizeException ignore) {
+        } catch (final WrongSizeException ignored) {
             // never happens
         }
         try {
             internalDecompose();
             reorder();
-            setNegligibleSingularValueThreshold(0.5 * Math.sqrt(m + n + 1.0) * w[0] * eps);
+            setNegligibleSingularValueThreshold(THRESHOLD_FACTOR * Math.sqrt(m + n + 1.0) * w[0] * eps);
             locked = false;
         } catch (final DecomposerException e) {
             u = v = null;
@@ -267,23 +277,23 @@ public class SingularValueDecomposer extends Decomposer {
      * maximum number of iterations, a DecomposerException will be thrown when
      * calling decompose();
      *
-     * @param maxIters Maximum number of iterations to obtain convergence of
-     *                 singular values. Provided value must be 1 or greater, otherwise an
-     *                 IllegalArgumentException will be thrown.
+     * @param maxIterations Maximum number of iterations to obtain convergence of
+     *                      singular values. Provided value must be 1 or greater, otherwise an
+     *                      IllegalArgumentException will be thrown.
      * @throws LockedException          Exception thrown if attempting to call this
      *                                  method while this instance remains locked.
      * @throws IllegalArgumentException Exception thrown if provided value
-     *                                  for maxIters is out of valid range of values.
+     *                                  for maxIterations is out of valid range of values.
      */
-    public void setMaxIterations(final int maxIters) throws LockedException {
+    public void setMaxIterations(final int maxIterations) throws LockedException {
         if (isLocked()) {
             throw new LockedException();
         }
-        if (maxIters < MIN_ITERS) {
+        if (maxIterations < MIN_ITERS) {
             throw new IllegalArgumentException();
         }
 
-        this.maxIters = maxIters;
+        this.maxIters = maxIterations;
     }
 
     /**
@@ -1375,7 +1385,7 @@ public class SingularValueDecomposer extends Decomposer {
                     for (s = 0.0, k = l; k < m; k++) {
                         s += u.getElementAt(k, i) * u.getElementAt(k, j);
                     }
-                    f = (s / u.getElementAt(i, i)) * g;
+                    f = s / u.getElementAt(i, i) * g;
                     for (k = i; k < m; k++) {
                         u.setElementAt(k, j, u.getElementAt(k, j) + f * u.getElementAt(k, i));
                     }
@@ -1531,11 +1541,11 @@ public class SingularValueDecomposer extends Decomposer {
         final var sv = new double[n];
 
         do {
-            inc *= 3;
+            inc *= SORT_INCREMENT_FACTOR;
             inc++;
         } while (inc <= n);
         do {
-            inc /= 3;
+            inc /= SORT_INCREMENT_FACTOR;
             for (i = inc; i < n; i++) {
                 sw = w[i];
                 for (k = 0; k < m; k++) {
@@ -1625,9 +1635,9 @@ public class SingularValueDecomposer extends Decomposer {
         final var absb = Math.abs(b);
 
         if (absa > absb) {
-            return absa * Math.sqrt(1.0 + (absb / absa) * (absb / absa));
+            return absa * Math.sqrt(1.0 + absb / absa * (absb / absa));
         } else {
-            return (absb == 0.0 ? 0.0 : absb * Math.sqrt(1.0 + (absa / absb) * (absa / absb)));
+            return absb == 0.0 ? 0.0 : absb * Math.sqrt(1.0 + absa / absb * (absa / absb));
         }
     }
 
@@ -1663,7 +1673,7 @@ public class SingularValueDecomposer extends Decomposer {
         if (range.getRows() != rows || range.getColumns() != rank) {
             try {
                 range.resize(rows, rank);
-            } catch (final WrongSizeException ignore) {
+            } catch (final WrongSizeException ignored) {
                 // never happens
             }
         }
@@ -1695,7 +1705,7 @@ public class SingularValueDecomposer extends Decomposer {
         if (nullspace.getRows() != columns || nullspace.getColumns() != nullity) {
             try {
                 nullspace.resize(columns, nullity);
-            } catch (final WrongSizeException ignore) {
+            } catch (final WrongSizeException ignored) {
                 // never happens
             }
         }
