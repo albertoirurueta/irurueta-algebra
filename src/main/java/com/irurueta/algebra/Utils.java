@@ -37,6 +37,12 @@ public class Utils {
     public static final double DEFAULT_ORTHOGONAL_THRESHOLD = 1e-12;
 
     /**
+     * Constant defining the default threshold to determine whether a matrix is
+     * upper or lower triangular.
+     */
+    public static final double DEFAULT_TRIANGULAR_THRESHOLD = 1e-12;
+
+    /**
      * Constant defining machine precision.
      */
     public static final double EPSILON = 1e-12;
@@ -1216,6 +1222,96 @@ public class Utils {
      */
     public static boolean isOrthogonal(final Matrix m) {
         return isOrthogonal(m, DEFAULT_ORTHOGONAL_THRESHOLD);
+    }
+
+    /**
+     * Checks if the matrix is upper triangular (all the elements strictly below
+     * the main diagonal are zero or close to zero). Upper triangular matrices
+     * must be square.
+     *
+     * @param m         Input matrix.
+     * @param threshold Threshold value to determine if the elements below the
+     *                  diagonal are zero. This value is typically zero or close
+     *                  to zero.
+     * @return True if matrix is upper triangular, false otherwise.
+     * @throws IllegalArgumentException Raised if provided threshold is negative.
+     */
+    public static boolean isUpperTriangular(final Matrix m, final double threshold) {
+
+        if (threshold < MIN_THRESHOLD) {
+            throw new IllegalArgumentException();
+        }
+
+        final var length = m.getRows();
+        if (length != m.getColumns()) {
+            return false;
+        }
+
+        for (var j = 0; j < length; j++) {
+            for (var i = j + 1; i < length; i++) {
+                if (Math.abs(m.getElementAt(i, j)) > threshold) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Checks if the matrix is upper triangular (all the elements strictly below
+     * the main diagonal are zero or close to zero). DEFAULT_TRIANGULAR_THRESHOLD
+     * is used as threshold. Upper triangular matrices must be square.
+     *
+     * @param m Input matrix.
+     * @return True if matrix is upper triangular, false otherwise.
+     */
+    public static boolean isUpperTriangular(final Matrix m) {
+        return isUpperTriangular(m, DEFAULT_TRIANGULAR_THRESHOLD);
+    }
+
+    /**
+     * Checks if the matrix is lower triangular (all the elements strictly above
+     * the main diagonal are zero or close to zero). Lower triangular matrices
+     * must be square.
+     *
+     * @param m         Input matrix.
+     * @param threshold Threshold value to determine if the elements above the
+     *                  diagonal are zero. This value is typically zero or close
+     *                  to zero.
+     * @return True if matrix is lower triangular, false otherwise.
+     * @throws IllegalArgumentException Raised if provided threshold is negative.
+     */
+    public static boolean isLowerTriangular(final Matrix m, final double threshold) {
+
+        if (threshold < MIN_THRESHOLD) {
+            throw new IllegalArgumentException();
+        }
+
+        final var length = m.getRows();
+        if (length != m.getColumns()) {
+            return false;
+        }
+
+        for (var j = 0; j < length; j++) {
+            for (var i = j + 1; i < length; i++) {
+                if (Math.abs(m.getElementAt(j, i)) > threshold) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Checks if the matrix is lower triangular (all the elements strictly above
+     * the main diagonal are zero or close to zero). DEFAULT_TRIANGULAR_THRESHOLD
+     * is used as threshold. Lower triangular matrices must be square.
+     *
+     * @param m Input matrix.
+     * @return True if matrix is lower triangular, false otherwise.
+     */
+    public static boolean isLowerTriangular(final Matrix m) {
+        return isLowerTriangular(m, DEFAULT_TRIANGULAR_THRESHOLD);
     }
 
     /**

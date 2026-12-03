@@ -30,6 +30,8 @@ class UtilsTest {
     private static final int MAX_COLUMNS = 50;
     private static final int MIN_LENGTH = 1;
     private static final int MAX_LENGTH = 100;
+    private static final int MIN_TRIANGULAR_SIZE = 2;
+    private static final double NON_ZERO_VALUE = 1.0;
 
     private static final double ROUND_ERROR = 1e-3;
     private static final double BIG_ROUND_ERROR = 1.0;
@@ -776,6 +778,214 @@ class UtilsTest {
         final var m2 = new Matrix(rows, rows + 1);
         assertThrows(IllegalArgumentException.class, () -> Utils.isOrthogonal(m2, -ABSOLUTE_ERROR));
         assertThrows(IllegalArgumentException.class, () -> Utils.isOrthonormal(m2, -ABSOLUTE_ERROR));
+    }
+
+    /**
+     * Checks that upper triangular detection works for upper triangular, diagonal, full, non-square and
+     * boundary-valued matrices, and that invalid thresholds are rejected.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void testIsUpperTriangular() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+
+        for (var t = 0; t < TIMES; t++) {
+            final var size = randomizer.nextInt(MIN_TRIANGULAR_SIZE, MAX_ROWS);
+
+            // random upper triangular matrix (zeros below the diagonal)
+            final var upper = Matrix.createWithUniformRandomValues(size, size, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+            for (var j = 0; j < size; j++) {
+                for (var i = j + 1; i < size; i++) {
+                    upper.setElementAt(i, j, 0.0);
+                }
+            }
+
+            assertTrue(Utils.isUpperTriangular(upper));
+            assertTrue(Utils.isUpperTriangular(upper, ABSOLUTE_ERROR));
+            assertTrue(Utils.isUpperTriangular(upper, 0.0));
+
+            // an upper triangular matrix with a non-zero element above the diagonal is not lower triangular
+            upper.setElementAt(0, size - 1, NON_ZERO_VALUE);
+            assertTrue(Utils.isUpperTriangular(upper));
+            assertFalse(Utils.isLowerTriangular(upper));
+            assertFalse(Utils.isLowerTriangular(upper, ABSOLUTE_ERROR));
+
+            // a lower triangular matrix with a non-zero upper part is not upper triangular
+            final var lower = Matrix.createWithUniformRandomValues(size, size, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+            for (var j = 0; j < size; j++) {
+                for (var i = j + 1; i < size; i++) {
+                    lower.setElementAt(j, i, 0.0);
+                }
+            }
+            lower.setElementAt(size - 1, 0, NON_ZERO_VALUE);
+            lower.setElementAt(0, size - 1, NON_ZERO_VALUE);
+            assertFalse(Utils.isUpperTriangular(lower));
+            assertFalse(Utils.isUpperTriangular(lower, ABSOLUTE_ERROR));
+
+            // diagonal matrix is upper triangular
+            final var diagonalValues = new double[size];
+            randomizer.fill(diagonalValues, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+            final var diagonal = Matrix.diagonal(diagonalValues);
+            assertTrue(Utils.isUpperTriangular(diagonal));
+            assertTrue(Utils.isUpperTriangular(diagonal, ABSOLUTE_ERROR));
+
+            // full matrix is not upper triangular (element below the diagonal is explicitly non-zero)
+            final var full = Matrix.createWithUniformRandomValues(size, size, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+            full.setElementAt(size - 1, 0, NON_ZERO_VALUE);
+            assertFalse(Utils.isUpperTriangular(full));
+            assertFalse(Utils.isUpperTriangular(full, ABSOLUTE_ERROR));
+
+            // value just inside the threshold, exactly equal to it and just outside of it
+            final var m = new Matrix(size, size);
+            m.setElementAt(size - 1, 0, ABSOLUTE_ERROR / 2.0);
+            assertTrue(Utils.isUpperTriangular(m, ABSOLUTE_ERROR));
+            m.setElementAt(size - 1, 0, -ABSOLUTE_ERROR / 2.0);
+            assertTrue(Utils.isUpperTriangular(m, ABSOLUTE_ERROR));
+            m.setElementAt(size - 1, 0, ABSOLUTE_ERROR);
+            assertTrue(Utils.isUpperTriangular(m, ABSOLUTE_ERROR));
+            m.setElementAt(size - 1, 0, ABSOLUTE_ERROR * 2.0);
+            assertFalse(Utils.isUpperTriangular(m, ABSOLUTE_ERROR));
+            m.setElementAt(size - 1, 0, -ABSOLUTE_ERROR * 2.0);
+            assertFalse(Utils.isUpperTriangular(m, ABSOLUTE_ERROR));
+
+            // a large enough threshold accepts a full matrix
+            assertTrue(Utils.isUpperTriangular(full, MAX_RANDOM_VALUE));
+
+            // values above the diagonal do not affect upper triangular detection
+            final var m1 = new Matrix(size, size);
+            m1.setElementAt(0, size - 1, NON_ZERO_VALUE);
+            assertTrue(Utils.isUpperTriangular(m1));
+
+            // default threshold
+            final var m2 = new Matrix(size, size);
+            m2.setElementAt(size - 1, 0, Utils.DEFAULT_TRIANGULAR_THRESHOLD / 2.0);
+            assertTrue(Utils.isUpperTriangular(m2));
+            m2.setElementAt(size - 1, 0, Utils.DEFAULT_TRIANGULAR_THRESHOLD * 2.0);
+            assertFalse(Utils.isUpperTriangular(m2));
+
+            // non-square matrices are never upper triangular
+            final var moreColumns = new Matrix(size, size + 1);
+            assertFalse(Utils.isUpperTriangular(moreColumns));
+            assertFalse(Utils.isUpperTriangular(moreColumns, ABSOLUTE_ERROR));
+            final var moreRows = new Matrix(size + 1, size);
+            assertFalse(Utils.isUpperTriangular(moreRows));
+            assertFalse(Utils.isUpperTriangular(moreRows, ABSOLUTE_ERROR));
+        }
+
+        // a 1x1 matrix is upper (and lower) triangular
+        final var single = new Matrix(1, 1);
+        single.setElementAt(0, 0, NON_ZERO_VALUE);
+        assertTrue(Utils.isUpperTriangular(single));
+        assertTrue(Utils.isUpperTriangular(single, ABSOLUTE_ERROR));
+        assertTrue(Utils.isLowerTriangular(single));
+        assertTrue(Utils.isLowerTriangular(single, ABSOLUTE_ERROR));
+
+        // Force IllegalArgumentException (by setting negative threshold)
+        final var m3 = new Matrix(MIN_TRIANGULAR_SIZE, MIN_TRIANGULAR_SIZE);
+        assertThrows(IllegalArgumentException.class, () -> Utils.isUpperTriangular(m3, -ABSOLUTE_ERROR));
+        final var m4 = new Matrix(MIN_TRIANGULAR_SIZE, MIN_TRIANGULAR_SIZE + 1);
+        assertThrows(IllegalArgumentException.class, () -> Utils.isUpperTriangular(m4, -ABSOLUTE_ERROR));
+    }
+
+    /**
+     * Checks that lower triangular detection works for lower triangular, diagonal, full, non-square and
+     * boundary-valued matrices, and that invalid thresholds are rejected.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void testIsLowerTriangular() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+
+        for (var t = 0; t < TIMES; t++) {
+            final var size = randomizer.nextInt(MIN_TRIANGULAR_SIZE, MAX_ROWS);
+
+            // random lower triangular matrix (zeros above the diagonal)
+            final var lower = Matrix.createWithUniformRandomValues(size, size, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+            for (var j = 0; j < size; j++) {
+                for (var i = j + 1; i < size; i++) {
+                    lower.setElementAt(j, i, 0.0);
+                }
+            }
+
+            assertTrue(Utils.isLowerTriangular(lower));
+            assertTrue(Utils.isLowerTriangular(lower, ABSOLUTE_ERROR));
+            assertTrue(Utils.isLowerTriangular(lower, 0.0));
+
+            // a lower triangular matrix with a non-zero element below the diagonal is not upper triangular
+            lower.setElementAt(size - 1, 0, NON_ZERO_VALUE);
+            assertTrue(Utils.isLowerTriangular(lower));
+            assertFalse(Utils.isUpperTriangular(lower));
+            assertFalse(Utils.isUpperTriangular(lower, ABSOLUTE_ERROR));
+
+            // an upper triangular matrix with a non-zero upper part is not lower triangular
+            final var upper = Matrix.createWithUniformRandomValues(size, size, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+            for (var j = 0; j < size; j++) {
+                for (var i = j + 1; i < size; i++) {
+                    upper.setElementAt(i, j, 0.0);
+                }
+            }
+            upper.setElementAt(0, size - 1, NON_ZERO_VALUE);
+            upper.setElementAt(size - 1, 0, NON_ZERO_VALUE);
+            assertFalse(Utils.isLowerTriangular(upper));
+            assertFalse(Utils.isLowerTriangular(upper, ABSOLUTE_ERROR));
+
+            // diagonal matrix is lower triangular
+            final var diagonalValues = new double[size];
+            randomizer.fill(diagonalValues, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+            final var diagonal = Matrix.diagonal(diagonalValues);
+            assertTrue(Utils.isLowerTriangular(diagonal));
+            assertTrue(Utils.isLowerTriangular(diagonal, ABSOLUTE_ERROR));
+
+            // full matrix is not lower triangular (element above the diagonal is explicitly non-zero)
+            final var full = Matrix.createWithUniformRandomValues(size, size, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+            full.setElementAt(0, size - 1, NON_ZERO_VALUE);
+            assertFalse(Utils.isLowerTriangular(full));
+            assertFalse(Utils.isLowerTriangular(full, ABSOLUTE_ERROR));
+
+            // value just inside the threshold, exactly equal to it and just outside of it
+            final var m = new Matrix(size, size);
+            m.setElementAt(0, size - 1, ABSOLUTE_ERROR / 2.0);
+            assertTrue(Utils.isLowerTriangular(m, ABSOLUTE_ERROR));
+            m.setElementAt(0, size - 1, -ABSOLUTE_ERROR / 2.0);
+            assertTrue(Utils.isLowerTriangular(m, ABSOLUTE_ERROR));
+            m.setElementAt(0, size - 1, ABSOLUTE_ERROR);
+            assertTrue(Utils.isLowerTriangular(m, ABSOLUTE_ERROR));
+            m.setElementAt(0, size - 1, ABSOLUTE_ERROR * 2.0);
+            assertFalse(Utils.isLowerTriangular(m, ABSOLUTE_ERROR));
+            m.setElementAt(0, size - 1, -ABSOLUTE_ERROR * 2.0);
+            assertFalse(Utils.isLowerTriangular(m, ABSOLUTE_ERROR));
+
+            // a large enough threshold accepts a full matrix
+            assertTrue(Utils.isLowerTriangular(full, MAX_RANDOM_VALUE));
+
+            // values below the diagonal do not affect lower triangular detection
+            final var m1 = new Matrix(size, size);
+            m1.setElementAt(size - 1, 0, NON_ZERO_VALUE);
+            assertTrue(Utils.isLowerTriangular(m1));
+
+            // default threshold
+            final var m2 = new Matrix(size, size);
+            m2.setElementAt(0, size - 1, Utils.DEFAULT_TRIANGULAR_THRESHOLD / 2.0);
+            assertTrue(Utils.isLowerTriangular(m2));
+            m2.setElementAt(0, size - 1, Utils.DEFAULT_TRIANGULAR_THRESHOLD * 2.0);
+            assertFalse(Utils.isLowerTriangular(m2));
+
+            // non-square matrices are never lower triangular
+            final var moreColumns = new Matrix(size, size + 1);
+            assertFalse(Utils.isLowerTriangular(moreColumns));
+            assertFalse(Utils.isLowerTriangular(moreColumns, ABSOLUTE_ERROR));
+            final var moreRows = new Matrix(size + 1, size);
+            assertFalse(Utils.isLowerTriangular(moreRows));
+            assertFalse(Utils.isLowerTriangular(moreRows, ABSOLUTE_ERROR));
+        }
+
+        // Force IllegalArgumentException (by setting negative threshold)
+        final var m3 = new Matrix(MIN_TRIANGULAR_SIZE, MIN_TRIANGULAR_SIZE);
+        assertThrows(IllegalArgumentException.class, () -> Utils.isLowerTriangular(m3, -ABSOLUTE_ERROR));
+        final var m4 = new Matrix(MIN_TRIANGULAR_SIZE, MIN_TRIANGULAR_SIZE + 1);
+        assertThrows(IllegalArgumentException.class, () -> Utils.isLowerTriangular(m4, -ABSOLUTE_ERROR));
     }
 
     @Test
