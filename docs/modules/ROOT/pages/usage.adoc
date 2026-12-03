@@ -108,6 +108,28 @@ int rank = Utils.rank(a);
 double condition = Utils.cond(a);
 ----
 
+== Check matrix structure
+
+`Utils` also checks whether a matrix is symmetric, upper triangular or lower triangular. All the
+checks return `false` for non-square matrices and compare element values within a threshold, so that
+values equal to or below the threshold in absolute value are considered zero (or equal, for symmetry).
+
+[source,java]
+----
+boolean symmetric = Utils.isSymmetric(a);
+boolean upper = Utils.isUpperTriangular(a);  // all elements below the diagonal are ~zero
+boolean lower = Utils.isLowerTriangular(a);  // all elements above the diagonal are ~zero
+
+// custom threshold (must not be negative, otherwise IllegalArgumentException is thrown)
+boolean upperLoose = Utils.isUpperTriangular(a, 1e-6);
+boolean lowerLoose = Utils.isLowerTriangular(a, 1e-6);
+boolean symmetricLoose = Utils.isSymmetric(a, 1e-6);
+----
+
+The overloads without a threshold use `Utils.DEFAULT_SYMMETRIC_THRESHOLD` and
+`Utils.DEFAULT_TRIANGULAR_THRESHOLD` respectively (both `1e-12`). A diagonal matrix is both upper and
+lower triangular.
+
 == Error handling
 
 Most operations throw `WrongSizeException` when matrix dimensions are incompatible. Decomposers
