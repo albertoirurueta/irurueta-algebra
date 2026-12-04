@@ -41,6 +41,58 @@ class SingularValueDecomposerTest {
 
     private static final double EPS = 1e-12;
 
+    /**
+     * Ratio used to bound the smallest singular value of an exactly rank-deficient matrix when
+     * a tight convergence tolerance is used.
+     */
+    private static final double TIGHT_RATIO = 1e-14;
+
+    /**
+     * Coefficient of x of the plane z = A * x + B * y + C containing the points of the planar covariance case.
+     */
+    private static final double PLANE_A = 1.5;
+
+    /**
+     * Coefficient of y of the plane z = A * x + B * y + C containing the points of the planar covariance case.
+     */
+    private static final double PLANE_B = 1.0;
+
+    /**
+     * Offset of the plane z = A * x + B * y + C containing the points of the planar covariance case.
+     */
+    private static final double PLANE_C = -1.0;
+
+    /**
+     * Fixed (x, y) coordinates of the points used in the planar covariance case. All values are small integers,
+     * so that sums and means are exactly representable and the covariance matrix is exactly rank deficient
+     * up to the rounding of a few operations.
+     */
+    private static final double[][] PLANE_POINTS_XY = {
+            {0.0, -8.0}, {-6.0, 8.0}, {-3.0, -2.0}, {-2.0, -4.0},
+            {5.0, 1.0}, {-8.0, -9.0}, {-6.0, -5.0}, {-10.0, -9.0}
+    };
+
+    /**
+     * Value of the small singular value of the matrix used to test the effect of a looser tolerance.
+     */
+    private static final double SMALL_SINGULAR_VALUE = 1e-6;
+
+    /**
+     * Rotation angle (in radians) used to turn a diagonal matrix into a full matrix.
+     */
+    private static final double ROTATION_ANGLE = Math.PI / 6.0;
+
+    /**
+     * Factor applied to the ratio of singular values to obtain a tolerance that makes the smallest singular value
+     * negligible.
+     */
+    private static final double LOOSE_EPS_FACTOR = 10.0;
+
+    /**
+     * Relative error allowed when comparing the negligible singular value threshold.
+     */
+    private static final double THRESHOLD_RELATIVE_ERROR = 1e-12;
+
     private static final int TIMES = 10;
 
     @Test
@@ -232,6 +284,143 @@ class SingularValueDecomposerTest {
 
             break;
         }
+    }
+
+    /**
+     * Checks that every constructor sets the default convergence tolerance.
+     *
+     * @throws WrongSizeException if the random matrix cannot be created.
+     */
+    @Test
+    void testGetEpsDefault() throws WrongSizeException {
+        final var m = Matrix.createWithUniformRandomValues(MIN_ROWS, MIN_COLUMNS, MIN_RANDOM_VALUE,
+                MAX_RANDOM_VALUE);
+
+        assertEquals(SingularValueDecomposer.EPS, new SingularValueDecomposer().getEps(), 0.0);
+        assertEquals(SingularValueDecomposer.EPS,
+                new SingularValueDecomposer(SingularValueDecomposer.DEFAULT_MAX_ITERS + 1).getEps(), 0.0);
+        assertEquals(SingularValueDecomposer.EPS, new SingularValueDecomposer(m).getEps(), 0.0);
+        assertEquals(SingularValueDecomposer.EPS,
+                new SingularValueDecomposer(m, SingularValueDecomposer.DEFAULT_MAX_ITERS + 1).getEps(), 0.0);
+    }
+
+    /**
+     * Checks getting and setting the convergence tolerance, including invalid values and the locked state.
+     * The locked state is simulated by setting the protected {@code locked} field of the decomposer, which is
+     * accessible because this test lives in the same package as the decomposer. This is deterministic, unlike
+     * trying to call {@code setEps} from another thread while {@code decompose} is running.
+     *
+     * @throws LockedException if the decomposer is unexpectedly locked.
+     */
+    @Test
+    void testGetSetEps() throws LockedException {
+        final var decomposer = new SingularValueDecomposer();
+
+        // check default value
+        assertEquals(SingularValueDecomposer.EPS, decomposer.getEps(), 0.0);
+
+        // set a valid value
+        decomposer.setEps(Math.ulp(1.0));
+        assertEquals(Math.ulp(1.0), decomposer.getEps(), 0.0);
+
+        decomposer.setEps(1e-8);
+        assertEquals(1e-8, decomposer.getEps(), 0.0);
+
+        // force IllegalArgumentException, previous value is kept
+        assertThrows(IllegalArgumentException.class, () -> decomposer.setEps(0.0));
+        assertThrows(IllegalArgumentException.class, () -> decomposer.setEps(-1e-8));
+        assertThrows(IllegalArgumentException.class, () -> decomposer.setEps(Double.NaN));
+        assertEquals(1e-8, decomposer.getEps(), 0.0);
+
+        // force LockedException, previous value is kept
+        decomposer.locked = true;
+        assertTrue(decomposer.isLocked());
+        assertThrows(LockedException.class, () -> decomposer.setEps(1e-10));
+        assertEquals(1e-8, decomposer.getEps(), 0.0);
+
+        // once unlocked the value can be changed again
+        decomposer.locked = false;
+        decomposer.setEps(1e-10);
+        assertEquals(1e-10, decomposer.getEps(), 0.0);
+    }
+
+    /**
+     * Checks that a tighter convergence tolerance resolves the smallest singular value of an exactly
+     * rank-deficient symmetric matrix (covariance of points lying on a plane) far below the default accuracy.
+     *
+     * @throws WrongSizeException      if the covariance matrix cannot be created.
+     * @throws LockedException         if the decomposer is unexpectedly locked.
+     * @throws NotReadyException       if the decomposer has no input matrix.
+     * @throws DecomposerException     if the decomposition fails (e.g. no convergence).
+     * @throws NotAvailableException   if the decomposition is not available.
+     */
+    @Test
+    void testDecomposeWithTighterEps() throws WrongSizeException, LockedException, NotReadyException,
+            DecomposerException, NotAvailableException {
+        final var covariance = planarCovariance();
+
+        // default tolerance only resolves the smallest singular value up to about eps * s[0]
+        final var defaultDecomposer = new SingularValueDecomposer(covariance);
+        defaultDecomposer.decompose();
+        final var defaultS = defaultDecomposer.getSingularValues();
+        assertTrue(defaultS[2] > TIGHT_RATIO * defaultS[0]);
+
+        // tight tolerance, default number of iterations must be enough to converge
+        final var decomposer = new SingularValueDecomposer(covariance);
+        decomposer.setEps(Math.ulp(1.0));
+        assertEquals(Math.ulp(1.0), decomposer.getEps(), 0.0);
+        assertDoesNotThrow(decomposer::decompose);
+        assertTrue(decomposer.isDecompositionAvailable());
+
+        final var s = decomposer.getSingularValues();
+        assertTrue(s[0] > 0.0);
+        assertTrue(s[2] <= TIGHT_RATIO * s[0]);
+        assertTrue(s[2] < defaultS[2]);
+    }
+
+    /**
+     * Checks that the negligible singular value threshold, and hence the rank, follow the configured
+     * convergence tolerance.
+     *
+     * @throws WrongSizeException    if matrices cannot be created.
+     * @throws LockedException       if the decomposer is unexpectedly locked.
+     * @throws NotReadyException     if the decomposer has no input matrix.
+     * @throws DecomposerException   if the decomposition fails.
+     * @throws NotAvailableException if the decomposition is not available.
+     */
+    @Test
+    void testGetRankWithLooserEps() throws WrongSizeException, LockedException, NotReadyException,
+            DecomposerException, NotAvailableException {
+        final var m = rotatedDiagonal();
+        final var rows = m.getRows();
+        final var columns = m.getColumns();
+
+        final var decomposer = new SingularValueDecomposer(m);
+
+        // default tolerance
+        decomposer.decompose();
+        final var s = decomposer.getSingularValues();
+        assertEquals(2, s.length);
+        assertEquals(1.0, s[0], ABSOLUTE_ERROR);
+        assertEquals(SMALL_SINGULAR_VALUE, s[1], ABSOLUTE_ERROR);
+
+        final var expectedDefault = 0.5 * Math.sqrt(rows + columns + 1.0) * s[0] * SingularValueDecomposer.EPS;
+        assertEquals(expectedDefault, decomposer.getNegligibleSingularValueThreshold(),
+                THRESHOLD_RELATIVE_ERROR * expectedDefault);
+        assertEquals(2, decomposer.getRank());
+        assertEquals(0, decomposer.getNullity());
+
+        // looser tolerance above the ratio of singular values
+        final var looseEps = LOOSE_EPS_FACTOR * s[1] / s[0];
+        decomposer.setEps(looseEps);
+        decomposer.decompose();
+        final var s2 = decomposer.getSingularValues();
+
+        final var expectedLoose = 0.5 * Math.sqrt(rows + columns + 1.0) * s2[0] * looseEps;
+        assertEquals(expectedLoose, decomposer.getNegligibleSingularValueThreshold(),
+                THRESHOLD_RELATIVE_ERROR * expectedLoose);
+        assertEquals(1, decomposer.getRank());
+        assertEquals(1, decomposer.getNullity());
     }
 
     @Test
@@ -779,5 +968,59 @@ class SingularValueDecomposerTest {
         decomposer.decompose();
         assertThrows(WrongSizeException.class, () -> decomposer.solve(b4));
         assertThrows(WrongSizeException.class, () -> decomposer.solve(b4, s2));
+    }
+
+    /**
+     * Computes the covariance matrix of a fixed set of points lying exactly on the plane
+     * z = A * x + B * y + C, which is a rank-deficient symmetric 3x3 matrix.
+     *
+     * @return covariance matrix of the points.
+     * @throws WrongSizeException if the matrix cannot be created.
+     */
+    private static Matrix planarCovariance() throws WrongSizeException {
+        final var n = PLANE_POINTS_XY.length;
+        final var points = new double[n][3];
+        final var mean = new double[3];
+        for (var i = 0; i < n; i++) {
+            final var x = PLANE_POINTS_XY[i][0];
+            final var y = PLANE_POINTS_XY[i][1];
+            points[i][0] = x;
+            points[i][1] = y;
+            points[i][2] = PLANE_A * x + PLANE_B * y + PLANE_C;
+            for (var k = 0; k < 3; k++) {
+                mean[k] += points[i][k] / n;
+            }
+        }
+
+        final var covariance = new Matrix(3, 3);
+        for (var i = 0; i < n; i++) {
+            for (var r = 0; r < 3; r++) {
+                for (var c = 0; c < 3; c++) {
+                    covariance.setElementAt(r, c, covariance.getElementAt(r, c)
+                            + (points[i][r] - mean[r]) * (points[i][c] - mean[c]) / n);
+                }
+            }
+        }
+        return covariance;
+    }
+
+    /**
+     * Builds a full 2x2 matrix having singular values 1 and {@link #SMALL_SINGULAR_VALUE}, by rotating a
+     * diagonal matrix.
+     *
+     * @return a full matrix with a small but non-zero singular value.
+     * @throws WrongSizeException if the matrix cannot be created.
+     */
+    private static Matrix rotatedDiagonal() throws WrongSizeException {
+        final var diagonal = Matrix.diagonal(new double[]{1.0, SMALL_SINGULAR_VALUE});
+        final var cos = Math.cos(ROTATION_ANGLE);
+        final var sin = Math.sin(ROTATION_ANGLE);
+        final var rotation = new Matrix(2, 2);
+        rotation.setElementAt(0, 0, cos);
+        rotation.setElementAt(0, 1, -sin);
+        rotation.setElementAt(1, 0, sin);
+        rotation.setElementAt(1, 1, cos);
+
+        return rotation.multiplyAndReturnNew(diagonal).multiplyAndReturnNew(rotation.transposeAndReturnNew());
     }
 }
