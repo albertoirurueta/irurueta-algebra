@@ -93,6 +93,13 @@ class SingularValueDecomposerTest {
      */
     private static final double THRESHOLD_RELATIVE_ERROR = 1e-12;
 
+    /**
+     * Relative error allowed when comparing {@link #SMALL_SINGULAR_VALUE} against the small singular value
+     * actually obtained from decomposition. Much tighter than {@link #ABSOLUTE_ERROR}, so the assertion
+     * actually verifies the magnitude instead of accepting anything close to zero.
+     */
+    private static final double SMALL_SINGULAR_VALUE_RELATIVE_ERROR = 1e-6;
+
     private static final int TIMES = 10;
 
     @Test
@@ -330,7 +337,15 @@ class SingularValueDecomposerTest {
         assertThrows(IllegalArgumentException.class, () -> decomposer.setEps(0.0));
         assertThrows(IllegalArgumentException.class, () -> decomposer.setEps(-1e-8));
         assertThrows(IllegalArgumentException.class, () -> decomposer.setEps(Double.NaN));
+        assertThrows(IllegalArgumentException.class, () -> decomposer.setEps(SingularValueDecomposer.MAX_EPS));
+        assertThrows(IllegalArgumentException.class,
+                () -> decomposer.setEps(SingularValueDecomposer.MAX_EPS + 1.0));
         assertEquals(1e-8, decomposer.getEps(), 0.0);
+
+        // a value just below MAX_EPS is still valid
+        decomposer.setEps(SingularValueDecomposer.MAX_EPS - 1e-8);
+        assertEquals(SingularValueDecomposer.MAX_EPS - 1e-8, decomposer.getEps(), 0.0);
+        decomposer.setEps(1e-8);
 
         // force LockedException, previous value is kept
         decomposer.locked = true;
@@ -402,7 +417,7 @@ class SingularValueDecomposerTest {
         final var s = decomposer.getSingularValues();
         assertEquals(2, s.length);
         assertEquals(1.0, s[0], ABSOLUTE_ERROR);
-        assertEquals(SMALL_SINGULAR_VALUE, s[1], ABSOLUTE_ERROR);
+        assertEquals(SMALL_SINGULAR_VALUE, s[1], SMALL_SINGULAR_VALUE_RELATIVE_ERROR * SMALL_SINGULAR_VALUE);
 
         final var expectedDefault = 0.5 * Math.sqrt(rows + columns + 1.0) * s[0] * SingularValueDecomposer.EPS;
         assertEquals(expectedDefault, decomposer.getNegligibleSingularValueThreshold(),

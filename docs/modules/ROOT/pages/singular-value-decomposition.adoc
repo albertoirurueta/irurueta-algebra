@@ -154,7 +154,11 @@ decomposer.decompose();
 
 The new tolerance applies from the next `decompose()` call; an already computed decomposition,
 including its negligible-singular-value threshold, is not recomputed. Tolerances below
-`Math.ulp(1.0)` are accepted but are unlikely to converge within `maxIters`.
+`Math.ulp(1.0)` are accepted but are unlikely to converge within `maxIters`. The tolerance must
+also stay strictly below `SingularValueDecomposer.MAX_EPS` (`1.0`): since `eps` is used as a
+fraction of the input matrix norm, a value at or above `1.0` would make the convergence test
+trivially satisfied on the first iteration, silently returning singular values and factors that do
+not reflect the input matrix.
 
 == Error handling
 
@@ -165,9 +169,9 @@ accessors throw `NotAvailableException` if called before `decompose()`. `solve` 
 `WrongSizeException` if `b` does not have a matching number of rows.
 
 `setEps(double)` throws `IllegalArgumentException` if the tolerance is not strictly positive (zero,
-negative or `NaN`) and `LockedException` while the decomposer is running `decompose()`. Very tight
-tolerances may make `decompose()` throw `NoConvergenceException`, in which case either relax the
-tolerance or raise `maxIters`.
+negative or `NaN`) or is greater than or equal to `MAX_EPS`, and `LockedException` while the
+decomposer is running `decompose()`. Very tight tolerances may make `decompose()` throw
+`NoConvergenceException`, in which case either relax the tolerance or raise `maxIters`.
 
 == Related classes
 

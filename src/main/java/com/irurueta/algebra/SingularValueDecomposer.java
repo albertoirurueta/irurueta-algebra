@@ -61,6 +61,14 @@ public class SingularValueDecomposer extends Decomposer {
     public static final double EPS = 1e-12;
 
     /**
+     * Constant defining maximum allowed value for the convergence tolerance. Since the tolerance is used as
+     * a fraction of the input matrix norm (see {@link #setEps(double)}), a value at or above this bound would
+     * make the QR iterations' convergence test trivially satisfied on the first iteration, producing singular
+     * values and factors that do not reflect the input matrix.
+     */
+    public static final double MAX_EPS = 1.0;
+
+    /**
      * Factor applied to the machine precision to compute the default negligible singular value threshold.
      */
     private static final double THRESHOLD_FACTOR = 0.5;
@@ -335,21 +343,28 @@ public class SingularValueDecomposer extends Decomposer {
      * will be thrown when calling decompose().
      *
      * @param eps Convergence tolerance. Provided value must be strictly
-     *            positive, otherwise an IllegalArgumentException will be
-     *            thrown.
+     *            greater than zero and strictly lower than {@link #MAX_EPS},
+     *            otherwise an IllegalArgumentException will be thrown. A
+     *            value at or above {@link #MAX_EPS} would make the
+     *            convergence test trivially satisfied on the first
+     *            iteration, silently producing singular values that do not
+     *            reflect the input matrix.
      * @throws LockedException          Exception thrown if attempting to call this
      *                                  method while this instance remains locked.
      * @throws IllegalArgumentException Exception thrown if provided value
-     *                                  is not strictly positive or is NaN.
+     *                                  is not strictly positive, is NaN, or
+     *                                  is greater than or equal to
+     *                                  {@link #MAX_EPS}.
      * @see #getEps()
      * @see #EPS
+     * @see #MAX_EPS
      */
     public void setEps(final double eps) throws LockedException {
         if (isLocked()) {
             throw new LockedException();
         }
-        if (!(eps > 0.0)) {
-            // also rejects NaN
+        if (!(eps > 0.0) || eps >= MAX_EPS) {
+            // "!(eps > 0.0)" also rejects NaN
             throw new IllegalArgumentException();
         }
 
@@ -735,7 +750,9 @@ public class SingularValueDecomposer extends Decomposer {
      * singular values.
      * This method performs same actions as getRange(double, Matrix) except that
      * singular value threshold is automatically computed by taking into account
-     * input matrix size, maximal singular value and machine precision.
+     * input matrix size, maximal singular value and the configured convergence
+     * tolerance (see {@link #getNegligibleSingularValueThreshold()} and
+     * {@link #setEps(double)}).
      * This threshold is good enough for most situations, and hence we
      * discourage setting it manually.
      *
@@ -795,7 +812,9 @@ public class SingularValueDecomposer extends Decomposer {
      * singular values.
      * This method performs same actions as Matrix getRange(double) except that
      * singular value threshold is automatically computed by taking into account
-     * input matrix size, maximal singular value and machine precision.
+     * input matrix size, maximal singular value and the configured convergence
+     * tolerance (see {@link #getNegligibleSingularValueThreshold()} and
+     * {@link #setEps(double)}).
      * This threshold is good enough for most situations, and hence we
      * discourage setting it manually.
      *
@@ -842,7 +861,9 @@ public class SingularValueDecomposer extends Decomposer {
      * is equal to the columns of V corresponding to negligible singular values.
      * This method performs same actions as getNullspace(double, Matrix) except
      * that singular value threshold is automatically computed by taking into
-     * account input matrix size, maximal singular value and machine precision.
+     * account input matrix size, maximal singular value and the configured
+     * convergence tolerance (see {@link #getNegligibleSingularValueThreshold()}
+     * and {@link #setEps(double)}).
      * This threshold is good enough for most situations, and hence we
      * discourage setting it manually.
      *
@@ -904,7 +925,9 @@ public class SingularValueDecomposer extends Decomposer {
      *
      * This method performs same actions as Matrix {@link #getNullspace(double)} except
      * that singular value threshold is automatically computed by taking into
-     * account input matrix size, maximal singular value and machine precision.
+     * account input matrix size, maximal singular value and the configured
+     * convergence tolerance (see {@link #getNegligibleSingularValueThreshold()}
+     * and {@link #setEps(double)}).
      * This threshold is good enough for most situations, and hence we
      * discourage setting it manually.
      *
