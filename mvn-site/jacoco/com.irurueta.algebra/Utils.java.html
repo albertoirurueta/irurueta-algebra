@@ -1,0 +1,1889 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>Utils.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-algebra</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.algebra</a> &gt; <span class="el_source">Utils.java</span></div><h1>Utils.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2012 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.algebra;
+
+/**
+ * This class contains a series of helper statistics methods that can be used
+ * to perform most typical operations in matrix algebra.
+ * Note: Depending on the situation it might be more computationally efficient
+ * to use methods implemented in Decomposer subclasses.
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public class Utils {
+
+    /**
+     * Constant defining the default threshold to compare the different content
+     * of one matrix to check whether is symmetric.
+     */
+    public static final double DEFAULT_SYMMETRIC_THRESHOLD = 1e-12;
+
+    /**
+     * Constant defining the default threshold to determine whether a matrix is
+     * orthonormal or not.
+     */
+    public static final double DEFAULT_ORTHOGONAL_THRESHOLD = 1e-12;
+
+    /**
+     * Constant defining the default threshold to determine whether a matrix is
+     * upper or lower triangular.
+     */
+    public static final double DEFAULT_TRIANGULAR_THRESHOLD = 1e-12;
+
+    /**
+     * Constant defining machine precision.
+     */
+    public static final double EPSILON = 1e-12;
+
+    /**
+     * Constant defining minimum allowed threshold.
+     */
+    public static final double MIN_THRESHOLD = 0.0;
+
+    /**
+     * Length of 3D vectors and size of the square skew-symmetric matrices.
+     */
+    private static final int VECTOR_LENGTH = 3;
+
+    /**
+     * Row index within the skew matrix jacobian.
+     */
+    private static final int IDX_5 = 5;
+
+    /**
+     * Row index within the skew matrix jacobian.
+     */
+    private static final int IDX_7 = 7;
+
+    /**
+     * Row index within the skew matrix jacobian.
+     */
+    private static final int IDX_6 = 6;
+
+    /**
+     * Row index within the skew matrix jacobian.
+     */
+    private static final int IDX_3 = 3;
+
+    /**
+     * Number of rows of the jacobian of a skew-symmetric matrix.
+     */
+    private static final int SKEW_JACOBIAN_ROWS = 9;
+
+    /**
+     * Number of columns of the jacobian of a skew-symmetric matrix.
+     */
+    private static final int SKEW_JACOBIAN_COLUMNS = 3;
+
+    /**
+     * Error message used when a skew-symmetric matrix jacobian has a wrong size.
+     */
+    private static final String JACOBIAN_9X3_MESSAGE = &quot;jacobian must be 9x3&quot;;
+
+    /**
+     * Error message used when the jacobian of the first vector has a wrong size.
+     */
+    private static final String JACOBIAN_V1_MESSAGE = &quot;if provided jacobian of v1 is not 3x3&quot;;
+
+    /**
+     * Error message used when the jacobian of the second vector has a wrong size.
+     */
+    private static final String JACOBIAN_V2_MESSAGE = &quot;if provided jacobian of v2 is not 3x3&quot;;
+
+    /**
+     * Error message used when a matrix is not square.
+     */
+    private static final String MATRIX_NOT_SQUARE_MESSAGE = &quot;matrix must be square&quot;;
+
+    /**
+     * Error message used when a position is not lower than the number of rows.
+     */
+    private static final String POS_TOO_LARGE_MESSAGE = &quot;pos must be lower than rows&quot;;
+
+    /**
+     * Error message used when a position is zero.
+     */
+    private static final String POS_ZERO_MESSAGE = &quot;pos must be greater than 0&quot;;
+
+    /**
+     * Error message used when dot product operands have wrong sizes.
+     */
+    private static final String DOT_OPERANDS_MESSAGE = &quot;first operand must be 1xN, and second operand must be Nx1&quot;;
+
+    /**
+     * Constructor.
+     */
+    private Utils() {
+    }
+
+    /**
+     * Computes trace of provided matrix.
+     * Trace is the sum of the elements located on the diagonal of a given
+     * matrix.
+     *
+     * @param m Input matrix.
+     * @return Trace of provided matrix
+     */
+    public static double trace(final Matrix m) {
+<span class="fc" id="L140">        final var minSize = Math.min(m.getRows(), m.getColumns());</span>
+<span class="fc" id="L141">        var trace = 0.0;</span>
+<span class="fc bfc" id="L142" title="All 2 branches covered.">        for (var i = 0; i &lt; minSize; i++) {</span>
+<span class="fc" id="L143">            trace += m.getElementAt(i, i);</span>
+        }
+<span class="fc" id="L145">        return trace;</span>
+    }
+
+    /**
+     * Computes condition number of provided matrix.
+     * Condition number determines how well-behaved a matrix is for solving
+     * a linear system of equations
+     *
+     * @param m Input matrix.
+     * @return Condition number of provided matrix.
+     * @throws DecomposerException Exception thrown if decomposition fails for
+     *                             any reason.
+     * @see SingularValueDecomposer
+     */
+    public static double cond(final Matrix m) throws DecomposerException {
+<span class="fc" id="L160">        final var decomposer = new SingularValueDecomposer(m);</span>
+        try {
+<span class="fc" id="L162">            decomposer.decompose();</span>
+<span class="fc" id="L163">            return decomposer.getConditionNumber();</span>
+<span class="nc" id="L164">        } catch (final DecomposerException e) {</span>
+<span class="nc" id="L165">            throw e;</span>
+<span class="nc" id="L166">        } catch (final Exception e) {</span>
+<span class="nc" id="L167">            throw new DecomposerException(e);</span>
+        }
+    }
+
+    /**
+     * Computes rank of provided matrix.
+     * Rank indicates the number of linearly independent columns or rows on
+     * a matrix.
+     *
+     * @param m Input matrix.
+     * @return Rank of provided matrix.
+     * @throws DecomposerException Exception thrown if decomposition fails for
+     *                             any reason.
+     */
+    public static int rank(final Matrix m) throws DecomposerException {
+<span class="fc" id="L182">        final var decomposer = new SingularValueDecomposer(m);</span>
+        try {
+<span class="fc" id="L184">            decomposer.decompose();</span>
+<span class="fc" id="L185">            return decomposer.getRank();</span>
+<span class="nc" id="L186">        } catch (final DecomposerException e) {</span>
+<span class="nc" id="L187">            throw e;</span>
+<span class="nc" id="L188">        } catch (final Exception e) {</span>
+<span class="nc" id="L189">            throw new DecomposerException(e);</span>
+        }
+    }
+
+    /**
+     * Computes determinant of provided matrix.
+     * Determinant can be seen geometrically as a measure of hyper-volume
+     * generated by the row/column vector contained within a given squared
+     * matrix.
+     *
+     * @param m Input matrix.
+     * @return Determinant of provided matrix.
+     * @throws WrongSizeException  Exception thrown if provided matrix is not
+     *                             squared.
+     * @throws DecomposerException Exception thrown if decomposition fails for
+     *                             any reason.
+     */
+    public static double det(final Matrix m) throws WrongSizeException, DecomposerException {
+<span class="fc bfc" id="L207" title="All 2 branches covered.">        if (m.getRows() != m.getColumns()) {</span>
+<span class="fc" id="L208">            throw new WrongSizeException();</span>
+        }
+
+<span class="fc" id="L211">        final var decomposer = new LUDecomposer(m);</span>
+        try {
+<span class="fc" id="L213">            decomposer.decompose();</span>
+<span class="fc" id="L214">            return decomposer.determinant();</span>
+<span class="nc" id="L215">        } catch (final DecomposerException e) {</span>
+<span class="nc" id="L216">            throw e;</span>
+<span class="nc" id="L217">        } catch (final Exception e) {</span>
+<span class="nc" id="L218">            throw new DecomposerException(e);</span>
+        }
+    }
+
+    /**
+     * Solves a linear system of equations of the form: m * x = b.
+     * Where x is the returned matrix containing the solution, m is the matrix
+     * of the linear system of equations and b is the parameters matrix.
+     *
+     * @param m      Matrix of the linear system of equations.
+     * @param b      Parameters matrix.
+     * @param result Matrix where solution of the linear system of equations
+     *               will be stored. Provided matrix will be resized if needed
+     * @throws WrongSizeException           Exception thrown if provided matrix m has less
+     *                                      rows than columns, or if provided matrix b has a number of rows different
+     *                                      from the number of rows of m.
+     * @throws RankDeficientMatrixException Exception thrown if provided matrix
+     *                                      m is rank deficient.
+     * @throws DecomposerException          Exception thrown if decomposition fails for
+     *                                      any reason.
+     */
+    public static void solve(final Matrix m, final Matrix b, final Matrix result)
+            throws WrongSizeException, RankDeficientMatrixException, DecomposerException {
+<span class="fc bfc" id="L241" title="All 2 branches covered.">        if (m.getRows() == m.getColumns()) {</span>
+<span class="fc" id="L242">            final var decomposer = new LUDecomposer(m);</span>
+            try {
+<span class="fc" id="L244">                decomposer.decompose();</span>
+<span class="fc" id="L245">                decomposer.solve(b, result);</span>
+<span class="nc" id="L246">            } catch (final WrongSizeException | DecomposerException e) {</span>
+<span class="nc" id="L247">                throw e;</span>
+<span class="fc" id="L248">            } catch (final SingularMatrixException e) {</span>
+<span class="fc" id="L249">                throw new RankDeficientMatrixException(e);</span>
+<span class="nc" id="L250">            } catch (final Exception e) {</span>
+<span class="nc" id="L251">                throw new DecomposerException(e);</span>
+<span class="fc" id="L252">            }</span>
+<span class="fc" id="L253">        } else {</span>
+<span class="fc" id="L254">            final var decomposer = new EconomyQRDecomposer(m);</span>
+            try {
+<span class="fc" id="L256">                decomposer.decompose();</span>
+<span class="fc" id="L257">                decomposer.solve(b, result);</span>
+<span class="fc" id="L258">            } catch (final WrongSizeException | RankDeficientMatrixException e) {</span>
+<span class="fc" id="L259">                throw e;</span>
+<span class="nc" id="L260">            } catch (final Exception e) {</span>
+<span class="nc" id="L261">                throw new DecomposerException(e);</span>
+<span class="fc" id="L262">            }</span>
+        }
+<span class="fc" id="L264">    }</span>
+
+    /**
+     * Solves a linear system of equations of the form: m * x = b.
+     * Where x is the returned matrix containing the solution, m is the matrix
+     * of the linear system of equations and b is the parameter matrix.
+     *
+     * @param m Matrix of the linear system of equations.
+     * @param b Parameters matrix.
+     * @return Solution of the linear system of equations.
+     * @throws WrongSizeException           Exception thrown if provided matrix m has fewer
+     *                                      rows than columns, or if provided matrix b has a number of rows different
+     *                                      from the number of rows of m.
+     * @throws RankDeficientMatrixException Exception thrown if provided matrix
+     *                                      m is rank deficient.
+     * @throws DecomposerException          Exception thrown if decomposition fails for
+     *                                      any reason.
+     */
+    public static Matrix solve(final Matrix m, final Matrix b) throws WrongSizeException, RankDeficientMatrixException,
+            DecomposerException {
+<span class="fc bfc" id="L284" title="All 2 branches covered.">        if (m.getRows() == m.getColumns()) {</span>
+<span class="fc" id="L285">            final var decomposer = new LUDecomposer(m);</span>
+            try {
+<span class="fc" id="L287">                decomposer.decompose();</span>
+<span class="fc" id="L288">                return decomposer.solve(b);</span>
+<span class="nc" id="L289">            } catch (final WrongSizeException | DecomposerException e) {</span>
+<span class="nc" id="L290">                throw e;</span>
+<span class="fc" id="L291">            } catch (final SingularMatrixException e) {</span>
+<span class="fc" id="L292">                throw new RankDeficientMatrixException(e);</span>
+<span class="nc" id="L293">            } catch (final Exception e) {</span>
+<span class="nc" id="L294">                throw new DecomposerException(e);</span>
+            }
+        } else {
+<span class="fc" id="L297">            final var decomposer = new EconomyQRDecomposer(m);</span>
+            try {
+<span class="fc" id="L299">                decomposer.decompose();</span>
+<span class="fc" id="L300">                return decomposer.solve(b);</span>
+<span class="fc" id="L301">            } catch (final WrongSizeException | RankDeficientMatrixException e) {</span>
+<span class="fc" id="L302">                throw e;</span>
+<span class="nc" id="L303">            } catch (final Exception e) {</span>
+<span class="nc" id="L304">                throw new DecomposerException(e);</span>
+            }
+        }
+    }
+
+    /**
+     * Solves a linear system of equations of the form m * x = b, where b is
+     * assumed to be the parameters column vector, x is the returned matrix
+     * containing the solution and m is the matrix of the linear system of
+     * equations.
+     *
+     * @param m      Matrix of the linear system of equations.
+     * @param b      Parameters column vector.
+     * @param result Solution of the linear system of equations.
+     *               m is rank deficient.
+     * @throws DecomposerException Exception thrown if decomposition fails for
+     *                             any reason.
+     */
+    public static void solve(final Matrix m, final double[] b, final double[] result) throws DecomposerException {
+<span class="fc bfc" id="L323" title="All 2 branches covered.">        if (m.getRows() == m.getColumns()) {</span>
+<span class="fc" id="L324">            final var decomposer = new LUDecomposer(m);</span>
+            try {
+<span class="fc" id="L326">                decomposer.decompose();</span>
+<span class="fc" id="L327">                System.arraycopy(decomposer.solve(Matrix.newFromArray(b, true)).toArray(true),</span>
+                        0, result, 0, result.length);
+<span class="nc" id="L329">            } catch (final DecomposerException e) {</span>
+<span class="nc" id="L330">                throw e;</span>
+<span class="fc" id="L331">            } catch (final Exception e) {</span>
+<span class="fc" id="L332">                throw new DecomposerException(e);</span>
+<span class="fc" id="L333">            }</span>
+<span class="fc" id="L334">        } else {</span>
+<span class="fc" id="L335">            final var decomposer = new EconomyQRDecomposer(m);</span>
+            try {
+<span class="fc" id="L337">                decomposer.decompose();</span>
+<span class="fc" id="L338">                System.arraycopy(decomposer.solve(Matrix.newFromArray(b, true)).toArray(true),</span>
+                        0, result, 0, result.length);
+<span class="fc" id="L340">            } catch (final Exception e) {</span>
+<span class="fc" id="L341">                throw new DecomposerException(e);</span>
+<span class="fc" id="L342">            }</span>
+        }
+<span class="fc" id="L344">    }</span>
+
+    /**
+     * Solves a linear system of equations of the form: m * x = b.
+     * Where x is the returned array containing the solution, m is the matrix
+     * of the linear system of equations and b is the parameters array.
+     *
+     * @param m Matrix of the linear system of equations.
+     * @param b Parameters array.
+     * @return Solution of the linear system of equations.
+     * m is rank deficient.
+     * @throws DecomposerException Exception thrown if decomposition fails for
+     *                             any reason.
+     */
+    public static double[] solve(final Matrix m, double[] b) throws DecomposerException {
+<span class="fc bfc" id="L359" title="All 2 branches covered.">        if (m.getRows() == m.getColumns()) {</span>
+<span class="fc" id="L360">            final var decomposer = new LUDecomposer(m);</span>
+            try {
+<span class="fc" id="L362">                decomposer.decompose();</span>
+<span class="fc" id="L363">                return decomposer.solve(Matrix.newFromArray(b, true)).toArray(true);</span>
+<span class="nc" id="L364">            } catch (final DecomposerException e) {</span>
+<span class="nc" id="L365">                throw e;</span>
+<span class="fc" id="L366">            } catch (final Exception e) {</span>
+<span class="fc" id="L367">                throw new DecomposerException(e);</span>
+            }
+        } else {
+<span class="fc" id="L370">            final var decomposer = new EconomyQRDecomposer(m);</span>
+            try {
+<span class="fc" id="L372">                decomposer.decompose();</span>
+<span class="fc" id="L373">                return decomposer.solve(Matrix.newFromArray(b, true)).toArray(true);</span>
+<span class="fc" id="L374">            } catch (final Exception e) {</span>
+<span class="fc" id="L375">                throw new DecomposerException(e);</span>
+            }
+        }
+    }
+
+    /**
+     * Computes Frobenius norm of provided input matrix.
+     *
+     * @param m Input matrix.
+     * @return Frobenius norm
+     */
+    public static double normF(final Matrix m) {
+<span class="fc" id="L387">        return FrobeniusNormComputer.norm(m);</span>
+    }
+
+    /**
+     * Computes Frobenius norm of provided array.
+     *
+     * @param array Input array.
+     * @return Frobenius norm.
+     */
+    public static double normF(final double[] array) {
+<span class="fc" id="L397">        return FrobeniusNormComputer.norm(array);</span>
+    }
+
+    /**
+     * Computes infinity norm of provided input matrix.
+     *
+     * @param m Input matrix.
+     * @return Infinity norm.
+     */
+    public static double normInf(final Matrix m) {
+<span class="fc" id="L407">        return InfinityNormComputer.norm(m);</span>
+    }
+
+    /**
+     * Computes infinity norm of provided input matrix.
+     *
+     * @param array Input array.
+     * @return Infinity norm.
+     */
+    public static double normInf(final double[] array) {
+<span class="fc" id="L417">        return InfinityNormComputer.norm(array);</span>
+    }
+
+    /**
+     * Computes two norm of provided input matrix.
+     *
+     * @param m Input matrix.
+     * @return Two norm.
+     * @throws DecomposerException Exception thrown if decomposition fails
+     *                             for any reason.
+     */
+    public static double norm2(final Matrix m) throws DecomposerException {
+<span class="fc" id="L429">        final var decomposer = new SingularValueDecomposer(m);</span>
+        try {
+<span class="fc" id="L431">            decomposer.decompose();</span>
+<span class="fc" id="L432">            return decomposer.getNorm2();</span>
+<span class="nc" id="L433">        } catch (final DecomposerException e) {</span>
+<span class="nc" id="L434">            throw e;</span>
+<span class="nc" id="L435">        } catch (final Exception e) {</span>
+<span class="nc" id="L436">            throw new DecomposerException(e);</span>
+        }
+    }
+
+    /**
+     * Computes two norm of provided input array.
+     *
+     * @param array Input array.
+     * @return Two norm
+     * @throws DecomposerException Exception thrown if decomposition fails
+     *                             for any reason.
+     */
+    public static double norm2(final double[] array) throws DecomposerException {
+<span class="fc" id="L449">        final var decomposer = new SingularValueDecomposer(Matrix.newFromArray(array, true));</span>
+        try {
+<span class="fc" id="L451">            decomposer.decompose();</span>
+<span class="fc" id="L452">            return decomposer.getNorm2();</span>
+<span class="nc" id="L453">        } catch (final DecomposerException e) {</span>
+<span class="nc" id="L454">            throw e;</span>
+<span class="nc" id="L455">        } catch (final Exception e) {</span>
+<span class="nc" id="L456">            throw new DecomposerException(e);</span>
+        }
+    }
+
+    /**
+     * Computes one norm of provided input matrix.
+     *
+     * @param m Input matrix.
+     * @return One norm.
+     */
+    public static double norm1(final Matrix m) {
+<span class="fc" id="L467">        return OneNormComputer.norm(m);</span>
+    }
+
+    /**
+     * Computes one norm of provided input matrix.
+     *
+     * @param array Input array.
+     * @return One norm.
+     */
+    public static double norm1(final double[] array) {
+<span class="fc" id="L477">        return OneNormComputer.norm(array);</span>
+    }
+
+    /**
+     * Computes matrix inverse if provided matrix is squared, or pseudo-inverse
+     * otherwise and stores the result in provided result matrix. Result matrix
+     * will be resized if needed
+     *
+     * @param m      Matrix to be inverted.
+     * @param result Matrix where matrix inverse is stored.
+     * @throws WrongSizeException           Exception thrown if provided matrix m has less
+     *                                      rows than columns.
+     * @throws RankDeficientMatrixException Exception thrown if provided matrix
+     *                                      m is rank deficient.
+     * @throws DecomposerException          Exception thrown if decomposition to
+     *                                      compute inverse fails for any other reason.
+     */
+    public static void inverse(final Matrix m, final Matrix result)
+            throws WrongSizeException, RankDeficientMatrixException, DecomposerException {
+<span class="fc" id="L496">        final int rows = m.getRows();</span>
+<span class="fc" id="L497">        final int columns = m.getColumns();</span>
+<span class="fc bfc" id="L498" title="All 4 branches covered.">        if (result.getRows() != columns || result.getColumns() != rows) {</span>
+            // resize result matrix
+<span class="fc" id="L500">            result.resize(columns, rows);</span>
+        }
+<span class="fc" id="L502">        solve(m, Matrix.identity(rows, rows), result);</span>
+<span class="fc" id="L503">    }</span>
+
+    /**
+     * Computes matrix inverse if provided matrix is squared, or pseudo-inverse
+     * otherwise.
+     *
+     * @param m Matrix to be inverted.
+     * @return Matrix inverse.
+     * @throws WrongSizeException           Exception thrown if provided matrix m has less
+     *                                      rows than columns.
+     * @throws RankDeficientMatrixException Exception thrown if provided matrix
+     *                                      m is rank deficient.
+     * @throws DecomposerException          Exception thrown if decomposition to
+     *                                      compute inverse fails for any other reason.
+     */
+    public static Matrix inverse(final Matrix m) throws WrongSizeException, RankDeficientMatrixException,
+            DecomposerException {
+<span class="fc" id="L520">        final var rows = m.getRows();</span>
+<span class="fc" id="L521">        return solve(m, Matrix.identity(rows, rows));</span>
+    }
+
+    /**
+     * Computes array pseudo-inverse considering it as a column matrix and
+     * stores the result in provided result matrix. Result matrix will be
+     * resized if needed
+     *
+     * @param array  array to be inverted
+     * @param result Array pseudo inverse
+     * @throws WrongSizeException           never thrown
+     * @throws RankDeficientMatrixException Exception thrown if provided array
+     *                                      is rank deficient.
+     * @throws DecomposerException          Exception thrown if decomposition to compute
+     *                                      inverse fails for any other reason.
+     */
+    public static void inverse(final double[] array, final Matrix result) throws WrongSizeException,
+            RankDeficientMatrixException, DecomposerException {
+<span class="pc bpc" id="L539" title="3 of 4 branches missed.">        if (result.getRows() != array.length || result.getColumns() != array.length) {</span>
+            // resize result matrix
+<span class="fc" id="L541">            result.resize(array.length, array.length);</span>
+        }
+<span class="fc" id="L543">        solve(Matrix.newFromArray(array, true), Matrix.identity(array.length, array.length), result);</span>
+<span class="fc" id="L544">    }</span>
+
+    /**
+     * Computes array pseudo-inverse considering it as a column matrix.
+     *
+     * @param array array to be inverted
+     * @return Array pseudo inverse
+     * @throws WrongSizeException           never thrown
+     * @throws RankDeficientMatrixException Exception thrown if provided array
+     *                                      is rank deficient.
+     * @throws DecomposerException          Exception thrown if decomposition to compute
+     *                                      inverse fails for any other reason.
+     */
+    public static Matrix inverse(final double[] array) throws WrongSizeException,
+            RankDeficientMatrixException, DecomposerException {
+<span class="fc" id="L559">        final var length = array.length;</span>
+<span class="fc" id="L560">        final var identity = Matrix.identity(length, length);</span>
+<span class="fc" id="L561">        return solve(Matrix.newFromArray(array, true), identity);</span>
+    }
+
+    /**
+     * Computes Moore-Penrose pseudo-inverse of provided matrix.
+     * Moore-Penrose pseudo-inverse always exists for any matrix regardless of
+     * its size, and can be computed as: pinv(A) = inv(A'*A)*A' in Matlab
+     * notation.
+     * However, for computation efficiency, Singular Value Decomposition is
+     * used instead, obtaining the following expression: pinv(A) =
+     * V * pinv(W) * U'. Where W is easily invertible since it is a diagonal
+     * matrix taking into account that the inverse for singular values close to
+     * zero (for a given tolerance) is zero, whereas for the rest is their
+     * reciprocal.
+     * In other words pinv(W)(i,i) = 1./W(i,i) for W(i,i) != 0 or zero
+     * otherwise.
+     * Notice that for invertible squared matrices, the pseudo-inverse is equal
+     * to the inverse.
+     * Also notice that pseudo-inverse can be used to solve overdetermined
+     * systems of linear equations with least minimum square error (LMSE).
+     * Finally, notice that inverse(Matrix) also can return a
+     * pseudo-inverse, however, this method since it uses SVD decomposition is
+     * numerically more stable at the expense of being computationally more
+     * expensive.
+     *
+     * @param m Input matrix.
+     * @return Moore-Penrose matrix pseudo-inverse.
+     * @throws DecomposerException Exception thrown if matrix cannot be
+     *                             inverted, usually because matrix contains numerically unstable values
+     *                             such as NaN or inf.
+     * @see SingularValueDecomposer#solve(double[]) to
+     * solve systems of linear equations, as it can be more efficient specially
+     * when several systems need to be solved using the same input system
+     * matrix.
+     */
+    public static Matrix pseudoInverse(final Matrix m) throws DecomposerException {
+<span class="fc" id="L597">        final var decomposer = new SingularValueDecomposer(m);</span>
+        try {
+<span class="fc" id="L599">            decomposer.decompose();</span>
+<span class="fc" id="L600">            final var u = decomposer.getU();</span>
+<span class="fc" id="L601">            final var v = decomposer.getV();</span>
+<span class="fc" id="L602">            final var s = decomposer.getSingularValues();</span>
+<span class="fc" id="L603">            final var rows = m.getRows();</span>
+<span class="fc" id="L604">            final var cols = m.getColumns();</span>
+<span class="fc" id="L605">            final var threshold = EPSILON * Math.max(rows, cols) * s[0];</span>
+<span class="fc" id="L606">            final var invW = new Matrix(cols, cols);</span>
+<span class="fc" id="L607">            invW.initialize(0.0);</span>
+            double value;
+<span class="fc bfc" id="L609" title="All 2 branches covered.">            for (var n = 0; n &lt; cols; n++) {</span>
+<span class="fc" id="L610">                value = s[n];</span>
+<span class="fc bfc" id="L611" title="All 2 branches covered.">                if (value &gt; threshold) {</span>
+<span class="fc" id="L612">                    invW.setElementAt(n, n, 1.0 / value);</span>
+                }
+            }
+            // V * invW * U', where U' is transposed of U
+<span class="fc" id="L616">            u.transpose();</span>
+<span class="fc" id="L617">            return v.multiplyAndReturnNew(invW.multiplyAndReturnNew(u));</span>
+<span class="nc" id="L618">        } catch (final DecomposerException e) {</span>
+<span class="nc" id="L619">            throw e;</span>
+<span class="nc" id="L620">        } catch (final Exception e) {</span>
+<span class="nc" id="L621">            throw new DecomposerException(e);</span>
+        }
+    }
+
+    /**
+     * Computes Moore-Penrose pseudo-inverse of provided array considering it as
+     * a column matrix.
+     *
+     * @param array Input array.
+     * @return More-Penrose pseudo-inverse
+     * @throws DecomposerException Exception thrown if matrix cannot be
+     *                             inverted, usually because matrix contains numerically unstable values
+     *                             such as NaN or inf.
+     * @see #pseudoInverse(Matrix)
+     */
+    public static Matrix pseudoInverse(final double[] array) throws DecomposerException {
+<span class="fc" id="L637">        return pseudoInverse(Matrix.newFromArray(array, true));</span>
+    }
+
+    /**
+     * Computes the skew-symmetric matrix of provided vector of length 3 and
+     * stores the result in provided matrix.
+     * Skew-symmetric matrices are specially useful if several cross-products
+     * need to be done for the same first vector over different vectors.
+     * That is, having a vector a and vectors b1...bn of size 3x1:
+     * c1 = a x b1
+     * c2 = a x b2
+     * ...
+     * cn = a x bn
+     * Instead of computing each product separately, the second factor can be
+     * converted in a matrix where each row contains one of the vectors on the
+     * second factor:
+     * B = [b1, b2, ..., bn];
+     * And all the cross products shown above can be computed as a single matrix
+     * multiplication in the form:
+     * C = skewMatrix(a) * B;
+     *
+     * @param array  Array of length 3 that will be used to compute the skew-symmetric
+     *               matrix.
+     * @param result Matrix where skew matrix is stored. Provided matrix will be
+     *               resized if needed
+     * @throws WrongSizeException Exception thrown if provided array doesn't
+     *                            have length equal to 3.
+     */
+    public static void skewMatrix(final double[] array, final Matrix result) throws WrongSizeException {
+<span class="pc bpc" id="L666" title="1 of 2 branches missed.">        if (array.length != VECTOR_LENGTH) {</span>
+<span class="nc" id="L667">            throw new WrongSizeException(&quot;array length must be 3&quot;);</span>
+        }
+
+<span class="pc bpc" id="L670" title="2 of 4 branches missed.">        if (result.getRows() != VECTOR_LENGTH || result.getColumns() != VECTOR_LENGTH) {</span>
+<span class="nc" id="L671">            result.resize(VECTOR_LENGTH, VECTOR_LENGTH);</span>
+        }
+<span class="fc" id="L673">        result.initialize(0.0);</span>
+
+<span class="fc" id="L675">        result.setElementAt(0, 1, -array[2]);</span>
+<span class="fc" id="L676">        result.setElementAt(0, 2, array[1]);</span>
+<span class="fc" id="L677">        result.setElementAt(1, 0, array[2]);</span>
+<span class="fc" id="L678">        result.setElementAt(1, 2, -array[0]);</span>
+<span class="fc" id="L679">        result.setElementAt(2, 0, -array[1]);</span>
+<span class="fc" id="L680">        result.setElementAt(2, 1, array[0]);</span>
+<span class="fc" id="L681">    }</span>
+
+    /**
+     * Computes the skew-symmetric matrix of provided vector of length 3 and
+     * stores the result in provided matrix.
+     * If provided, jacobian is also set.
+     * Skew-symmetric matrices are specially useful if several cross-products
+     * need to be done for the same first vector over different vectors.
+     * That is, having a vector a and vectors b1...bn of size 3x1:
+     * c1 = a x b1
+     * c2 = a x b2
+     * ...
+     * cn = a x bn
+     * Instead of computing each product separately, the second factor can be
+     * converted in a matrix where each row contains one of the vectors on the
+     * second factor:
+     * B = [b1, b2, ..., bn];
+     * And all the cross products shown above can be computed as a single matrix
+     * multiplication in the form:
+     * C = skewMatrix(a) * B;
+     *
+     * @param array    Array of length 3 that will be used to compute the skew-symmetric
+     *                 matrix.
+     * @param result   Matrix where skew matrix is stored. Provided matrix will be
+     *                 resized if needed
+     * @param jacobian matrix where jacobian will be stored. Must be 9x3.
+     * @throws WrongSizeException if provided array doesn't have length 3 or
+     *                            if jacobian is not 9x3 (if provided).
+     */
+    public static void skewMatrix(final double[] array, final Matrix result, final Matrix jacobian)
+            throws WrongSizeException {
+<span class="fc" id="L712">        checkSkewJacobianSize(jacobian);</span>
+
+<span class="fc" id="L714">        skewMatrix(array, result);</span>
+
+<span class="fc" id="L716">        fillSkewJacobian(jacobian);</span>
+<span class="fc" id="L717">    }</span>
+
+    /**
+     * Computes the skew-symmetric matrix of provided vector of length 3.
+     * Skew-symmetric matrices are specially useful if several cross-products
+     * need to be done for the same first vector over different vectors.
+     * That is, having a vector a and vectors b1...bn of size 3x1:
+     * c1 = a x b1
+     * c2 = a x b2
+     * ...
+     * cn = a x bn
+     * Instead of computing each product separately, the second factor can be
+     * converted in a matrix where each row contains one of the vectors on the
+     * second factor:
+     * B = [b1, b2, ..., bn];
+     * And all the cross products shown above can be computed as a single matrix
+     * multiplication in the form:
+     * C = skewMatrix(a) * B;
+     *
+     * @param array Array of length 3 that will be used to compute the skew-symmetric
+     *              matrix.
+     * @return Skew matrix.
+     * @throws WrongSizeException Exception thrown if provided array doesn't
+     *                            have length equal to 3.
+     */
+    public static Matrix skewMatrix(final double[] array) throws WrongSizeException {
+<span class="fc" id="L743">        final var sk = new Matrix(VECTOR_LENGTH, VECTOR_LENGTH);</span>
+<span class="fc" id="L744">        skewMatrix(array, sk);</span>
+<span class="fc" id="L745">        return sk;</span>
+    }
+
+    /**
+     * Internal method to compute skew matrix.
+     *
+     * @param m          Matrix of size 3x1 or 1x3 that will be used to compute the
+     *                   skew-symmetric matrix.
+     * @param result     Matrix where skew matrix is stored
+     * @param columnwise boolean indicating whether m is column-wise
+     * @throws WrongSizeException Exception thrown if provided m matrix doesn't
+     *                            have proper size
+     */
+    private static void internalSkewMatrix(
+            final Matrix m, final Matrix result, final boolean columnwise) throws WrongSizeException {
+<span class="pc bpc" id="L760" title="2 of 4 branches missed.">        if (result.getRows() != VECTOR_LENGTH || result.getColumns() != VECTOR_LENGTH) {</span>
+            // resize result
+<span class="nc" id="L762">            result.resize(VECTOR_LENGTH, VECTOR_LENGTH);</span>
+        }
+
+<span class="fc" id="L765">        result.initialize(0.0);</span>
+
+<span class="fc" id="L767">        result.setElementAt(0, 1, -m.getElementAtIndex(2, columnwise));</span>
+<span class="fc" id="L768">        result.setElementAt(0, 2, m.getElementAtIndex(1, columnwise));</span>
+<span class="fc" id="L769">        result.setElementAt(1, 0, m.getElementAtIndex(2, columnwise));</span>
+<span class="fc" id="L770">        result.setElementAt(1, 2, -m.getElementAtIndex(0, columnwise));</span>
+<span class="fc" id="L771">        result.setElementAt(2, 0, -m.getElementAtIndex(1, columnwise));</span>
+<span class="fc" id="L772">        result.setElementAt(2, 1, m.getElementAtIndex(0, columnwise));</span>
+<span class="fc" id="L773">    }</span>
+
+    /**
+     * Computes the skew-symmetric matrix of provided matrix of size 3x1 or
+     * 13.
+     * Skew-symmetric matrices are specially useful if several cross-products
+     * need to be done for the same first vector over different vectors.
+     * That is, having a vector a and vectors b1...bn of size 3x1:
+     * c1 = a x b1
+     * c2 = a x b2
+     * ...
+     * cn = a x bn
+     * Instead of computing each product separately, the second factor can be
+     * converted in a matrix where each row contains one of the vectors on the
+     * second factor:
+     * B = [b1, b2, ..., bn];
+     * And all the cross products shown above can be computed as a single matrix
+     * multiplication in the form:
+     * C = skewMatrix(a) * B;
+     * Result is stored into provided result matrix, which will be resized if
+     * needed
+     *
+     * @param m      Matrix of size 3x1 or 1x3 that will be used to compute the
+     *               skew-symmetric matrix.
+     * @param result Matrix where skew matrix will be stored.
+     * @throws WrongSizeException Exception thrown if provided matrix is not 3x1
+     *                            or 1x3.
+     */
+    public static void skewMatrix(final Matrix m, final Matrix result) throws WrongSizeException {
+        boolean columnwise;
+<span class="pc bpc" id="L803" title="2 of 4 branches missed.">        if (m.getRows() == VECTOR_LENGTH &amp;&amp; m.getColumns() == 1) {</span>
+<span class="fc" id="L804">            columnwise = false;</span>
+<span class="nc bnc" id="L805" title="All 4 branches missed.">        } else if (m.getRows() == 1 &amp;&amp; m.getColumns() == VECTOR_LENGTH) {</span>
+<span class="nc" id="L806">            columnwise = true;</span>
+        } else {
+<span class="nc" id="L808">            throw new WrongSizeException(&quot;m matrix must be 3x1 or 1x3&quot;);</span>
+        }
+<span class="fc" id="L810">        internalSkewMatrix(m, result, columnwise);</span>
+<span class="fc" id="L811">    }</span>
+
+    /**
+     * Computes the skew-symmetric matrix of provided matrix of size 3x1 or
+     * 13.
+     * If provided, jacobian is also set.
+     * Skew-symmetric matrices are specially useful if several cross-products
+     * need to be done for the same first vector over different vectors.
+     * That is, having a vector a and vectors b1...bn of size 3x1:
+     * c1 = a x b1
+     * c2 = a x b2
+     * ...
+     * cn = a x bn
+     * Instead of computing each product separately, the second factor can be
+     * converted in a matrix where each row contains one of the vectors on the
+     * second factor:
+     * B = [b1, b2, ..., bn];
+     * And all the cross products shown above can be computed as a single matrix
+     * multiplication in the form:
+     * C = skewMatrix(a) * B;
+     * Result is stored into provided result matrix, which will be resized if
+     * needed
+     *
+     * @param m        Matrix of size 3x1 or 1x3 that will be used to compute the
+     *                 skew-symmetric matrix.
+     * @param result   Matrix where skew matrix will be stored.
+     * @param jacobian matrix where jacobian will be stored. Must be 9x3.
+     * @throws WrongSizeException if provided matrix is not 3x1 or 1x3 or
+     *                            if jacobian is not 9x3 (if provided).
+     */
+    public static void skewMatrix(final Matrix m, final Matrix result, final Matrix jacobian)
+            throws WrongSizeException {
+<span class="fc" id="L843">        checkSkewJacobianSize(jacobian);</span>
+
+<span class="fc" id="L845">        skewMatrix(m, result);</span>
+
+<span class="fc" id="L847">        fillSkewJacobian(jacobian);</span>
+<span class="fc" id="L848">    }</span>
+
+    /**
+     * Computes the skew-symmetric matrix of provided matrix of size 3x1 or
+     * 13.
+     * Skew-symmetric matrices are specially useful if several cross-products
+     * need to be done for the same first vector over different vectors.
+     * That is, having a vector a and vectors b1...bn of size 3x1:
+     * c1 = a x b1
+     * c2 = a x b2
+     * ...
+     * cn = a x bn
+     * Instead of computing each product separately, the second factor can be
+     * converted in a matrix where each row contains one of the vectors on the
+     * second factor:
+     * B = [b1, b2, ..., bn];
+     * And all the cross products shown above can be computed as a single matrix
+     * multiplication in the form:
+     * C = skewMatrix(a) * B;
+     *
+     * @param m Matrix of size 3x1 or 1x3 that will be used to compute the
+     *          skew-symmetric matrix.
+     * @return Skew matrix.
+     * @throws WrongSizeException Exception thrown if provided array doesn't
+     *                            have length equal to 3.
+     */
+    public static Matrix skewMatrix(final Matrix m) throws WrongSizeException {
+        boolean columnwise;
+<span class="pc bpc" id="L876" title="2 of 4 branches missed.">        if (m.getRows() == VECTOR_LENGTH &amp;&amp; m.getColumns() == 1) {</span>
+<span class="fc" id="L877">            columnwise = false;</span>
+<span class="nc bnc" id="L878" title="All 4 branches missed.">        } else if (m.getRows() == 1 &amp;&amp; m.getColumns() == VECTOR_LENGTH) {</span>
+<span class="nc" id="L879">            columnwise = true;</span>
+        } else {
+<span class="nc" id="L881">            throw new WrongSizeException();</span>
+        }
+
+<span class="fc" id="L884">        final var sk = new Matrix(VECTOR_LENGTH, VECTOR_LENGTH);</span>
+<span class="fc" id="L885">        internalSkewMatrix(m, sk, columnwise);</span>
+<span class="fc" id="L886">        return sk;</span>
+    }
+
+    /**
+     * Computes the cross product of two vectors of length 3
+     * The cross product of two vectors a and b is denoted as 'axb' or 'a^b',
+     * resulting in a perpendicular vector to both a and b vectors. This implies
+     * the following relation:
+     * c·a = 0
+     * c·b = 0
+     * A cross product can be calculated as the determinant of this matrix
+     * |i   j   k |
+     * |a0  a1  a2|
+     * |b0  b1  b2|
+     * Resulting:
+     * a x b = (a1b2 - a2b1) i + (a2b0 - a0b2) j + (a0b1 - a1b0) k =
+     * = (a1b2 - a2b1, a2b0 - a0b2, a0b1 - a1b0)
+     * This implementation does not use the determinant to compute the cross
+     * product. A symmetric-skew matrix will be computed and used instead.
+     *
+     * @param v1        Left vector in the crossProduct operation (A in axb)
+     * @param v2        Right vector in the crossProduct operation (b in axb)
+     * @param result    array where the cross product of vectors v1 and b2 will be
+     *                  stored.
+     * @param jacobian1 jacobian of v1. Must be 3x3.
+     * @param jacobian2 jacobian of v2. Must be 3x3.
+     * @throws WrongSizeException Exception thrown if provided vectors don't
+     *                            have length 3, or if jacobians are not 3x3.
+     * @see #Utils  for more information.
+     */
+    public static void crossProduct(
+            final double[] v1, final double[] v2, final double[] result,
+            final Matrix jacobian1, final Matrix jacobian2) throws WrongSizeException {
+
+<span class="pc bpc" id="L920" title="2 of 6 branches missed.">        if (jacobian1 != null &amp;&amp; (jacobian1.getRows() != VECTOR_LENGTH || jacobian1.getColumns() != VECTOR_LENGTH)) {</span>
+<span class="fc" id="L921">            throw new WrongSizeException(JACOBIAN_V1_MESSAGE);</span>
+        }
+<span class="pc bpc" id="L923" title="2 of 6 branches missed.">        if (jacobian2 != null &amp;&amp; (jacobian2.getRows() != VECTOR_LENGTH || jacobian2.getColumns() != VECTOR_LENGTH)) {</span>
+<span class="fc" id="L924">            throw new WrongSizeException(JACOBIAN_V2_MESSAGE);</span>
+        }
+
+<span class="fc" id="L927">        crossProduct(v1, v2, result);</span>
+
+<span class="pc bpc" id="L929" title="1 of 2 branches missed.">        if (jacobian1 != null) {</span>
+<span class="fc" id="L930">            skewMatrix(v1, jacobian1);</span>
+<span class="fc" id="L931">            jacobian1.multiplyByScalar(-1.0);</span>
+        }
+
+<span class="pc bpc" id="L934" title="1 of 2 branches missed.">        if (jacobian2 != null) {</span>
+<span class="fc" id="L935">            skewMatrix(v2, jacobian2);</span>
+        }
+<span class="fc" id="L937">    }</span>
+
+    /**
+     * Computes the cross product of two vectors of length 3
+     * The cross product of two vectors a and b is denoted as 'axb' or 'a^b',
+     * resulting in a perpendicular vector to both a and b vectors. This implies
+     * the following relation:
+     * c·a = 0
+     * c·b = 0
+     * A cross product can be calculated as the determinant of this matrix
+     * |i   j   k |
+     * |a0  a1  a2|
+     * |b0  b1  b2|
+     * Resulting:
+     * a x b = (a1b2 - a2b1) i + (a2b0 - a0b2) j + (a0b1 - a1b0) k =
+     * = (a1b2 - a2b1, a2b0 - a0b2, a0b1 - a1b0)
+     * This implementation does not use the determinant to compute the cross
+     * product. A symmetric-skew matrix will be computed and used instead.
+     *
+     * @param v1     Left vector in the crossProduct operation (A in axb)
+     * @param v2     Right vector in the crossProduct operation (b in axb)
+     * @param result array where the cross product of vectors v1 and b2 will be
+     *               stored.
+     * @throws WrongSizeException Exception thrown if provided vectors don't
+     *                            have length 3.
+     * @see #Utils  for more information.
+     */
+    public static void crossProduct(final double[] v1, final double[] v2, final double[] result)
+            throws WrongSizeException {
+<span class="pc bpc" id="L966" title="2 of 6 branches missed.">        if (v1.length != VECTOR_LENGTH || v2.length != VECTOR_LENGTH || result.length != VECTOR_LENGTH) {</span>
+<span class="fc" id="L967">            throw new WrongSizeException(&quot;v1, v2 and result must have length 3&quot;);</span>
+        }
+
+<span class="fc" id="L970">        final var skm = skewMatrix(v1);</span>
+<span class="fc" id="L971">        skm.multiply(Matrix.newFromArray(v2));</span>
+
+<span class="fc" id="L973">        final var buffer = skm.getBuffer();</span>
+<span class="fc" id="L974">        System.arraycopy(buffer, 0, result, 0, buffer.length);</span>
+<span class="fc" id="L975">    }</span>
+
+    /**
+     * Computes the cross product of two vectors of length 3
+     * The cross product of two vectors a and b is denoted as 'axb' or 'a^b',
+     * resulting in a perpendicular vector to both a and b vectors. This implies
+     * the following relation:
+     * c·a = 0
+     * c·b = 0
+     * A cross product can be calculated as the determinant of this matrix
+     * |i   j   k |
+     * |a0  a1  a2|
+     * |b0  b1  b2|
+     * Resulting:
+     * a x b = (a1b2 - a2b1) i + (a2b0 - a0b2) j + (a0b1 - a1b0) k =
+     * = (a1b2 - a2b1, a2b0 - a0b2, a0b1 - a1b0)
+     * This implementation does not use the determinant to compute the cross
+     * product. A symmetric-skew matrix will be computed and used instead.
+     *
+     * @param v1 Left vector in the crossProduct operation (A in axb)
+     * @param v2 Right vector in the crossProduct operation (b in axb)
+     * @return Vector containing the cross product of vectors v1 and b2.
+     * @throws WrongSizeException Exception thrown if provided vectors don't
+     *                            have length 3.
+     * @see #Utils  for more information.
+     */
+    public static double[] crossProduct(final double[] v1, final double[] v2) throws WrongSizeException {
+<span class="pc bpc" id="L1002" title="2 of 4 branches missed.">        if (v1.length != VECTOR_LENGTH || v2.length != VECTOR_LENGTH) {</span>
+<span class="nc" id="L1003">            throw new WrongSizeException(&quot;v1, v2 must have length 3&quot;);</span>
+        }
+
+<span class="fc" id="L1006">        final var skm = skewMatrix(v1);</span>
+<span class="fc" id="L1007">        skm.multiply(Matrix.newFromArray(v2));</span>
+
+<span class="fc" id="L1009">        return skm.toArray();</span>
+    }
+
+    /**
+     * Computes the cross product of two vectors of length 3
+     * The cross product of two vectors a and b is denoted as 'axb' or 'a^b',
+     * resulting in a perpendicular vector to both a and b vectors. This implies
+     * the following relation:
+     * c·a = 0
+     * c·b = 0
+     * A cross product can be calculated as the determinant of this matrix
+     * |i   j   k |
+     * |a0  a1  a2|
+     * |b0  b1  b2|
+     * Resulting:
+     * a x b = (a1b2 - a2b1) i + (a2b0 - a0b2) j + (a0b1 - a1b0) k =
+     * = (a1b2 - a2b1, a2b0 - a0b2, a0b1 - a1b0)
+     * This implementation does not use the determinant to compute the cross
+     * product. A symmetric-skew matrix will be computed and used instead.
+     *
+     * @param v1        Left vector in the crossProduct operation (A in axb)
+     * @param v2        Right vector in the crossProduct operation (b in axb)
+     * @param jacobian1 jacobian of v1. Must be 3x3.
+     * @param jacobian2 jacobian of v2. Must be 3x3.
+     * @return Vector containing the cross product of vectors v1 and b2.
+     * @throws WrongSizeException Exception thrown if provided vectors don't
+     *                            have length 3, or if jacobians are not 3x3.
+     */
+    public static double[] crossProduct(
+            final double[] v1, final double[] v2, final Matrix jacobian1, final Matrix jacobian2)
+            throws WrongSizeException {
+
+<span class="pc bpc" id="L1041" title="2 of 6 branches missed.">        if (jacobian1 != null &amp;&amp; (jacobian1.getRows() != VECTOR_LENGTH || jacobian1.getColumns() != VECTOR_LENGTH)) {</span>
+<span class="fc" id="L1042">            throw new WrongSizeException(JACOBIAN_V1_MESSAGE);</span>
+        }
+<span class="pc bpc" id="L1044" title="4 of 6 branches missed.">        if (jacobian2 != null &amp;&amp; (jacobian2.getRows() != VECTOR_LENGTH || jacobian2.getColumns() != VECTOR_LENGTH)) {</span>
+<span class="fc" id="L1045">            throw new WrongSizeException(JACOBIAN_V2_MESSAGE);</span>
+        }
+
+<span class="nc bnc" id="L1048" title="All 2 branches missed.">        if (jacobian1 != null) {</span>
+<span class="nc" id="L1049">            skewMatrix(v1, jacobian1);</span>
+<span class="nc" id="L1050">            jacobian1.multiplyByScalar(-1.0);</span>
+        }
+
+<span class="nc bnc" id="L1053" title="All 2 branches missed.">        if (jacobian2 != null) {</span>
+<span class="nc" id="L1054">            skewMatrix(v2, jacobian2);</span>
+        }
+
+<span class="nc" id="L1057">        return crossProduct(v1, v2);</span>
+    }
+
+    /**
+     * Computes the cross product of one vector of length 3 and N vectors of
+     * length 3.
+     * The cross product of two vectors a and b is denoted as 'axb' or 'a^b',
+     * resulting in a perpendicular vector to both a and b vectors. This implies
+     * the following relation:
+     * c·a = 0
+     * c·b = 0
+     * A cross product can be calculated as the determinant of this matrix
+     * |i   j   k |
+     * |a0  a1  a2|
+     * |b0  b1  b2|
+     * Resulting:
+     * a x b = (a1b2 - a2b1) i + (a2b0 - a0b2) j + (a0b1 - a1b0) k =
+     * = (a1b2 - a2b1, a2b0 - a0b2, a0b1 - a1b0)
+     * This implementation does not use the determinant to compute the cross
+     * product. A symmetric-skew matrix will be computed and used instead.
+     * The result is stored into provided result matrix, which will be resized
+     * if needed
+     *
+     * @param v      Left operand in crossProduct operation
+     * @param m      Right operand in crossProduct operation, matrix containing a
+     *               vector in every row.
+     * @param result Matrix where the cross products of vector v and the vectors
+     *               contained in matrix m will be stored.
+     * @throws WrongSizeException Exception thrown if provided vectors don't
+     *                            have length 3 or if number of rows of provided matrix isn't 3.
+     * @see Utils#skewMatrix(Matrix)  for more information.
+     */
+    public static void crossProduct(final double[] v, final Matrix m, final Matrix result) throws WrongSizeException {
+<span class="fc bfc" id="L1090" title="All 4 branches covered.">        if (v.length != VECTOR_LENGTH || m.getColumns() != VECTOR_LENGTH) {</span>
+<span class="fc" id="L1091">            throw new WrongSizeException();</span>
+        }
+<span class="fc" id="L1093">        skewMatrix(v).multiply(m, result);</span>
+<span class="fc" id="L1094">    }</span>
+
+    /**
+     * Computes the cross product of one vector of length 3 and N vectors of
+     * length 3.
+     * The cross product of two vectors a and b is denoted as 'axb' or 'a^b',
+     * resulting in a perpendicular vector to both a and b vectors. This implies
+     * the following relation:
+     * c·a = 0
+     * c·b = 0
+     * A cross product can be calculated as the determinant of this matrix
+     * |i   j   k |
+     * |a0  a1  a2|
+     * |b0  b1  b2|
+     * Resulting:
+     * a x b = (a1b2 - a2b1) i + (a2b0 - a0b2) j + (a0b1 - a1b0) k =
+     * = (a1b2 - a2b1, a2b0 - a0b2, a0b1 - a1b0)
+     * This implementation does not use the determinant to compute the cross
+     * product. A symmetric-skew matrix will be computed and used instead.
+     *
+     * @param v Left operand in crossProduct operation
+     * @param m Right operand in crossProduct operation, matrix containing a
+     *          vector in every row.
+     * @return Matrix containing the cross products of vector v and the vectors
+     * contained in matrix m.
+     * @throws WrongSizeException Exception thrown if provided vectors don't
+     *                            have length 3 or if number of rows of provided matrix isn't 3.
+     * @see Utils#skewMatrix(Matrix)  for more information.
+     */
+    public static Matrix crossProduct(final double[] v, final Matrix m) throws WrongSizeException {
+<span class="fc bfc" id="L1124" title="All 4 branches covered.">        if (v.length != VECTOR_LENGTH || m.getColumns() != VECTOR_LENGTH) {</span>
+<span class="fc" id="L1125">            throw new WrongSizeException();</span>
+        }
+
+<span class="fc" id="L1128">        final var skm = skewMatrix(v);</span>
+<span class="fc" id="L1129">        skm.multiply(m);</span>
+
+<span class="fc" id="L1131">        return skm;</span>
+    }
+
+    /**
+     * Check if the matrix is symmetric.
+     *
+     * @param m         Input matrix.
+     * @param threshold Threshold value to determine if a matrix is symmetric.
+     *                  This value is typically zero or close to zero.
+     * @return Boolean relation whether the matrix is symmetric or not.
+     * @throws IllegalArgumentException Raised if provided threshold is negative
+     */
+    public static boolean isSymmetric(final Matrix m, final double threshold) {
+
+<span class="pc bpc" id="L1145" title="1 of 2 branches missed.">        if (threshold &lt; MIN_THRESHOLD) {</span>
+<span class="nc" id="L1146">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L1149">        final var length = m.getRows();</span>
+<span class="pc bpc" id="L1150" title="1 of 2 branches missed.">        if (length != m.getColumns()) {</span>
+<span class="nc" id="L1151">            return false;</span>
+        }
+
+<span class="fc bfc" id="L1154" title="All 2 branches covered.">        for (var j = 0; j &lt; length; j++) {</span>
+<span class="fc bfc" id="L1155" title="All 2 branches covered.">            for (var i = j + 1; i &lt; length; i++) {</span>
+<span class="fc bfc" id="L1156" title="All 2 branches covered.">                if (Math.abs(m.getElementAt(j, i) - m.getElementAt(i, j)) &gt; threshold) {</span>
+<span class="fc" id="L1157">                    return false;</span>
+                }
+            }
+        }
+<span class="fc" id="L1161">        return true;</span>
+    }
+
+    /**
+     * Check if the matrix is symmetric. DEFAULT_SYMMETRIC_THRESHOLD is used
+     * as threshold.
+     *
+     * @param m Input matrix.
+     * @return Boolean relation whether the matrix is symmetric or not.
+     */
+    public static boolean isSymmetric(final Matrix m) {
+<span class="fc" id="L1172">        return isSymmetric(m, DEFAULT_SYMMETRIC_THRESHOLD);</span>
+    }
+
+    /**
+     * Checks if the matrix is orthogonal (its transpose is its inverse).
+     * Orthogonal matrices must be square and non-singular
+     *
+     * @param m         Input matrix
+     * @param threshold Threshold value to determine if a matrix is orthogonal.
+     *                  This value is typically zero or close to zero.
+     * @return True if matrix is orthogonal, false otherwise.
+     * @throws IllegalArgumentException Raised if provided threshold is negative
+     */
+    public static boolean isOrthogonal(final Matrix m, final double threshold) {
+
+<span class="fc bfc" id="L1187" title="All 2 branches covered.">        if (threshold &lt; MIN_THRESHOLD) {</span>
+<span class="fc" id="L1188">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L1191">        final var length = m.getRows();</span>
+<span class="fc bfc" id="L1192" title="All 2 branches covered.">        if (length != m.getColumns()) {</span>
+<span class="fc" id="L1193">            return false;</span>
+        }
+
+        try {
+            // to get faster computation it is better to try m' * m
+<span class="fc" id="L1198">            final var tmp = m.transposeAndReturnNew();</span>
+<span class="fc" id="L1199">            tmp.multiply(m);</span>
+
+<span class="fc bfc" id="L1201" title="All 2 branches covered.">            for (var j = 0; j &lt; length; j++) {</span>
+<span class="fc bfc" id="L1202" title="All 2 branches covered.">                for (var i = j + 1; i &lt; length; i++) {</span>
+<span class="fc bfc" id="L1203" title="All 2 branches covered.">                    if (Math.abs(tmp.getElementAt(i, j)) &gt; threshold) {</span>
+<span class="fc" id="L1204">                        return false;</span>
+                    }
+                }
+            }
+<span class="fc" id="L1208">            return true;</span>
+
+<span class="nc" id="L1210">        } catch (final WrongSizeException e) {</span>
+<span class="nc" id="L1211">            return false;</span>
+        }
+    }
+
+    /**
+     * Checks if the matrix is orthogonal (its transpose is its inverse).
+     * DEFAULT_ORTHOGONAL_THRESHOLD is used as threshold. Orthogonal matrices
+     * must be square and non-singular
+     *
+     * @param m Input matrix.
+     * @return True if matrix is orthogonal, false otherwise.
+     */
+    public static boolean isOrthogonal(final Matrix m) {
+<span class="fc" id="L1224">        return isOrthogonal(m, DEFAULT_ORTHOGONAL_THRESHOLD);</span>
+    }
+
+    /**
+     * Checks if the matrix is upper triangular (all the elements strictly below
+     * the main diagonal are zero or close to zero). Upper triangular matrices
+     * must be square.
+     *
+     * @param m         Input matrix.
+     * @param threshold Threshold value to determine if the elements below the
+     *                  diagonal are zero. This value is typically zero or close
+     *                  to zero.
+     * @return True if matrix is upper triangular, false otherwise.
+     * @throws IllegalArgumentException Raised if provided threshold is negative.
+     */
+    public static boolean isUpperTriangular(final Matrix m, final double threshold) {
+
+<span class="fc bfc" id="L1241" title="All 2 branches covered.">        if (threshold &lt; MIN_THRESHOLD) {</span>
+<span class="fc" id="L1242">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L1245">        final var length = m.getRows();</span>
+<span class="fc bfc" id="L1246" title="All 2 branches covered.">        if (length != m.getColumns()) {</span>
+<span class="fc" id="L1247">            return false;</span>
+        }
+
+<span class="fc bfc" id="L1250" title="All 2 branches covered.">        for (var j = 0; j &lt; length; j++) {</span>
+<span class="fc bfc" id="L1251" title="All 2 branches covered.">            for (var i = j + 1; i &lt; length; i++) {</span>
+<span class="fc bfc" id="L1252" title="All 2 branches covered.">                if (Math.abs(m.getElementAt(i, j)) &gt; threshold) {</span>
+<span class="fc" id="L1253">                    return false;</span>
+                }
+            }
+        }
+<span class="fc" id="L1257">        return true;</span>
+    }
+
+    /**
+     * Checks if the matrix is upper triangular (all the elements strictly below
+     * the main diagonal are zero or close to zero). DEFAULT_TRIANGULAR_THRESHOLD
+     * is used as threshold. Upper triangular matrices must be square.
+     *
+     * @param m Input matrix.
+     * @return True if matrix is upper triangular, false otherwise.
+     */
+    public static boolean isUpperTriangular(final Matrix m) {
+<span class="fc" id="L1269">        return isUpperTriangular(m, DEFAULT_TRIANGULAR_THRESHOLD);</span>
+    }
+
+    /**
+     * Checks if the matrix is lower triangular (all the elements strictly above
+     * the main diagonal are zero or close to zero). Lower triangular matrices
+     * must be square.
+     *
+     * @param m         Input matrix.
+     * @param threshold Threshold value to determine if the elements above the
+     *                  diagonal are zero. This value is typically zero or close
+     *                  to zero.
+     * @return True if matrix is lower triangular, false otherwise.
+     * @throws IllegalArgumentException Raised if provided threshold is negative.
+     */
+    public static boolean isLowerTriangular(final Matrix m, final double threshold) {
+
+<span class="fc bfc" id="L1286" title="All 2 branches covered.">        if (threshold &lt; MIN_THRESHOLD) {</span>
+<span class="fc" id="L1287">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L1290">        final var length = m.getRows();</span>
+<span class="fc bfc" id="L1291" title="All 2 branches covered.">        if (length != m.getColumns()) {</span>
+<span class="fc" id="L1292">            return false;</span>
+        }
+
+<span class="fc bfc" id="L1295" title="All 2 branches covered.">        for (var j = 0; j &lt; length; j++) {</span>
+<span class="fc bfc" id="L1296" title="All 2 branches covered.">            for (var i = j + 1; i &lt; length; i++) {</span>
+<span class="fc bfc" id="L1297" title="All 2 branches covered.">                if (Math.abs(m.getElementAt(j, i)) &gt; threshold) {</span>
+<span class="fc" id="L1298">                    return false;</span>
+                }
+            }
+        }
+<span class="fc" id="L1302">        return true;</span>
+    }
+
+    /**
+     * Checks if the matrix is lower triangular (all the elements strictly above
+     * the main diagonal are zero or close to zero). DEFAULT_TRIANGULAR_THRESHOLD
+     * is used as threshold. Lower triangular matrices must be square.
+     *
+     * @param m Input matrix.
+     * @return True if matrix is lower triangular, false otherwise.
+     */
+    public static boolean isLowerTriangular(final Matrix m) {
+<span class="fc" id="L1314">        return isLowerTriangular(m, DEFAULT_TRIANGULAR_THRESHOLD);</span>
+    }
+
+    /**
+     * Checks that provided jacobian, if any, has the expected size for skew matrix computation.
+     *
+     * @param jacobian jacobian to be checked, can be null.
+     * @throws WrongSizeException if jacobian is not 9x3.
+     */
+    private static void checkSkewJacobianSize(final Matrix jacobian) throws WrongSizeException {
+<span class="pc bpc" id="L1324" title="1 of 2 branches missed.">        if (jacobian != null</span>
+<span class="pc bpc" id="L1325" title="1 of 4 branches missed.">                &amp;&amp; (jacobian.getRows() != SKEW_JACOBIAN_ROWS || jacobian.getColumns() != SKEW_JACOBIAN_COLUMNS)) {</span>
+<span class="fc" id="L1326">            throw new WrongSizeException(JACOBIAN_9X3_MESSAGE);</span>
+        }
+<span class="fc" id="L1328">    }</span>
+
+    /**
+     * Fills the jacobian of the skew matrix, if provided.
+     *
+     * @param jacobian jacobian to be filled, can be null.
+     */
+    private static void fillSkewJacobian(final Matrix jacobian) {
+<span class="pc bpc" id="L1336" title="1 of 2 branches missed.">        if (jacobian != null) {</span>
+<span class="fc" id="L1337">            jacobian.initialize(0.0);</span>
+<span class="fc" id="L1338">            jacobian.setElementAt(IDX_5, 0, 1.0);</span>
+<span class="fc" id="L1339">            jacobian.setElementAt(IDX_7, 0, -1.0);</span>
+
+<span class="fc" id="L1341">            jacobian.setElementAt(2, 1, -1.0);</span>
+<span class="fc" id="L1342">            jacobian.setElementAt(IDX_6, 1, 1.0);</span>
+
+<span class="fc" id="L1344">            jacobian.setElementAt(1, 2, 1.0);</span>
+<span class="fc" id="L1345">            jacobian.setElementAt(IDX_3, 2, -1.0);</span>
+        }
+<span class="fc" id="L1347">    }</span>
+
+    /**
+     * Checks if the matrix is orthonormal (it is orthogonal and its Frobenius
+     * norm is one).
+     *
+     * @param m         Input matrix
+     * @param threshold Threshold value to determine if a matrix is orthonormal.
+     *                  This value is typically zero or close to zero.
+     * @return True if matrix is orthonormal, false otherwise.
+     * @throws IllegalArgumentException Raised if provided threshold is negative
+     */
+    public static boolean isOrthonormal(final Matrix m, final double threshold) {
+<span class="fc bfc" id="L1360" title="All 4 branches covered.">        return isOrthogonal(m, threshold) &amp;&amp; (Math.abs(normF(m) - 1.0) &lt; threshold);</span>
+    }
+
+    /**
+     * Checks if the matrix is orthonormal up to DEFAULT_ORTHOGONAL_THRESHOLD
+     * (it is orthogonal and its Frobenius norm is one).
+     *
+     * @param m Input matrix
+     * @return True if matrix is orthonormal, false otherwise.
+     */
+    public static boolean isOrthonormal(final Matrix m) {
+<span class="fc" id="L1371">        return isOrthonormal(m, DEFAULT_ORTHOGONAL_THRESHOLD);</span>
+    }
+
+    /**
+     * Computes the dot product of provided arrays as the sum of the product of
+     * the elements of both arrays.
+     *
+     * @param firstOperand  first operand.
+     * @param secondOperand second operand.
+     * @return dot product.
+     * @throws IllegalArgumentException if first and second operands arrays
+     *                                  don't have the same length.
+     */
+    public static double dotProduct(final double[] firstOperand, final double[] secondOperand) {
+<span class="fc" id="L1385">        return ArrayUtils.dotProduct(firstOperand, secondOperand);</span>
+    }
+
+    /**
+     * Computes the dot product of provided arrays as the sum of the product of
+     * the elements of both arrays.
+     *
+     * @param firstOperand   first operand.
+     * @param secondOperand  second operand.
+     * @param jacobianFirst  matrix where jacobian of first operand will be
+     *                       stored. Must be a column matrix having the same number of rows as the
+     *                       first operand length.
+     * @param jacobianSecond matrix where jacobian of second operand will be
+     *                       stored. Must be a column matrix having the same number of rows as the
+     *                       second operand length.
+     * @return dot product.
+     * @throws IllegalArgumentException if first and second operands don't have
+     *                                  the same length or if jacobian matrices are not column vectors having the
+     *                                  same length as their respective operands.
+     */
+    public static double dotProduct(
+            final double[] firstOperand, final double[] secondOperand, final Matrix jacobianFirst,
+            final Matrix jacobianSecond) {
+<span class="fc" id="L1408">        return ArrayUtils.dotProduct(firstOperand, secondOperand, jacobianFirst, jacobianSecond);</span>
+    }
+
+    /**
+     * Computes the dot product of provided matrices, as the sum of the product
+     * of the elements on both matrices, assuming that both represent column
+     * vectors.
+     *
+     * @param firstOperand  first operand.
+     * @param secondOperand second operand.
+     * @return dot product.
+     * @throws WrongSizeException if first operand columns are not equal to
+     *                            second operand rows, or if first operand rows is not one, or if second
+     *                            operand columns is not one.
+     */
+    public static double dotProduct(final Matrix firstOperand, final Matrix secondOperand) throws WrongSizeException {
+<span class="pc bpc" id="L1424" title="1 of 4 branches missed.">        if (firstOperand.getColumns() != secondOperand.getRows() || firstOperand.getRows() != 1</span>
+<span class="pc bpc" id="L1425" title="1 of 2 branches missed.">                || secondOperand.getColumns() != 1) {</span>
+<span class="fc" id="L1426">            throw new WrongSizeException(DOT_OPERANDS_MESSAGE);</span>
+        }
+
+<span class="fc" id="L1429">        return dotProduct(firstOperand.getBuffer(), secondOperand.getBuffer());</span>
+    }
+
+    /**
+     * Computes the dot product of provided matrices, as the sum of the product
+     * of the elements on both matrices, assuming that both represent column
+     * vectors.
+     *
+     * @param firstOperand   first operand. Must be 1xN.
+     * @param secondOperand  second operand. Must be Nx1.
+     * @param jacobianFirst  matrix where jacobian of first operand will be
+     *                       stored. Must be a column matrix having the same number of rows as the
+     *                       first operand length. Must be Nx1.
+     * @param jacobianSecond matrix where jacobian of second operand will be
+     *                       stored. Must be a column matrix having the same number of rows as the
+     *                       second operand length. Must be Nx1.
+     * @return dot product.
+     * @throws WrongSizeException       if first operand columns are not equal to
+     *                                  second operand rows, or if first operand rows is not one, or if second
+     *                                  operand columns is not one.
+     * @throws IllegalArgumentException if jacobian matrices are not column
+     *                                  vectors having the same length as their respective operands.
+     */
+    public static double dotProduct(
+            final Matrix firstOperand, final Matrix secondOperand, final Matrix jacobianFirst,
+            final Matrix jacobianSecond) throws WrongSizeException {
+<span class="pc bpc" id="L1455" title="1 of 4 branches missed.">        if (firstOperand.getColumns() != secondOperand.getRows() || firstOperand.getRows() != 1</span>
+<span class="pc bpc" id="L1456" title="1 of 2 branches missed.">                || secondOperand.getColumns() != 1) {</span>
+<span class="fc" id="L1457">            throw new WrongSizeException(DOT_OPERANDS_MESSAGE);</span>
+        }
+
+<span class="fc" id="L1460">        return dotProduct(firstOperand.getBuffer(), secondOperand.getBuffer(), jacobianFirst, jacobianSecond);</span>
+    }
+
+
+    /**
+     * Computes the Schur complement of a symmetric matrix.
+     * For a matrix M of size sxs having the typical partition
+     * M = [A B ; B' C]
+     * where A is posxpos, B is posx(s - pos) and C is (s-pos)x(s-pos)
+     * Then pos indicates the position that delimits the separation between
+     * these sub-matrices in the diagonal.
+     * If fromStart is true, then Schur complement of A is computed and result
+     * will have size (s-pos)x(s-pos).
+     * If fromStart is false, then Schur complement of C is computed and result
+     * will have size posxpos.
+     * &lt;p&gt;
+     * Definitions and rationale:
+     * If M is a symmetrical matrix partitioned as:
+     * M = [M_11 M_12 ; M_12' M_22]
+     * then the Schur complement of M_11 is
+     * S = M_22 - M_12 ¡ * M_11^-1 * M_12
+     * The optionally returned inverse block is just iA = M_11^-1
+     * whose name comes from 'inverse of A', A given by the popular partition
+     * of M = [A B ; B' C], therefore A = M_11.
+     * If M is symmetrical and positive, then using the Cholesky decomposition
+     * M = [R_11' 0 ; R_12' R_22] * [R_11 R_12 ; 0 R_22]
+     * leads to
+     * S = R_22' * R_22
+     * iA = (R_11' * R_11)^-1 = R_11^-1 * R_11^-T
+     * which constitutes and efficient and stable way to compute the Schur
+     * complement. The square root factors R_22 and R_11^_1 can be obtained by
+     * setting the optional flag sqrt.
+     * The Schur complement has applications for solving linear equations, and
+     * applications to probability theory to compute conditional covariances.
+     *
+     * @param m         matrix to compute the Schur complement from
+     * @param pos       position to delimit the Schur complement.
+     * @param fromStart true to compute Schur complement of A, false to compute
+     *                  Schur complement of C.
+     * @param sqrt      true to return the square root of the Schur complement, which
+     *                  is an upper triangular matrix, false to return the full Schur complement,
+     *                  which is S'*S.
+     * @param result    instance where the Schur complement will be stored. If
+     *                  needed this instance will be resized.
+     * @param iA        instance where the inverse block will be stored, if provided.
+     * @throws IllegalArgumentException     if m is not square, pos is greater or
+     *                                      equal than matrix size, or pos is zero.
+     * @throws DecomposerException          if m is numerically unstable.
+     * @throws RankDeficientMatrixException if iA matrix is singular or
+     *                                      numerically unstable.
+     * @see &lt;a href=&quot;http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices&quot;&gt;http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices&lt;/a&gt;
+     */
+    public static void schurc(final Matrix m, final int pos, final boolean fromStart, final boolean sqrt,
+                              final Matrix result, final Matrix iA)
+            throws DecomposerException, RankDeficientMatrixException {
+<span class="fc" id="L1515">        final var rows = m.getRows();</span>
+<span class="fc" id="L1516">        final var cols = m.getColumns();</span>
+<span class="fc bfc" id="L1517" title="All 2 branches covered.">        if (rows != cols) {</span>
+<span class="fc" id="L1518">            throw new IllegalArgumentException(MATRIX_NOT_SQUARE_MESSAGE);</span>
+        }
+<span class="fc bfc" id="L1520" title="All 2 branches covered.">        if (pos &gt;= rows) {</span>
+<span class="fc" id="L1521">            throw new IllegalArgumentException(POS_TOO_LARGE_MESSAGE);</span>
+        }
+<span class="fc bfc" id="L1523" title="All 2 branches covered.">        if (pos == 0) {</span>
+<span class="fc" id="L1524">            throw new IllegalArgumentException(POS_ZERO_MESSAGE);</span>
+        }
+
+        try {
+<span class="fc" id="L1528">            var blockPos = pos;</span>
+            final Matrix m2;
+<span class="fc bfc" id="L1530" title="All 2 branches covered.">            if (fromStart) {</span>
+                // if position is taken from origin, no reordering is needed
+<span class="fc" id="L1532">                m2 = m;</span>
+            } else {
+                // if position is taken from pos to end, then reordering is needed
+
+                // create index positions to reorder matrix to decompose using
+                // Cholesky
+<span class="fc" id="L1538">                final var index = new int[rows];</span>
+<span class="fc" id="L1539">                final var complSize = rows - pos;</span>
+<span class="fc bfc" id="L1540" title="All 2 branches covered.">                for (int i = 0, value = pos; i &lt; complSize; i++, value++) {</span>
+<span class="fc" id="L1541">                    index[i] = value;</span>
+                }
+<span class="fc bfc" id="L1543" title="All 2 branches covered.">                for (int i = complSize, j = 0; i &lt; rows; i++, j++) {</span>
+<span class="fc" id="L1544">                    index[i] = j;</span>
+                }
+
+<span class="fc" id="L1547">                m2 = new Matrix(rows, rows);</span>
+<span class="fc bfc" id="L1548" title="All 2 branches covered.">                for (var j = 0; j &lt; rows; j++) {</span>
+<span class="fc bfc" id="L1549" title="All 2 branches covered.">                    for (var i = 0; i &lt; rows; i++) {</span>
+<span class="fc" id="L1550">                        m2.setElementAt(i, j, m.getElementAt(index[i],</span>
+                                index[j]));
+                    }
+                }
+
+<span class="fc" id="L1555">                blockPos = rows - pos;</span>
+            }
+
+<span class="fc" id="L1558">            final var decomposer = new CholeskyDecomposer(m2);</span>
+<span class="fc" id="L1559">            decomposer.decompose();</span>
+
+            // pick the upper right matrix of cholesky
+<span class="fc" id="L1562">            final var r = decomposer.getR();</span>
+
+            // s, which is the square root of Schur complement and is the result,
+            // is an upper right matrix because it is a sub-matrix of r
+<span class="fc" id="L1566">            final var sizeMinus1 = rows - 1;</span>
+<span class="fc" id="L1567">            r.getSubmatrix(blockPos, blockPos, sizeMinus1, sizeMinus1, result);</span>
+
+<span class="fc bfc" id="L1569" title="All 2 branches covered.">            if (!sqrt) {</span>
+                // if the full version of the Schur complement is required
+                // we multiply by its transpose S = S'*S
+<span class="fc" id="L1572">                final var transS = result.transposeAndReturnNew();</span>
+                // transS is now S'*S
+<span class="fc" id="L1574">                transS.multiply(result);</span>
+<span class="fc" id="L1575">                result.copyFrom(transS);</span>
+            }
+
+<span class="fc bfc" id="L1578" title="All 2 branches covered.">            if (iA != null) {</span>
+                // minor of r is the square root of inverse block
+<span class="fc" id="L1580">                final var posMinus1 = blockPos - 1;</span>
+<span class="fc" id="L1581">                r.getSubmatrix(0, 0, posMinus1, posMinus1, iA);</span>
+<span class="fc" id="L1582">                inverse(iA, iA);</span>
+                // to obtain full inverse block iA we need to multiply it by its
+                // transpose iA = iA * iA'
+<span class="fc" id="L1585">                final var transiA = iA.transposeAndReturnNew();</span>
+<span class="fc" id="L1586">                iA.multiply(transiA);</span>
+            }
+<span class="fc" id="L1588">        } catch (final DecomposerException | RankDeficientMatrixException e) {</span>
+            // if matrix is numerically unstable or singular
+<span class="fc" id="L1590">            throw e;</span>
+<span class="nc" id="L1591">        } catch (final AlgebraException ignored) {</span>
+            // Cholesky will not raise any other exception
+<span class="fc" id="L1593">        }</span>
+<span class="fc" id="L1594">    }</span>
+
+    /**
+     * Computes the Schur complement of a symmetric matrix, returning always the
+     * full Schur complement.
+     *
+     * @param m         matrix to compute the Schur complement from
+     * @param pos       position to delimit the Schur complement.
+     * @param fromStart true to compute Schur complement of A, false to compute
+     *                  Schur complement of C.
+     * @param result    instance where the Schur complement will be stored. If
+     *                  needed this instance will be resized.
+     * @param iA        instance where the inverse block will be stored, if provided.
+     * @throws IllegalArgumentException     if m is not square, pos is greater or
+     *                                      equal than matrix size, or pos is zero.
+     * @throws DecomposerException          if m is numerically unstable.
+     * @throws RankDeficientMatrixException if iA matrix is singular or
+     *                                      numerically unstable.
+     * @see #schurc(com.irurueta.algebra.Matrix, int, boolean, boolean, com.irurueta.algebra.Matrix, com.irurueta.algebra.Matrix)
+     * @see &lt;a href=&quot;http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices&quot;&gt;http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices&lt;/a&gt;
+     */
+    public static void schurc(
+            final Matrix m, final int pos, final boolean fromStart, final Matrix result, final Matrix iA)
+            throws DecomposerException, RankDeficientMatrixException {
+<span class="fc" id="L1618">        schurc(m, pos, fromStart, false, result, iA);</span>
+<span class="fc" id="L1619">    }</span>
+
+    /**
+     * Computes the Schur complement of the sub-matrix A within a symmetric
+     * matrix, returning always the full Schur complement.
+     *
+     * @param m      matrix to compute the Schur complement from
+     * @param pos    position to delimit the Schur complement.
+     * @param result instance where the Schur complement will be stored. If
+     *               needed this instance will be resized.
+     * @param iA     instance where the inverse block will be stored, if provided.
+     * @throws IllegalArgumentException     if m is not square, pos is greater or
+     *                                      equal than matrix size, or pos is zero.
+     * @throws DecomposerException          if m is numerically unstable.
+     * @throws RankDeficientMatrixException if iA matrix is singular or
+     *                                      numerically unstable.
+     * @see #schurc(com.irurueta.algebra.Matrix, int, boolean, boolean, com.irurueta.algebra.Matrix, com.irurueta.algebra.Matrix)
+     * @see &lt;a href=&quot;http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices&quot;&gt;http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices&lt;/a&gt;
+     */
+    public static void schurc(final Matrix m, final int pos, final Matrix result, final Matrix iA)
+            throws DecomposerException, RankDeficientMatrixException {
+<span class="fc" id="L1640">        schurc(m, pos, true, result, iA);</span>
+<span class="fc" id="L1641">    }</span>
+
+    /**
+     * Computes the Schur complement of a symmetric matrix.
+     *
+     * @param m         matrix to compute the Schur complement from.
+     * @param pos       position to delimit the Schur complement.
+     * @param fromStart true to compute Schur complement of A, false to compute
+     *                  Schur complement of C.
+     * @param sqrt      true to return the square root of the Schur complement, which
+     *                  is an upper triangular matrix, false to return the full Schur complement,
+     *                  which is S'*S.
+     * @param iA        instance where the inverse block will be stored, if provided.
+     * @return a new matrix containing the Schur complement.
+     * @throws IllegalArgumentException     if m is not square, pos is greater or
+     *                                      equal than matrix size, or pos is zero.
+     * @throws DecomposerException          if m is numerically unstable.
+     * @throws RankDeficientMatrixException if iA matrix is singular or
+     *                                      numerically unstable.
+     * @see #schurc(com.irurueta.algebra.Matrix, int, boolean, boolean, com.irurueta.algebra.Matrix, com.irurueta.algebra.Matrix)
+     * @see &lt;a href=&quot;http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices&quot;&gt;http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices&lt;/a&gt;
+     */
+    public static Matrix schurcAndReturnNew(
+            final Matrix m, final int pos, final boolean fromStart, final boolean sqrt, final Matrix iA)
+            throws DecomposerException, RankDeficientMatrixException {
+<span class="fc" id="L1666">        final var rows = m.getRows();</span>
+<span class="fc" id="L1667">        final var cols = m.getColumns();</span>
+<span class="fc bfc" id="L1668" title="All 2 branches covered.">        if (rows != cols) {</span>
+<span class="fc" id="L1669">            throw new IllegalArgumentException(MATRIX_NOT_SQUARE_MESSAGE);</span>
+        }
+<span class="fc bfc" id="L1671" title="All 2 branches covered.">        if (pos &gt;= rows) {</span>
+<span class="fc" id="L1672">            throw new IllegalArgumentException(POS_TOO_LARGE_MESSAGE);</span>
+        }
+<span class="fc bfc" id="L1674" title="All 2 branches covered.">        if (pos == 0) {</span>
+<span class="fc" id="L1675">            throw new IllegalArgumentException(POS_ZERO_MESSAGE);</span>
+        }
+
+<span class="fc bfc" id="L1678" title="All 2 branches covered.">        final var size = fromStart ? pos : rows - pos;</span>
+<span class="fc" id="L1679">        Matrix result = null;</span>
+        try {
+<span class="fc" id="L1681">            result = new Matrix(size, size);</span>
+<span class="nc" id="L1682">        } catch (final WrongSizeException ignored) {</span>
+            // never happens
+<span class="fc" id="L1684">        }</span>
+
+<span class="fc" id="L1686">        schurc(m, pos, fromStart, sqrt, result, iA);</span>
+<span class="fc" id="L1687">        return result;</span>
+    }
+
+    /**
+     * Computes the Schur complement of a symmetric matrix, returning always the
+     * full Schur complement.
+     *
+     * @param m         matrix to compute the Schur complement from
+     * @param pos       position to delimit the Schur complement.
+     * @param fromStart true to compute Schur complement of A, false to compute
+     *                  Schur complement of C.
+     * @param iA        instance where the inverse block will be stored, if provided.
+     * @return a new matrix containing the Schur complement.
+     * @throws IllegalArgumentException     if m is not square, pos is greater or
+     *                                      equal than matrix size, or pos is zero.
+     * @throws DecomposerException          if m is numerically unstable.
+     * @throws RankDeficientMatrixException if iA matrix is singular or
+     *                                      numerically unstable.
+     * @see #schurc(com.irurueta.algebra.Matrix, int, boolean, boolean, com.irurueta.algebra.Matrix, com.irurueta.algebra.Matrix)
+     * @see &lt;a href=&quot;http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrice&quot;&gt;http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices&lt;/a&gt;
+     */
+    public static Matrix schurcAndReturnNew(
+            final Matrix m, final int pos, final boolean fromStart, final Matrix iA)
+            throws DecomposerException, RankDeficientMatrixException {
+<span class="fc" id="L1711">        return schurcAndReturnNew(m, pos, fromStart, false, iA);</span>
+    }
+
+    /**
+     * Computes the Schur complement of the sub-matrix A within a symmetric
+     * matrix, returning always the full Schur complement.
+     *
+     * @param m   matrix to compute the Schur complement from
+     * @param pos position to delimit the Schur complement.
+     * @param iA  instance where the inverse block will be stored, if provided.
+     * @return a new matrix containing the Schur complement.
+     * @throws IllegalArgumentException     if m is not square, pos is greater or
+     *                                      equal than matrix size, or pos is zero.
+     * @throws DecomposerException          if m is numerically unstable.
+     * @throws RankDeficientMatrixException if iA matrix is singular or
+     *                                      numerically unstable.
+     * @see #schurc(com.irurueta.algebra.Matrix, int, boolean, boolean, com.irurueta.algebra.Matrix, com.irurueta.algebra.Matrix)
+     * @see &lt;a href=&quot;http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices&quot;&gt;http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices&lt;/a&gt;
+     */
+    public static Matrix schurcAndReturnNew(final Matrix m, final int pos, final Matrix iA)
+            throws DecomposerException, RankDeficientMatrixException {
+<span class="fc" id="L1732">        return schurcAndReturnNew(m, pos, true, iA);</span>
+    }
+
+    /**
+     * Computes the Schur complement of a symmetric matrix.
+     *
+     * @param m         matrix to compute the Schur complement from.
+     * @param pos       position to delimit the Schur complement.
+     * @param fromStart true to compute Schur complement of A, false to compute
+     *                  Schur complement of C.
+     * @param sqrt      true to return the square root of the Schur complement, which
+     *                  is an upper triangular matrix, false to return the full Schur complement,
+     *                  which is S'*S.
+     * @param result    instance where the Schur complement will be stored. If
+     *                  needed this instance will be resized.
+     * @throws IllegalArgumentException if m is not square, pos is greater or
+     *                                  equal than matrix size, or pos is zero.
+     * @throws DecomposerException      if m is numerically unstable.
+     * @see #schurc(com.irurueta.algebra.Matrix, int, boolean, boolean, com.irurueta.algebra.Matrix, com.irurueta.algebra.Matrix)
+     * @see &lt;a href=&quot;http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices&quot;&gt;http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices&lt;/a&gt;
+     */
+    public static void schurc(final Matrix m, final int pos, final boolean fromStart, final boolean sqrt,
+                              final Matrix result) throws DecomposerException {
+        try {
+<span class="fc" id="L1756">            schurc(m, pos, fromStart, sqrt, result, null);</span>
+<span class="nc" id="L1757">        } catch (final RankDeficientMatrixException ignored) {</span>
+            // if no iA is provided, this exception is never raised.
+<span class="fc" id="L1759">        }</span>
+<span class="fc" id="L1760">    }</span>
+
+    /**
+     * Computes the Schur complement of a symmetric matrix, returning always the
+     * full Schur complement.
+     *
+     * @param m         matrix to compute the Schur complement from
+     * @param pos       position to delimit the Schur complement.
+     * @param fromStart true to compute Schur complement of A, false to compute
+     *                  Schur complement of C.
+     * @param result    instance where the Schur complement will be stored. If
+     *                  needed this instance will be resized.
+     * @throws IllegalArgumentException if m is not square, pos is greater or
+     *                                  equal than matrix size, or pos is zero.
+     * @throws DecomposerException      if m is numerically unstable.
+     * @see #schurc(com.irurueta.algebra.Matrix, int, boolean, boolean, com.irurueta.algebra.Matrix, com.irurueta.algebra.Matrix)
+     * @see &lt;a href=&quot;http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices&quot;&gt;http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices&lt;/a&gt;
+     */
+    public static void schurc(
+            final Matrix m, final int pos, final boolean fromStart, final Matrix result) throws DecomposerException {
+        try {
+<span class="fc" id="L1781">            schurc(m, pos, fromStart, result, null);</span>
+<span class="nc" id="L1782">        } catch (final RankDeficientMatrixException ignored) {</span>
+            // if no iA is provided, this exception is never raised.
+<span class="fc" id="L1784">        }</span>
+<span class="fc" id="L1785">    }</span>
+
+    /**
+     * Computes the Schur complement of the sub-matrix A within a symmetric
+     * matrix, returning always the full Schur complement.
+     *
+     * @param m      matrix to compute the Schur complement from
+     * @param pos    position to delimit the Schur complement.
+     * @param result instance where the Schur complement will be stored. If
+     *               needed this instance will be resized.
+     * @throws IllegalArgumentException if m is not square, pos is greater or
+     *                                  equal than matrix size, or pos is zero.
+     * @throws DecomposerException      if m is numerically unstable.
+     * @see #schurc(com.irurueta.algebra.Matrix, int, boolean, boolean, com.irurueta.algebra.Matrix, com.irurueta.algebra.Matrix)
+     * @see &lt;a href=&quot;http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices&quot;&gt;http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices&lt;/a&gt;
+     */
+    public static void schurc(final Matrix m, final int pos, final Matrix result) throws DecomposerException {
+        try {
+<span class="fc" id="L1803">            schurc(m, pos, result, null);</span>
+<span class="nc" id="L1804">        } catch (final RankDeficientMatrixException ignored) {</span>
+            // if no iA is provided, this exception is never raised.
+<span class="fc" id="L1806">        }</span>
+<span class="fc" id="L1807">    }</span>
+
+    /**
+     * Computes the Schur complement of a symmetric matrix.
+     *
+     * @param m         matrix to compute the Schur complement from.
+     * @param pos       position to delimit the Schur complement.
+     * @param fromStart true to compute Schur complement of A, false to compute
+     *                  Schur complement of C.
+     * @param sqrt      true to return the square root of the Schur complement, which
+     *                  is an upper triangular matrix, false to return the full Schur complement,
+     *                  which is S'*S.
+     * @return a new matrix containing the Schur complement.
+     * @throws IllegalArgumentException if m is not square, pos is greater or
+     *                                  equal than matrix size, or pos is zero.
+     * @throws DecomposerException      if m is numerically unstable.
+     * @see #schurc(com.irurueta.algebra.Matrix, int, boolean, boolean, com.irurueta.algebra.Matrix, com.irurueta.algebra.Matrix)
+     * @see &lt;a href=&quot;http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices&quot;&gt;http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices&lt;/a&gt;
+     */
+    public static Matrix schurcAndReturnNew(
+            final Matrix m, final int pos, final boolean fromStart, final boolean sqrt) throws DecomposerException {
+<span class="fc" id="L1828">        Matrix result = null;</span>
+        try {
+<span class="fc" id="L1830">            result = schurcAndReturnNew(m, pos, fromStart, sqrt, null);</span>
+<span class="nc" id="L1831">        } catch (final RankDeficientMatrixException ignored) {</span>
+            // if no iA is provided, this exception is never raised.
+<span class="fc" id="L1833">        }</span>
+
+<span class="fc" id="L1835">        return result;</span>
+    }
+
+    /**
+     * Computes the Schur complement of a symmetric matrix, returning always the
+     * full Schur complement.
+     *
+     * @param m         matrix to compute the Schur complement from
+     * @param pos       position to delimit the Schur complement.
+     * @param fromStart true to compute Schur complement of A, false to compute
+     *                  Schur complement of C.
+     * @return a new matrix containing the Schur complement.
+     * @throws IllegalArgumentException if m is not square, pos is greater or
+     *                                  equal than matrix size, or pos is zero.
+     * @throws DecomposerException      if m is numerically unstable.
+     * @see #schurc(com.irurueta.algebra.Matrix, int, boolean, boolean, com.irurueta.algebra.Matrix, com.irurueta.algebra.Matrix)
+     * @see &lt;a href=&quot;http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices&quot;&gt;http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices&lt;/a&gt;
+     */
+    public static Matrix schurcAndReturnNew(
+            final Matrix m, final int pos, final boolean fromStart) throws DecomposerException {
+<span class="fc" id="L1855">        Matrix result = null;</span>
+        try {
+<span class="fc" id="L1857">            result = schurcAndReturnNew(m, pos, fromStart, null);</span>
+<span class="nc" id="L1858">        } catch (final RankDeficientMatrixException ignored) {</span>
+            // if no iA is provided, this exception is never raised.
+<span class="fc" id="L1860">        }</span>
+
+<span class="fc" id="L1862">        return result;</span>
+    }
+
+    /**
+     * Computes the Schur complement of the sub-matrix A within a symmetric
+     * matrix, returning always the full Schur complement.
+     *
+     * @param m   matrix to compute the Schur complement from
+     * @param pos position to delimit the Schur complement.
+     * @return a new matrix containing the Schur complement.
+     * @throws IllegalArgumentException if m is not square, pos is greater or
+     *                                  equal than matrix size, or pos is zero.
+     * @throws DecomposerException      if m is numerically unstable.
+     * @see #schurc(com.irurueta.algebra.Matrix, int, boolean, boolean, com.irurueta.algebra.Matrix, com.irurueta.algebra.Matrix)
+     * @see &lt;a href=&quot;http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices&quot;&gt;http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices&lt;/a&gt;
+     */
+    public static Matrix schurcAndReturnNew(final Matrix m, final int pos) throws DecomposerException {
+<span class="fc" id="L1879">        Matrix result = null;</span>
+        try {
+<span class="fc" id="L1881">            result = schurcAndReturnNew(m, pos, null);</span>
+<span class="nc" id="L1882">        } catch (final RankDeficientMatrixException ignored) {</span>
+            // if no iA is provided, this exception is never raised.
+<span class="fc" id="L1884">        }</span>
+
+<span class="fc" id="L1886">        return result;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
