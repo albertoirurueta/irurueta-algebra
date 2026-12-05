@@ -3,6 +3,14 @@
 
 NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
 
+== 1.5.0
+
+* ✨ Added `Utils.isUpperTriangular`/`isLowerTriangular` checks, with a configurable threshold (default `1e-12`).
+* ✨ Added `SingularValueDecomposer.getEps()`/`setEps(double)` to make the SVD convergence tolerance configurable
+  (default unchanged at `1e-12`).
+* ♻️ `Utils.pseudoInverse(double[])` now delegates to the `Matrix` overload.
+* 🐛 Fixed a potential null dereference in `RQDecomposer.getQ()`.
+
 == 1.4.1
 
 * ♻️ Raised the compiled bytecode target from Java 17 to Java 21 (`maven.compiler.source`/`target`); consumers
