@@ -7,6 +7,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-05
+
+### Added
+
+- `Utils.isUpperTriangular`/`isLowerTriangular` checks (with and without an explicit threshold), using a new
+  default threshold of `1e-12`.
+- `SingularValueDecomposer.getEps()`/`setEps(double)` to make the SVD convergence tolerance configurable; the
+  default (`1e-12`) is unchanged.
+
+### Changed
+
+- `Utils.pseudoInverse(double[])` now delegates to the `Matrix` overload.
+
+### Fixed
+
+- `RQDecomposer.getQ()` no longer risks a null dereference.
+
 ## [1.4.1] - 2026-11-13
 
 ### Changed
@@ -87,7 +104,8 @@ No changes were made to the library's public API in this release.
   Gaussian sampling and covariance validation.
 - Dedicated checked-exception hierarchy (`AlgebraException` and its subclasses) for algebra error conditions.
 
-[Unreleased]: https://github.com/albertoirurueta/irurueta-algebra/compare/1.4.1...HEAD
+[Unreleased]: https://github.com/albertoirurueta/irurueta-algebra/compare/1.5.0...HEAD
+[1.5.0]: https://github.com/albertoirurueta/irurueta-algebra/compare/1.4.1...1.5.0
 [1.4.1]: https://github.com/albertoirurueta/irurueta-algebra/compare/1.4.0...1.4.1
 [1.4.0]: https://github.com/albertoirurueta/irurueta-algebra/compare/1.3.2...1.4.0
 [1.3.2]: https://github.com/albertoirurueta/irurueta-algebra/compare/1.3.1...1.3.2
