@@ -133,6 +133,33 @@ number of iterations allowed for singular values to converge; `getRank`, `getNul
 `getNullspace` and `solve` all accept an optional explicit threshold instead of the automatically
 derived one. `Utils.pseudoInverse` and `Utils.norm2` build on this decomposer directly.
 
+=== Convergence tolerance
+
+The QR iterations stop once the off-diagonal terms fall below a convergence tolerance, read with
+`getEps()` and changed with `setEps(double)`. It defaults to `SingularValueDecomposer.EPS`
+(`1e-12`), so singular values are computed with an absolute error of about `eps * ||A||`. As a
+consequence, ratios such as `s[n-1] / s[0]` cannot be resolved beyond roughly `1 / eps` with the
+default tolerance. The tolerance also scales the negligible-singular-value threshold
+(`0.5 * sqrt(m + n + 1) * s[0] * eps`), so it directly affects `getRank()` and `getNullity()`:
+a larger `eps` treats more singular values as negligible, a smaller one fewer.
+
+To resolve smaller singular values, tighten the tolerance before calling `decompose()`:
+
+[source,java]
+----
+final var decomposer = new SingularValueDecomposer(a);
+decomposer.setEps(Math.ulp(1.0)); // machine epsilon instead of the default 1e-12
+decomposer.decompose();
+----
+
+The new tolerance applies from the next `decompose()` call; an already computed decomposition,
+including its negligible-singular-value threshold, is not recomputed. Tolerances below
+`Math.ulp(1.0)` are accepted but are unlikely to converge within `maxIters`. The tolerance must
+also stay strictly below `SingularValueDecomposer.MAX_EPS` (`1.0`): since `eps` is used as a
+fraction of the input matrix norm, a value at or above `1.0` would make the convergence test
+trivially satisfied on the first iteration, silently returning singular values and factors that do
+not reflect the input matrix.
+
 == Error handling
 
 `decompose()` throws `NotReadyException` if no input matrix has been set, `LockedException` if the
@@ -140,6 +167,11 @@ instance is already decomposing, and `DecomposerException` (specifically,
 `NoConvergenceException`) if singular values fail to converge within `maxIters` iterations. Result
 accessors throw `NotAvailableException` if called before `decompose()`. `solve` throws
 `WrongSizeException` if `b` does not have a matching number of rows.
+
+`setEps(double)` throws `IllegalArgumentException` if the tolerance is not strictly positive (zero,
+negative or `NaN`) or is greater than or equal to `MAX_EPS`, and `LockedException` while the
+decomposer is running `decompose()`. Very tight tolerances may make `decompose()` throw
+`NoConvergenceException`, in which case either relax the tolerance or raise `maxIters`.
 
 == Related classes
 

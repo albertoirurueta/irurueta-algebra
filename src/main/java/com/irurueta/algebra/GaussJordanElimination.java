@@ -95,7 +95,7 @@ public class GaussJordanElimination {
                     }
                 }
             }
-            ++(ipiv[icol]);
+            ++ipiv[icol];
             if (irow != icol) {
                 for (l = 0; l < n; l++) {
                     swap(a.getBuffer(), a.getBuffer(), a.getIndex(irow, l), a.getIndex(icol, l));
@@ -181,7 +181,7 @@ public class GaussJordanElimination {
     }
 
     /**
-     * Swaps values in arrays at provided positions
+     * Swaps values in arrays at provided positions.
      *
      * @param array1 1st array
      * @param array2 2nd array

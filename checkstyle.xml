@@ -5,6 +5,8 @@
 <module name="Checker">
 	<!-- find more modules at: http://checkstyle.sourceforge.net/checks.html -->
 		
+	<module name="SuppressWarningsFilter"/>
+
 	<!-- Javadoc -->
 	<module name="JavadocPackage"/>
 	
@@ -21,6 +23,7 @@
 	</module>
 
 	<module name="TreeWalker">
+		<module name="SuppressWarningsHolder"/>
 		<!-- annotations -->
 		<module name="AnnotationUseStyle"/>
 		<module name="MissingDeprecated"/>
@@ -41,14 +44,18 @@
 		<module name="HideUtilityClassConstructor"/>
 		<module name="MutableException"/>
 		<module name="ThrowsCount">
-		    <property name="max" value="2"/>
+		    <property name="max" value="4"/>
 		</module>
 		<module name="InnerTypeLast"/>	
 			
 		<!-- coding -->
 		<module name="EmptyStatement"/>
 		<module name="EqualsHashCode"/>
-		<module name="HiddenField"/>
+		<module name="HiddenField">
+			<property name="ignoreConstructorParameter" value="true"/>
+			<property name="ignoreSetter" value="true"/>
+			<property name="setterCanReturnItsClass" value="true"/>
+		</module>
 		<module name="MagicNumber"/>
 		<module name="MissingSwitchDefault"/>
 		<module name="ModifiedControlVariable"/>

@@ -20,7 +20,6 @@ import com.irurueta.algebra.AlgebraException;
 import com.irurueta.algebra.CholeskyDecomposer;
 import com.irurueta.algebra.Matrix;
 import com.irurueta.algebra.WrongSizeException;
-
 import java.util.Random;
 
 /**
@@ -77,7 +76,7 @@ public class MultivariateGaussianRandomizer {
         mean = new double[1];
         try {
             covariance = l = Matrix.identity(1, 1);
-        } catch (final WrongSizeException ignore) {
+        } catch (final WrongSizeException ignored) {
             // never thrown
         }
     }
@@ -144,31 +143,31 @@ public class MultivariateGaussianRandomizer {
     /**
      * Sets mean and covariance to generate multivariate Gaussian random values.
      *
-     * @param mean       mean to be set.
-     * @param covariance covariance to be set.
+     * @param newMean       mean to be set.
+     * @param newCovariance covariance to be set.
      * @throws WrongSizeException               if mean length is not compatible with
      *                                          covariance size. Mean length must be equal to size of square covariance
      *                                          matrix.
      * @throws InvalidCovarianceMatrixException if provided covariance matrix is
      *                                          not symmetric positive definite.
      */
-    public final void setMeanAndCovariance(final double[] mean, final Matrix covariance)
+    public final void setMeanAndCovariance(final double[] newMean, final Matrix newCovariance)
             throws WrongSizeException, InvalidCovarianceMatrixException {
-        final var length = mean.length;
-        if (covariance.getRows() != length || covariance.getColumns() != length) {
+        final var length = newMean.length;
+        if (newCovariance.getRows() != length || newCovariance.getColumns() != length) {
             throw new WrongSizeException("mean must have same covariance size");
         }
 
         try {
-            final var decomposer = new CholeskyDecomposer(covariance);
+            final var decomposer = new CholeskyDecomposer(newCovariance);
             decomposer.decompose();
             if (!decomposer.isSPD()) {
                 throw new InvalidCovarianceMatrixException(
                         "covariance matrix must be symmetric positive definite (non singular)");
             }
 
-            this.mean = mean;
-            this.covariance = covariance;
+            this.mean = newMean;
+            this.covariance = newCovariance;
 
             l = decomposer.getL();
         } catch (final AlgebraException e) {

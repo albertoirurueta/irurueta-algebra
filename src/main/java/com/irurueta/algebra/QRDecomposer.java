@@ -37,6 +37,16 @@ public class QRDecomposer extends Decomposer {
     public static final double MIN_ROUND_ERROR = 0.0;
 
     /**
+     * Lower bound of the random values used to initialize the Q factor.
+     */
+    private static final double Q_INIT_MIN_VALUE = 0.5;
+
+    /**
+     * Upper bound of the random values used to initialize the Q factor.
+     */
+    private static final double Q_INIT_MAX_VALUE = 1.0;
+
+    /**
      * Internal matrix containing Q factor.
      */
     private Matrix q;
@@ -47,17 +57,11 @@ public class QRDecomposer extends Decomposer {
     private Matrix r;
 
     /**
-     * Boolean indicating whether decomposed matrix is singular.
-     */
-    boolean sing;
-
-    /**
      * Constructor of this class.
      */
     public QRDecomposer() {
         super();
         q = r = null;
-        sing = false;
     }
 
     /**
@@ -68,7 +72,6 @@ public class QRDecomposer extends Decomposer {
     public QRDecomposer(final Matrix inputMatrix) {
         super(inputMatrix);
         q = r = null;
-        sing = false;
     }
 
     /**
@@ -92,7 +95,6 @@ public class QRDecomposer extends Decomposer {
     public void setInputMatrix(final Matrix inputMatrix) throws LockedException {
         super.setInputMatrix(inputMatrix);
         q = r = null;
-        sing = false;
     }
 
     /**
@@ -157,11 +159,11 @@ public class QRDecomposer extends Decomposer {
         try {
             // initialize Q with some random values (within range of 1 to keep
             // high accuracy
-            q = Matrix.createWithUniformRandomValues(rows, rows, 0.5, 1.0);
+            q = Matrix.createWithUniformRandomValues(rows, rows, Q_INIT_MIN_VALUE, Q_INIT_MAX_VALUE);
             r = new Matrix(rows, columns);
             // initialize factor R to zero (because it will be diagonal)
             r.initialize(0.0);
-        } catch (final WrongSizeException ignore) {
+        } catch (final WrongSizeException ignored) {
             // never happens
         }
 
@@ -200,11 +202,13 @@ public class QRDecomposer extends Decomposer {
             // make it orthonormal
             norm = 0.0;
             for (var i = 0; i < rows; i++) {
-                norm += Math.pow(q.getElementAt(i, j), 2.0); // compute norm
+                // compute norm
+                norm += Math.pow(q.getElementAt(i, j), 2.0);
             }
             norm = Math.sqrt(norm);
             for (var i = 0; i < rows; i++) {
-                q.setElementAt(i, j, q.getElementAt(i, j) / norm); // normalize
+                // normalize
+                q.setElementAt(i, j, q.getElementAt(i, j) / norm);
             }
 
             // update R factor diagonal with obtained norm (only within r limits
@@ -426,19 +430,10 @@ public class QRDecomposer extends Decomposer {
 
         final var rows = inputMatrix.getRows();
         final var columns = inputMatrix.getColumns();
-        final var rowsB = b.getRows();
         final var colsB = b.getColumns();
         double sum;
 
-        if (rowsB != rows) {
-            throw new WrongSizeException();
-        }
-        if (roundingError < MIN_ROUND_ERROR) {
-            throw new IllegalArgumentException();
-        }
-        if (rows < columns) {
-            throw new WrongSizeException();
-        }
+        QRSolver.checkSolveArguments(rows, columns, b.getRows(), roundingError, MIN_ROUND_ERROR);
         if (!isFullRank(roundingError)) {
             throw new RankDeficientMatrixException();
         }
@@ -446,10 +441,7 @@ public class QRDecomposer extends Decomposer {
         // Compute Y = Q' * B
         final var y = q.transposeAndReturnNew().multiplyAndReturnNew(b);
 
-        // resize result matrix if needed
-        if (result.getRows() != columns || result.getColumns() != colsB) {
-            result.resize(columns, colsB);
-        }
+        QRSolver.resizeResultIfNeeded(result, columns, colsB);
 
         // Solve R * X = Y
         // Each column of B will be a column of out (i.e. a solution of the

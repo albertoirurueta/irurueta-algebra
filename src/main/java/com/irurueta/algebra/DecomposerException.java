@@ -20,14 +20,14 @@ package com.irurueta.algebra;
  */
 public class DecomposerException extends AlgebraException {
     /**
-     * Constructor
+     * Constructor.
      */
     public DecomposerException() {
         super();
     }
 
     /**
-     * Constructor with String containing message
+     * Constructor with String containing message.
      *
      * @param message Message indicating the cause of the exception
      */
@@ -36,7 +36,7 @@ public class DecomposerException extends AlgebraException {
     }
 
     /**
-     * Constructor with message and cause
+     * Constructor with message and cause.
      *
      * @param message Message describing the cause of the exception
      * @param cause   Instance containing the cause of the exception
@@ -46,7 +46,7 @@ public class DecomposerException extends AlgebraException {
     }
 
     /**
-     * Constructor with cause
+     * Constructor with cause.
      *
      * @param cause Instance containing the cause of the exception
      */

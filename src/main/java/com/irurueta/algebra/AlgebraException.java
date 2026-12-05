@@ -16,19 +16,19 @@
 package com.irurueta.algebra;
 
 /**
- * Base exception for all exception in the com.irurueta.algebra package
+ * Base exception for all exception in the com.irurueta.algebra package.
  */
 public class AlgebraException extends Exception {
 
     /**
-     * Constructor
+     * Constructor.
      */
     public AlgebraException() {
         super();
     }
 
     /**
-     * Constructor with String containing message
+     * Constructor with String containing message.
      *
      * @param message Message indicating the cause of the exception
      */
@@ -37,7 +37,7 @@ public class AlgebraException extends Exception {
     }
 
     /**
-     * Constructor with message and cause
+     * Constructor with message and cause.
      *
      * @param message Message describing the cause of the exception
      * @param cause   Instance containing the cause of the exception
@@ -47,7 +47,7 @@ public class AlgebraException extends Exception {
     }
 
     /**
-     * Constructor with cause
+     * Constructor with cause.
      *
      * @param cause Instance containing the cause of the exception
      */
