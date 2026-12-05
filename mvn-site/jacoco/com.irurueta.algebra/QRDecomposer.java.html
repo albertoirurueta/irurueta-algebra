@@ -1,0 +1,564 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>QRDecomposer.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-algebra</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.algebra</a> &gt; <span class="el_source">QRDecomposer.java</span></div><h1>QRDecomposer.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2012 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.algebra;
+
+/**
+ * This decomposer computes QR decomposition, which consists on factoring
+ * provided input matrix into an orthogonal matrix (Q) and an upper triangular
+ * matrix (R). In other words, if input matrix is A, then:
+ * A = Q * R
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public class QRDecomposer extends Decomposer {
+
+    /**
+     * Constant defining default round error when determining full rank of
+     * matrices. This value is zero by default.
+     */
+    public static final double DEFAULT_ROUND_ERROR = 1e-8;
+
+    /**
+     * Constant defining minimum allowed round error value when determining full
+     * rank of matrices.
+     */
+    public static final double MIN_ROUND_ERROR = 0.0;
+
+    /**
+     * Lower bound of the random values used to initialize the Q factor.
+     */
+    private static final double Q_INIT_MIN_VALUE = 0.5;
+
+    /**
+     * Upper bound of the random values used to initialize the Q factor.
+     */
+    private static final double Q_INIT_MAX_VALUE = 1.0;
+
+    /**
+     * Internal matrix containing Q factor.
+     */
+    private Matrix q;
+
+    /**
+     * Internal matrix containing R factor.
+     */
+    private Matrix r;
+
+    /**
+     * Constructor of this class.
+     */
+    public QRDecomposer() {
+<span class="fc" id="L63">        super();</span>
+<span class="fc" id="L64">        q = r = null;</span>
+<span class="fc" id="L65">    }</span>
+
+    /**
+     * Constructor of this class.
+     *
+     * @param inputMatrix Reference to input matrix to be decomposed.
+     */
+    public QRDecomposer(final Matrix inputMatrix) {
+<span class="fc" id="L73">        super(inputMatrix);</span>
+<span class="fc" id="L74">        q = r = null;</span>
+<span class="fc" id="L75">    }</span>
+
+    /**
+     * Returns decomposer type corresponding to QR decomposition.
+     *
+     * @return Decomposer type.
+     */
+    @Override
+    public DecomposerType getDecomposerType() {
+<span class="fc" id="L84">        return DecomposerType.QR_DECOMPOSITION;</span>
+    }
+
+    /**
+     * Sets reference to input matrix to be decomposed.
+     *
+     * @param inputMatrix Reference to input matrix to be decomposed.
+     * @throws LockedException Exception thrown if attempting to call this
+     *                         method while this instance remains locked.
+     */
+    @Override
+    public void setInputMatrix(final Matrix inputMatrix) throws LockedException {
+<span class="fc" id="L96">        super.setInputMatrix(inputMatrix);</span>
+<span class="fc" id="L97">        q = r = null;</span>
+<span class="fc" id="L98">    }</span>
+
+    /**
+     * Returns boolean indicating whether decomposition has been computed and
+     * results can be retrieved.
+     * Attempting to retrieve decomposition results when not available, will
+     * probably raise a NotAvailableException.
+     *
+     * @return Boolean indicating whether decomposition has been computed and
+     * results can be retrieved.
+     */
+    @Override
+    public boolean isDecompositionAvailable() {
+<span class="pc bpc" id="L111" title="1 of 4 branches missed.">        return q != null || r != null;</span>
+    }
+
+    /**
+     * This method computes LU matrix decomposition, which consists on
+     * retrieving two triangular matrices (Lower triangular and Upper
+     * triangular) as a decomposition of provided input matrix.
+     * In other words, if input matrix is A, then: A = L * U
+     * Note: During execution of this method, this instance will be locked,
+     * and hence attempting to set some parameters might raise a
+     * LockedException.
+     * Note: After execution of this method, LU decomposition will be
+     * available and operations such as retrieving L and U matrices or
+     * computing determinants among others will be able to be done.
+     * Attempting to call any of such operations before calling this method
+     * will raise a NotAvailableException because they require computation of
+     * LU decomposition first.
+     *
+     * @throws NotReadyException   Exception thrown if attempting to call this
+     *                             method when this instance is not ready (i.e. no input matrix has been
+     *                             provided).
+     * @throws LockedException     Exception thrown if attempting to call this
+     *                             method when this instance is not ready (i.e. no input matrix has been
+     *                             provided).
+     * @throws DecomposerException Exception thrown if for any reason
+     *                             decomposition fails while executing, like when convergence of results
+     *                             can not be obtained, etc.
+     */
+    @Override
+    public void decompose() throws NotReadyException, LockedException, DecomposerException {
+
+<span class="fc bfc" id="L142" title="All 2 branches covered.">        if (!isReady()) {</span>
+<span class="fc" id="L143">            throw new NotReadyException();</span>
+        }
+<span class="pc bpc" id="L145" title="1 of 2 branches missed.">        if (isLocked()) {</span>
+<span class="nc" id="L146">            throw new LockedException();</span>
+        }
+
+<span class="fc" id="L149">        locked = true;</span>
+
+<span class="fc" id="L151">        final var rows = inputMatrix.getRows();</span>
+<span class="fc" id="L152">        final var columns = inputMatrix.getColumns();</span>
+<span class="fc bfc" id="L153" title="All 2 branches covered.">        if (rows &lt; columns) {</span>
+<span class="fc" id="L154">            throw new DecomposerException();</span>
+        }
+
+        double norm;
+        double prod;
+        try {
+            // initialize Q with some random values (within range of 1 to keep
+            // high accuracy
+<span class="fc" id="L162">            q = Matrix.createWithUniformRandomValues(rows, rows, Q_INIT_MIN_VALUE, Q_INIT_MAX_VALUE);</span>
+<span class="fc" id="L163">            r = new Matrix(rows, columns);</span>
+            // initialize factor R to zero (because it will be diagonal)
+<span class="fc" id="L165">            r.initialize(0.0);</span>
+<span class="nc" id="L166">        } catch (final WrongSizeException ignored) {</span>
+            // never happens
+<span class="fc" id="L168">        }</span>
+
+        // Copy contents of input matrix to Q matrix (which is bigger than input
+        // matrix) on top-left area.
+<span class="fc" id="L172">        q.setSubmatrix(0, 0, rows - 1, columns - 1, inputMatrix);</span>
+
+        // Construct QR decomposition by means of Gram-Schmidt
+<span class="fc bfc" id="L175" title="All 2 branches covered.">        for (var j = 0; j &lt; rows; j++) {</span>
+            // Find orthogonal base by means of Gram-Schmidt of all rows of Q
+            // Previous columns of Q will contain already normalized vectors,
+            // while column J must be made orthogonal and then normalized
+<span class="fc bfc" id="L179" title="All 2 branches covered.">            for (var k = 0; k &lt; j; k++) {</span>
+                // compute scalar product of previous k-th orthonormal Q column
+                // with current input matrix j-th column
+<span class="fc" id="L182">                prod = 0.0;</span>
+<span class="fc bfc" id="L183" title="All 2 branches covered.">                for (var i = 0; i &lt; rows; i++) {</span>
+<span class="fc" id="L184">                    prod += q.getElementAt(i, k) * q.getElementAt(i, j);</span>
+                }
+
+                // Update R factor with obtained dot product at location (k, j)
+                // (only within r limits when j &lt; columns)
+<span class="fc bfc" id="L189" title="All 2 branches covered.">                if (j &lt; columns) {</span>
+<span class="fc" id="L190">                    r.setElementAt(k, j, prod);</span>
+                }
+
+                // Update j-th column of Q by subtracting obtained dot product
+                // respect to previous k-th orthonormal column, on the direction
+                // of this latter column.
+<span class="fc bfc" id="L196" title="All 2 branches covered.">                for (var i = 0; i &lt; rows; i++) {</span>
+<span class="fc" id="L197">                    q.setElementAt(i, j, q.getElementAt(i, j) -</span>
+<span class="fc" id="L198">                            prod * q.getElementAt(i, k));</span>
+                }
+            }
+            // Normalize column j of Q after computing orthogonal Q column to
+            // make it orthonormal
+<span class="fc" id="L203">            norm = 0.0;</span>
+<span class="fc bfc" id="L204" title="All 2 branches covered.">            for (var i = 0; i &lt; rows; i++) {</span>
+                // compute norm
+<span class="fc" id="L206">                norm += Math.pow(q.getElementAt(i, j), 2.0);</span>
+            }
+<span class="fc" id="L208">            norm = Math.sqrt(norm);</span>
+<span class="fc bfc" id="L209" title="All 2 branches covered.">            for (var i = 0; i &lt; rows; i++) {</span>
+                // normalize
+<span class="fc" id="L211">                q.setElementAt(i, j, q.getElementAt(i, j) / norm);</span>
+            }
+
+            // update R factor diagonal with obtained norm (only within r limits
+            // when j &lt; columns)
+<span class="fc bfc" id="L216" title="All 2 branches covered.">            if (j &lt; columns) {</span>
+<span class="fc" id="L217">                r.setElementAt(j, j, norm);</span>
+            }
+        }
+
+<span class="fc" id="L221">        locked = false;</span>
+<span class="fc" id="L222">    }</span>
+
+    /**
+     * Returns boolean indicating whether provided input matrix has full rank
+     * or not.
+     * Squared matrices having full rank also have determinant different from
+     * zero.
+     * Note: Because of rounding errors testing whether a matrix has full rank
+     * or not might obtain unreliable results especially for non-squared
+     * matrices. In such cases, matrices usually tend to be considered as full
+     * rank even when they are not.
+     * Note: DEFAULT_ROUND_ERROR is used to determine whether matrix is full
+     * rank or not
+     *
+     * @return Boolean indicating whether provided input matrix has full rank or
+     * not.
+     * @throws NotAvailableException    Exception thrown if attempting to call this
+     *                                  method before computing QR decomposition. To avoid this exception call
+     *                                  decompose() method first.
+     * @throws IllegalArgumentException Exception thrown if provided rounding
+     *                                  error is lower than minimum allowed value (MIN_ROUND_ERROR)
+     * @see #decompose()
+     */
+    public boolean isFullRank() throws NotAvailableException {
+<span class="nc" id="L246">        return isFullRank(DEFAULT_ROUND_ERROR);</span>
+    }
+
+    /**
+     * Returns boolean indicating whether provided input matrix has full rank
+     * or not.
+     * Squared matrices having full rank also have determinant different from
+     * zero.
+     * Note: Because of rounding errors testing whether a matrix has full rank
+     * or not might obtain unreliable results especially for non-squared
+     * matrices. In such cases, matrices usually tend to be considered as full
+     * rank even when they are not.
+     *
+     * @param roundingError Determines the amount of margin given to determine
+     *                      whether a matrix has full rank or not due to rounding errors. If not
+     *                      provided, by default rounding error is set to zero, but this value can
+     *                      be relaxed if needed.
+     * @return Boolean indicating whether provided input matrix has full rank or
+     * not.
+     * @throws NotAvailableException    Exception thrown if attempting to call this
+     *                                  method before computing QR decomposition. To avoid this exception call
+     *                                  decompose() method first.
+     * @throws IllegalArgumentException Exception thrown if provided rounding
+     *                                  error is lower than minimum allowed value (MIN_ROUND_ERROR)
+     * @see #decompose()
+     */
+    public boolean isFullRank(final double roundingError) throws NotAvailableException {
+
+<span class="fc bfc" id="L274" title="All 2 branches covered.">        if (!isDecompositionAvailable()) {</span>
+<span class="fc" id="L275">            throw new NotAvailableException();</span>
+        }
+<span class="fc bfc" id="L277" title="All 2 branches covered.">        if (roundingError &lt; MIN_ROUND_ERROR) {</span>
+<span class="fc" id="L278">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L281">        final var rows = inputMatrix.getRows();</span>
+<span class="fc" id="L282">        final var columns = inputMatrix.getColumns();</span>
+<span class="fc" id="L283">        final var minSize = Math.min(rows, columns);</span>
+
+<span class="fc bfc" id="L285" title="All 2 branches covered.">        for (var j = 0; j &lt; minSize; j++) {</span>
+<span class="fc bfc" id="L286" title="All 2 branches covered.">            if (Math.abs(r.getElementAt(j, j)) &lt;= roundingError) {</span>
+<span class="fc" id="L287">                return false;</span>
+            }
+        }
+<span class="fc" id="L290">        return true;</span>
+    }
+
+
+    /**
+     * Returns upper triangular factor matrix.
+     * QR decomposition decomposes input matrix into Q (orthogonal matrix) and
+     * R, which is an upper triangular matrix.
+     *
+     * @return Upper triangular factor matrix.
+     * @throws NotAvailableException Exception thrown if attempting to call this
+     *                               method before computing QR decomposition. To avoid this exception call
+     *                               decompose() method first.
+     * @see #decompose()
+     */
+    public Matrix getR() throws NotAvailableException {
+<span class="fc bfc" id="L306" title="All 2 branches covered.">        if (!isDecompositionAvailable()) {</span>
+<span class="fc" id="L307">            throw new NotAvailableException();</span>
+        }
+
+<span class="fc" id="L310">        return r;</span>
+    }
+
+    /**
+     * Returns the economy-sized orthogonal factor matrix.
+     * QR decomposition decomposes input matrix into Q, which is an orthogonal
+     * matrix and R (upper triangular matrix).
+     *
+     * @return Orthogonal factor matrix.
+     * @throws NotAvailableException Exception thrown if attempting to call this
+     *                               method before computing QR decomposition. To avoid this exception call
+     *                               decompose() method first.
+     * @see #decompose()
+     */
+    public Matrix getQ() throws NotAvailableException {
+<span class="fc bfc" id="L325" title="All 2 branches covered.">        if (!isDecompositionAvailable()) {</span>
+<span class="fc" id="L326">            throw new NotAvailableException();</span>
+        }
+
+<span class="fc" id="L329">        return q;</span>
+    }
+
+    /**
+     * Solves a linear system of equations of the following form: A * X = B.
+     * Where A is the input matrix provided for QR decomposition, X is the
+     * solution to the system of equations, and B is the parameters vector/
+     * matrix.
+     * Note: This method can be reused for different b vectors/matrices without
+     * having to recompute QR decomposition on the same input matrix.
+     * Note: Provided b matrix must have the same number of rows as provided
+     * input matrix A, otherwise a WrongSizeException will be raised.
+     * Note: Provided input matrix &quot;A&quot; must have at least as many rows as columns,
+     * otherwise a WrongSizeException will be raised as well. For input matrices
+     * having a higher number of rows than columns, the system of equations will
+     * be overdetermined and the least squares solution will be found.
+     * Note: If provided input matrix A is rank deficient, a
+     * RankDeficientMatrixException will be thrown.
+     * Note: In order to execute this method, a QR decomposition must be
+     * available, otherwise a NotAvailableException will be raised. In order to
+     * avoid this exception call decompose() method first.
+     * Note: To solve the linear system of equations DEFAULT_ROUND_ERROR is used
+     * Note: Solution of linear system of equations is stored in result matrix,
+     * and result matrix is resized if needed.
+     *
+     * @param b      Parameters matrix that determines a linear system of equations.
+     *               Provided matrix must have the same number of rows as provided input
+     *               matrix for QR decomposition. Besides, each column on parameters matrix
+     *               will represent a new system of equations, whose solution will be returned
+     *               on appropriate column as an output of this method.
+     * @param result Matrix containing solution of linear system of equations on
+     *               each column for each column of provided parameters matrix b.
+     * @throws NotAvailableException        Exception thrown if attempting to call this
+     *                                      method before computing QR decomposition. To avoid this exception call
+     *                                      decompose() method first.
+     * @throws WrongSizeException           Exception thrown if attempting to call this
+     *                                      method using an input matrix with less rows than columns; or if provided
+     *                                      parameters matrix (b) does not have the same number of rows as input
+     *                                      matrix being QR decomposed.
+     * @throws RankDeficientMatrixException Exception thrown if provided input
+     *                                      matrix to be QR decomposed is rank deficient. In this case linear system
+     *                                      of equations cannot be solved.
+     * @see #decompose()
+     */
+    public void solve(final Matrix b, final Matrix result) throws NotAvailableException, WrongSizeException,
+            RankDeficientMatrixException {
+<span class="fc" id="L375">        solve(b, DEFAULT_ROUND_ERROR, result);</span>
+<span class="fc" id="L376">    }</span>
+
+    /**
+     * Solves a linear system of equations of the following form: A * X = B.
+     * Where A is the input matrix provided for QR decomposition, X is the
+     * solution to the system of equations, and B is the parameters vector/
+     * matrix.
+     * Note: This method can be reused for different b vectors/matrices without
+     * having to recompute QR decomposition on the same input matrix.
+     * Note: Provided b matrix must have the same number of rows as provided
+     * input matrix A, otherwise a WrongSizeException will be raised.
+     * Note: Provided input matrix &quot;A&quot; must have at least as many rows as columns,
+     * otherwise a WrongSizeException will be raised as well. For input matrices
+     * having a higher number of rows than columns, the system of equations will
+     * be overdetermined and the least squares solution will be found.
+     * Note: If provided input matrix A is rank deficient, a
+     * RankDeficientMatrixException will be thrown.
+     * Note: In order to execute this method, a QR decomposition must be
+     * available, otherwise a NotAvailableException will be raised. In order to
+     * avoid this exception call decompose() method first.
+     * Note: Solution of linear system of equations is stored in result matrix,
+     * and result matrix is resized if needed.
+     *
+     * @param b             Parameters matrix that determines a linear system of equations.
+     *                      Provided matrix must have the same number of rows as provided input
+     *                      matrix for QR decomposition. Besides, each column on parameters matrix
+     *                      will represent a new system of equations, whose solution will be returned
+     *                      on appropriate column as an output of this method.
+     * @param roundingError Determines the amount of margin given to determine
+     *                      whether a matrix has full rank or not due to rounding errors. If not
+     *                      provided, by default rounding error is set to zero, but this value can be
+     *                      relaxed if needed.
+     * @param result        Matrix containing solution of linear system of equations on
+     *                      each column for each column of provided parameters matrix b.
+     * @throws NotAvailableException        Exception thrown if attempting to call this
+     *                                      method before computing QR decomposition. To avoid this exception call
+     *                                      decompose() method first.
+     * @throws WrongSizeException           Exception thrown if attempting to call this
+     *                                      method using an input matrix with less rows than columns; or if provided
+     *                                      parameters matrix (b) does not have the same number of rows as input
+     *                                      matrix being QR decomposed.
+     * @throws RankDeficientMatrixException Exception thrown if provided input
+     *                                      matrix to be QR decomposed is rank deficient. In this case linear system
+     *                                      of equations cannot be solved.
+     * @throws IllegalArgumentException     Exception thrown if provided rounding
+     *                                      error is lower than minimum allowed value (MIN_ROUND_ERROR).
+     * @see #decompose()
+     */
+    public void solve(final Matrix b, final double roundingError, final Matrix result)
+            throws NotAvailableException, WrongSizeException, RankDeficientMatrixException {
+
+<span class="fc bfc" id="L427" title="All 2 branches covered.">        if (!isDecompositionAvailable()) {</span>
+<span class="fc" id="L428">            throw new NotAvailableException();</span>
+        }
+
+<span class="fc" id="L431">        final var rows = inputMatrix.getRows();</span>
+<span class="fc" id="L432">        final var columns = inputMatrix.getColumns();</span>
+<span class="fc" id="L433">        final var colsB = b.getColumns();</span>
+        double sum;
+
+<span class="fc" id="L436">        QRSolver.checkSolveArguments(rows, columns, b.getRows(), roundingError, MIN_ROUND_ERROR);</span>
+<span class="fc bfc" id="L437" title="All 2 branches covered.">        if (!isFullRank(roundingError)) {</span>
+<span class="fc" id="L438">            throw new RankDeficientMatrixException();</span>
+        }
+
+        // Compute Y = Q' * B
+<span class="fc" id="L442">        final var y = q.transposeAndReturnNew().multiplyAndReturnNew(b);</span>
+
+<span class="fc" id="L444">        QRSolver.resizeResultIfNeeded(result, columns, colsB);</span>
+
+        // Solve R * X = Y
+        // Each column of B will be a column of out (i.e. a solution of the
+        // linear system of equations)
+<span class="fc bfc" id="L449" title="All 2 branches covered.">        for (var j2 = 0; j2 &lt; colsB; j2++) {</span>
+            // for overdetermined systems R has rows &gt; columns, so we use only
+            // first columns rows, which contain upper diagonal data of R, the
+            // remaining rows of R are just zero.
+<span class="fc bfc" id="L453" title="All 2 branches covered.">            for (var i = columns - 1; i &gt;= 0; i--) {</span>
+<span class="fc" id="L454">                sum = y.getElementAt(i, j2);</span>
+<span class="fc bfc" id="L455" title="All 2 branches covered.">                for (var j = i + 1; j &lt; columns; j++) {</span>
+<span class="fc" id="L456">                    sum -= r.getElementAt(i, j) * result.getElementAt(j, j2);</span>
+                }
+<span class="fc" id="L458">                result.setElementAt(i, j2, sum / r.getElementAt(i, i));</span>
+            }
+        }
+<span class="fc" id="L461">    }</span>
+
+    /**
+     * Solves a linear system of equations of the following form: A * X = B.
+     * Where A is the input matrix provided for QR decomposition, X is the
+     * solution to the system of equations, and B is the parameters vector/
+     * matrix.
+     * Note: This method can be reused for different b vectors/matrices without
+     * having to recompute QR decomposition on the same input matrix.
+     * Note: Provided b matrix must have the same number of rows as provided
+     * input matrix A, otherwise a WrongSizeException will be raised.
+     * Note: Provided input matrix &quot;A&quot; must have at least as many rows as columns,
+     * otherwise a WrongSizeException will be raised as well. For input matrices
+     * having a higher number of rows than columns, the system of equations will
+     * be overdetermined and the least squares solution will be found.
+     * Note: If provided input matrix A is rank deficient, a
+     * RankDeficientMatrixException will be thrown.
+     * Note: In order to execute this method, a QR decomposition must be
+     * available, otherwise a NotAvailableException will be raised. In order to
+     * avoid this exception call decompose() method first.
+     * Note: To solve the linear system of equations DEFAULT_ROUND_ERROR is used
+     *
+     * @param b Parameters matrix that determines a linear system of equations.
+     *          Provided matrix must have the same number of rows as provided input
+     *          matrix for QR decomposition. Besides, each column on parameters matrix
+     *          will represent a new system of equations, whose solution will be returned
+     *          on appropriate column as an output of this method.
+     * @return Matrix containing solution of linear system of equations on each
+     * column for each column of provided parameters matrix b.
+     * @throws NotAvailableException        Exception thrown if attempting to call this
+     *                                      method before computing QR decomposition. To avoid this exception call
+     *                                      decompose() method first.
+     * @throws WrongSizeException           Exception thrown if attempting to call this
+     *                                      method using an input matrix with less rows than columns; or if provided
+     *                                      parameters matrix (b) does not have the same number of rows as input
+     *                                      matrix being QR decomposed.
+     * @throws RankDeficientMatrixException Exception thrown if provided input
+     *                                      matrix to be QR decomposed is rank deficient. In this case linear system
+     *                                      of equations cannot be solved.
+     * @see #decompose()
+     */
+    public Matrix solve(final Matrix b) throws NotAvailableException, WrongSizeException, RankDeficientMatrixException {
+<span class="fc" id="L503">        return solve(b, DEFAULT_ROUND_ERROR);</span>
+    }
+
+    /**
+     * Solves a linear system of equations of the following form: A * X = B.
+     * Where A is the input matrix provided for QR decomposition, X is the
+     * solution to the system of equations, and B is the parameters vector/
+     * matrix.
+     * Note: This method can be reused for different b vectors/matrices without
+     * having to recompute QR decomposition on the same input matrix.
+     * Note: Provided b matrix must have the same number of rows as provided
+     * input matrix A, otherwise a WrongSizeException will be raised.
+     * Note: Provided input matrix &quot;A&quot; must have at least as many rows as columns,
+     * otherwise a WrongSizeException will be raised as well. For input matrices
+     * having a higher number of rows than columns, the system of equations will
+     * be overdetermined and the least squares solution will be found.
+     * Note: If provided input matrix A is rank deficient, a
+     * RankDeficientMatrixException will be thrown.
+     * Note: In order to execute this method, a QR decomposition must be
+     * available, otherwise a NotAvailableException will be raised. In order to
+     * avoid this exception call decompose() method first.
+     *
+     * @param b             Parameters matrix that determines a linear system of equations.
+     *                      Provided matrix must have the same number of rows as provided input
+     *                      matrix for QR decomposition. Besides, each column on parameters matrix
+     *                      will represent a new system of equations, whose solution will be returned
+     *                      on appropriate column as an output of this method.
+     * @param roundingError Determines the amount of margin given to determine
+     *                      whether a matrix has full rank or not due to rounding errors. If not
+     *                      provided, by default rounding error is set to zero, but this value can be
+     *                      relaxed if needed.
+     * @return Matrix containing solution of linear system of equations on each
+     * column for each column of provided parameters matrix b.
+     * @throws NotAvailableException        Exception thrown if attempting to call this
+     *                                      method before computing QR decomposition. To avoid this exception call
+     *                                      decompose() method first.
+     * @throws WrongSizeException           Exception thrown if attempting to call this
+     *                                      method using an input matrix with less rows than columns; or if provided
+     *                                      parameters matrix (b) does not have the same number of rows as input
+     *                                      matrix being QR decomposed.
+     * @throws RankDeficientMatrixException Exception thrown if provided input
+     *                                      matrix to be QR decomposed is rank deficient. In this case linear system
+     *                                      of equations cannot be solved.
+     * @throws IllegalArgumentException     Exception thrown if provided rounding
+     *                                      error is lower than minimum allowed value (MIN_ROUND_ERROR).
+     * @see #decompose()
+     */
+    public Matrix solve(final Matrix b, final double roundingError) throws NotAvailableException, WrongSizeException,
+            RankDeficientMatrixException {
+
+<span class="fc bfc" id="L553" title="All 2 branches covered.">        if (!isDecompositionAvailable()) {</span>
+<span class="fc" id="L554">            throw new NotAvailableException();</span>
+        }
+
+<span class="fc" id="L557">        final var columns = inputMatrix.getColumns();</span>
+<span class="fc" id="L558">        final var colsB = b.getColumns();</span>
+<span class="fc" id="L559">        final var out = new Matrix(columns, colsB);</span>
+<span class="fc" id="L560">        solve(b, roundingError, out);</span>
+<span class="fc" id="L561">        return out;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
