@@ -47,7 +47,7 @@ Choices made on the user's behalf (challenge them at review):
   committed.
 
 Source: GitHub issue #33
-Base branch: master
+Base branch: develop
 
 Open clarifications: none
 
