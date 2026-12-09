@@ -49,13 +49,20 @@ package com.irurueta.algebra;
  * <p>
  * Numerical stability: the recursion is accurate for well-conditioned positive definite or strictly diagonally dominant
  * matrices. For other matrices accuracy can be poor if any leading principal minor is close to zero, even if A itself
- * is well-conditioned. Only leading principal minors found to be exactly zero are detected.
+ * is well-conditioned. Leading principal minors are considered to be zero when they cannot be told apart from rounding
+ * errors, and then a {@link SingularMatrixException} is thrown instead of returning a meaningless solution.
  * <p>
  * Values that are {@code NaN} or infinite are not detected, and propagate to the solution.
  * <p>
  * Thread safety: methods are stateless, but the array where the solution is stored must not be shared among threads.
  */
 public final class ToeplitzSolver {
+
+    /**
+     * Tolerance per accumulated term used to determine whether a denominator of the recursion is zero, relative to
+     * the magnitude of the terms being accumulated. It is a few times larger than the rounding error of a term.
+     */
+    private static final double RELATIVE_TOLERANCE = 16.0 * Math.ulp(1.0);
 
     /**
      * Error message used when there are no equations to be solved.
@@ -83,8 +90,8 @@ public final class ToeplitzSolver {
      * Error message used when a leading principal minor is zero.
      */
     private static final String ZERO_LEADING_MINOR =
-            "a leading principal minor is zero. Levinson recursion cannot be used, although matrix is not necessarily "
-                    + "singular";
+            "a leading principal minor is zero or almost zero. Levinson recursion cannot be used, although matrix is "
+                    + "not necessarily singular";
 
     /**
      * Constructor to prevent instantiation of this utility class.
@@ -101,8 +108,8 @@ public final class ToeplitzSolver {
      * @param x array where the solution is stored. It must have the same length as y, and it can be the same array as
      *          y, but not the same array as r.
      * @throws WrongSizeException      if y is empty or the length of r or x is not valid. Then, x is not modified.
-     * @throws SingularMatrixException if any leading principal minor of A is exactly zero, which does not necessarily
-     *                                 mean that A is singular. Contents of x are then unspecified.
+     * @throws SingularMatrixException if any leading principal minor of A is zero up to rounding errors, which does
+     *                                 not necessarily mean that A is singular. Contents of x are then unspecified.
      */
     public static void solve(final double[] r, final double[] y, final double[] x)
             throws WrongSizeException, SingularMatrixException {
@@ -114,7 +121,7 @@ public final class ToeplitzSolver {
 
         // position of the main diagonal value
         final var c = n - 1;
-        checkMinor(r[c]);
+        checkDiagonal(r[c]);
         x[0] = y[0] / r[c];
         if (n == 1) {
             return;
@@ -129,12 +136,15 @@ public final class ToeplitzSolver {
         for (var s = 1; s < n; s++) {
             // extend the solution from size s to size s + 1
             var d = -r[c];
+            var scale = Math.abs(d);
             var xs = -y[s];
             for (var j = 0; j < s; j++) {
-                d += r[c + s - j] * g[s - 1 - j];
+                final var term = r[c + s - j] * g[s - 1 - j];
+                d += term;
+                scale += Math.abs(term);
                 xs += r[c + s - j] * x[j];
             }
-            checkMinor(d);
+            checkMinor(d, scale, s + 1);
             xs /= d;
             extendSolution(x, g, s, xs);
 
@@ -159,8 +169,8 @@ public final class ToeplitzSolver {
      * @param y right-hand side. It must contain at least 1 value. Not modified.
      * @return a new array containing the solution.
      * @throws WrongSizeException      if y is empty or the length of r is not valid.
-     * @throws SingularMatrixException if any leading principal minor of A is exactly zero, which does not necessarily
-     *                                 mean that A is singular.
+     * @throws SingularMatrixException if any leading principal minor of A is zero up to rounding errors, which does
+     *                                 not necessarily mean that A is singular.
      */
     public static double[] solve(final double[] r, final double[] y)
             throws WrongSizeException, SingularMatrixException {
@@ -179,8 +189,8 @@ public final class ToeplitzSolver {
      * @param x array where the solution is stored. It must have the same length as y, and it can be the same array as
      *          y, but not the same array as r.
      * @throws WrongSizeException      if y is empty or the length of r or x is not valid. Then, x is not modified.
-     * @throws SingularMatrixException if any leading principal minor of A is exactly zero, which does not necessarily
-     *                                 mean that A is singular. Contents of x are then unspecified.
+     * @throws SingularMatrixException if any leading principal minor of A is zero up to rounding errors, which does
+     *                                 not necessarily mean that A is singular. Contents of x are then unspecified.
      */
     public static void solveSymmetric(final double[] r, final double[] y, final double[] x)
             throws WrongSizeException, SingularMatrixException {
@@ -190,7 +200,7 @@ public final class ToeplitzSolver {
             throw new WrongSizeException(INVALID_SYMMETRIC_LENGTH);
         }
 
-        checkMinor(r[0]);
+        checkDiagonal(r[0]);
         x[0] = y[0] / r[0];
         if (n == 1) {
             return;
@@ -203,12 +213,15 @@ public final class ToeplitzSolver {
         for (var s = 1; s < n; s++) {
             // extend the solution from size s to size s + 1
             var d = -r[0];
+            var scale = Math.abs(d);
             var xs = -y[s];
             for (var j = 0; j < s; j++) {
-                d += r[s - j] * g[s - 1 - j];
+                final var term = r[s - j] * g[s - 1 - j];
+                d += term;
+                scale += Math.abs(term);
                 xs += r[s - j] * x[j];
             }
-            checkMinor(d);
+            checkMinor(d, scale, s + 1);
             xs /= d;
             extendSolution(x, g, s, xs);
 
@@ -231,8 +244,8 @@ public final class ToeplitzSolver {
      * @param y right-hand side. It must contain at least 1 value. Not modified.
      * @return a new array containing the solution.
      * @throws WrongSizeException      if y is empty or the length of r is not valid.
-     * @throws SingularMatrixException if any leading principal minor of A is exactly zero, which does not necessarily
-     *                                 mean that A is singular.
+     * @throws SingularMatrixException if any leading principal minor of A is zero up to rounding errors, which does
+     *                                 not necessarily mean that A is singular.
      */
     public static double[] solveSymmetric(final double[] r, final double[] y)
             throws WrongSizeException, SingularMatrixException {
@@ -321,13 +334,32 @@ public final class ToeplitzSolver {
     }
 
     /**
+     * Checks the value on the main diagonal, which is the leading principal minor of size 1.
+     *
+     * @param value value to be checked.
+     * @throws SingularMatrixException if value is zero.
+     */
+    private static void checkDiagonal(final double value) throws SingularMatrixException {
+        if (value == 0.0) {
+            throw new SingularMatrixException(ZERO_LEADING_MINOR);
+        }
+    }
+
+    /**
      * Checks a denominator of the recursion, which is zero when a leading principal minor of the matrix is zero.
+     * Because of rounding errors, the computed denominator is usually not exactly zero in that case, so it is compared
+     * with the magnitude of the terms that were accumulated to obtain it.
      *
      * @param denominator denominator to be checked.
-     * @throws SingularMatrixException if denominator is exactly zero.
+     * @param scale       sum of absolute values of the accumulated terms. Always larger than zero, since it includes
+     *                    the value on the main diagonal.
+     * @param terms       number of accumulated terms.
+     * @throws SingularMatrixException if denominator is zero up to rounding errors.
      */
-    private static void checkMinor(final double denominator) throws SingularMatrixException {
-        if (denominator == 0.0) {
+    private static void checkMinor(final double denominator, final double scale, final int terms)
+            throws SingularMatrixException {
+        // the ratio is NaN for NaN or infinite values, which are then propagated to the solution
+        if (Math.abs(denominator) / scale <= RELATIVE_TOLERANCE * terms) {
             throw new SingularMatrixException(ZERO_LEADING_MINOR);
         }
     }

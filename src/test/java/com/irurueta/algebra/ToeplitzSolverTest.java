@@ -184,6 +184,49 @@ class ToeplitzSolverTest {
     }
 
     /**
+     * A zero leading principal minor that is not exactly zero because of rounding errors is reported, instead of
+     * returning a wrong solution.
+     *
+     * @throws AlgebraException if an unexpected error occurs.
+     */
+    @Test
+    void solve_whenZeroLeadingMinorIsRounded_throwsSingularMatrixException() throws AlgebraException {
+        final var r = new double[]{1.3, 4.9, 0.7, 0.1, 2.0};
+        final var y = new double[]{1.0, 2.0, 3.0};
+
+        // the matrix is not singular
+        assertEquals(45.87, Utils.det(toMatrix(r)), ABSOLUTE_ERROR);
+        assertGeneralSingular(r, y);
+    }
+
+    /**
+     * A small leading principal minor that is larger than rounding errors is not considered to be zero.
+     *
+     * @throws AlgebraException if an unexpected error occurs.
+     */
+    @Test
+    void solve_whenSmallLeadingMinor_returnsExpectedSolution() throws AlgebraException {
+        final var value = 1.0 - 1e-9;
+
+        final var x = ToeplitzSolver.solve(new double[]{value, 1.0, value}, new double[]{1.0, value});
+
+        assertArrayEquals(new double[]{1.0, 0.0}, x, ABSOLUTE_ERROR);
+    }
+
+    /**
+     * Infinite values propagate to the solution as values that are not a number.
+     *
+     * @throws AlgebraException if an unexpected error occurs.
+     */
+    @Test
+    void solve_whenInfinite_propagatesToSolution() throws AlgebraException {
+        final var r = GENERAL_R.clone();
+        r[1] = Double.POSITIVE_INFINITY;
+
+        assertTrue(Double.isNaN(ToeplitzSolver.solve(r, GENERAL_Y)[0]));
+    }
+
+    /**
      * An empty right-hand side is rejected.
      */
     @Test
@@ -321,6 +364,49 @@ class ToeplitzSolverTest {
 
         assertEquals(-1.0, Utils.det(toMatrix(expandSymmetric(r))), ABSOLUTE_ERROR);
         assertSymmetricSingular(r, y);
+    }
+
+    /**
+     * A zero leading principal minor that is not exactly zero because of rounding errors is reported, instead of
+     * returning a wrong solution.
+     *
+     * @throws AlgebraException if an unexpected error occurs.
+     */
+    @Test
+    void solveSymmetric_whenZeroLeadingMinorIsRounded_throwsSingularMatrixException() throws AlgebraException {
+        final var r = new double[]{0.9, 0.6, -0.1, 0.9};
+        final var y = new double[]{1.0, 2.0, 3.0, 4.0};
+
+        // the matrix is not singular
+        assertEquals(-1.2005, Utils.det(toMatrix(expandSymmetric(r))), ABSOLUTE_ERROR);
+        assertSymmetricSingular(r, y);
+    }
+
+    /**
+     * A small leading principal minor that is larger than rounding errors is not considered to be zero.
+     *
+     * @throws AlgebraException if an unexpected error occurs.
+     */
+    @Test
+    void solveSymmetric_whenSmallLeadingMinor_returnsExpectedSolution() throws AlgebraException {
+        final var value = 1.0 - 1e-9;
+
+        final var x = ToeplitzSolver.solveSymmetric(new double[]{1.0, value}, new double[]{1.0, value});
+
+        assertArrayEquals(new double[]{1.0, 0.0}, x, ABSOLUTE_ERROR);
+    }
+
+    /**
+     * Infinite values propagate to the solution as values that are not a number.
+     *
+     * @throws AlgebraException if an unexpected error occurs.
+     */
+    @Test
+    void solveSymmetric_whenInfinite_propagatesToSolution() throws AlgebraException {
+        final var r = SYMMETRIC_R.clone();
+        r[1] = Double.POSITIVE_INFINITY;
+
+        assertTrue(Double.isNaN(ToeplitzSolver.solveSymmetric(r, SYMMETRIC_Y)[0]));
     }
 
     /**

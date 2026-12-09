@@ -45,7 +45,7 @@ Notes:
 
 **`Utils`** is the high-level static-method entry point most consumers use instead of decomposers directly: `det`, `rank`, `cond`, `solve` (matrix or array right-hand side), `inverse`/`pseudoInverse`, `norm1`/`norm2`/`normF`/`normInf`, `skewMatrix`, `crossProduct`, `isSymmetric`, `trace`. Internally these pick and drive the appropriate `Decomposer`/`NormComputer`. `ArrayUtils` holds the equivalent lower-level array-based numeric helpers.
 
-**`ToeplitzSolver`** is a stateless utility class (not a `Decomposer`) that solves general (`solve`) and symmetric (`solveSymmetric`) square Toeplitz systems on `double[]` arrays with the Levinson recursion, in `O(N²)` time and `O(N)` memory. It throws `SingularMatrixException` when a leading principal minor is exactly zero, even if the matrix is not singular. `Utils.isToeplitz` detects Toeplitz matrices (rectangular ones too); `Utils.solve` does not dispatch to `ToeplitzSolver`.
+**`ToeplitzSolver`** is a stateless utility class (not a `Decomposer`) that solves general (`solve`) and symmetric (`solveSymmetric`) square Toeplitz systems on `double[]` arrays with the Levinson recursion, in `O(N²)` time and `O(N)` memory. It throws `SingularMatrixException` when a leading principal minor is zero up to rounding errors, even if the matrix is not singular. `Utils.isToeplitz` detects Toeplitz matrices (rectangular ones too); `Utils.solve` does not dispatch to `ToeplitzSolver`.
 
 **`Complex`** implements complex-number arithmetic used by `SingularValueDecomposer`/eigen-related code paths.
 

@@ -188,7 +188,8 @@ only solves systems having a square matrix.
   dominant matrices always fulfill this requirement.
 * *Numerical stability.* The recursion is accurate for well-conditioned positive definite or strictly
   diagonally dominant matrices. For other matrices, accuracy can be poor if any leading principal minor
-  is close to zero, even if `A` is well-conditioned. Only minors found to be exactly zero are detected.
+  is close to zero, even if `A` is well-conditioned. Minors that cannot be told apart from rounding errors
+  are considered to be zero.
 * *Invalid values.* `NaN` or infinite values are not detected, and propagate to the solution.
 
 Systems that do not fulfill the requirements above can be solved using
@@ -200,8 +201,8 @@ Methods in `ToeplitzSolver` throw `WrongSizeException` if `y` is empty, if `r` d
 `2 * N - 1` values (`N` for symmetric matrices), or if the length of the array for the solution is not
 `N`, where `N` is the length of `y`. In this case the array for the solution is not modified.
 
-`SingularMatrixException` is thrown if a leading principal minor of `A` is exactly zero, which does not
-necessarily mean that `A` is singular. Contents of the array for the solution are then unspecified.
+`SingularMatrixException` is thrown if a leading principal minor of `A` is zero up to rounding errors, which
+does not necessarily mean that `A` is singular. Contents of the array for the solution are then unspecified.
 
 == Related classes
 
