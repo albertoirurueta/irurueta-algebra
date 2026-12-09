@@ -219,4 +219,43 @@ class InPlaceLUTest {
         assertThrows(IllegalArgumentException.class, () -> InPlaceLU.luSolveInPlace(a, 2, new int[1], b));
         assertThrows(IllegalArgumentException.class, () -> InPlaceLU.solveInPlace(a, 2, p, new double[1]));
     }
+
+    @Test
+    void testSignOfDeterminantWithNaNReturnsZero() {
+        final var a = new double[]{1.0, 0.0, 0.0, Double.NaN};
+        assertEquals(0, InPlaceLU.signOfDeterminant(a, 2, 0.0));
+
+        final var b = new double[]{Double.NaN, 1.0, 2.0, 3.0};
+        assertEquals(0, InPlaceLU.signOfDeterminant(b, 2, 0.0));
+
+        final var c = new double[]{Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY, 1.0, 2.0};
+        assertEquals(0, InPlaceLU.signOfDeterminant(c, 2, 0.0));
+    }
+
+    @Test
+    void testLuSolveInPlaceRejectsInvalidPivotAndRestoresIt() throws AlgebraException {
+        final var lu = new double[]{2.0, 0.0, 0.0, 0.0, 3.0, 0.0, 0.0, 0.0, 4.0};
+        final var b = new double[]{1.0, 2.0, 3.0};
+
+        // repeated entry
+        final var repeated = new int[]{1, 1, 0};
+        assertThrows(IllegalArgumentException.class, () -> InPlaceLU.luSolveInPlace(lu, 3, repeated, b));
+        assertArrayEquals(new int[]{1, 1, 0}, repeated);
+
+        // out of range entries
+        final var tooLarge = new int[]{0, 3, 1};
+        assertThrows(IllegalArgumentException.class, () -> InPlaceLU.luSolveInPlace(lu, 3, tooLarge, b));
+        assertArrayEquals(new int[]{0, 3, 1}, tooLarge);
+
+        final var negative = new int[]{2, -1, 0};
+        assertThrows(IllegalArgumentException.class, () -> InPlaceLU.luSolveInPlace(lu, 3, negative, b));
+        assertArrayEquals(new int[]{2, -1, 0}, negative);
+
+        // valid permutation still works and pivot is left unchanged
+        final var valid = new int[]{2, 0, 1};
+        final var x = new double[]{1.0, 2.0, 3.0};
+        InPlaceLU.luSolveInPlace(lu, 3, valid, x);
+        assertArrayEquals(new int[]{2, 0, 1}, valid);
+        assertArrayEquals(new double[]{1.5, 1.0 / 3.0, 0.5}, x, 1e-12);
+    }
 }

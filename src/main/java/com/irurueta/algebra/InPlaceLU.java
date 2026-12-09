@@ -41,7 +41,10 @@ package com.irurueta.algebra;
  * <p>
  * Allocation: no method allocates on any non-exceptional path. Exceptions are only allocated on failing paths.
  * <p>
- * Thread safety: methods are stateless, but they are not safe when several threads share the same buffers.
+ * Thread safety: methods are stateless, but they are not safe when several threads share the same buffers. This
+ * includes the pivot buffer passed to {@link #luSolveInPlace(double[], int, int[], double[])}, which is used as
+ * scratch space during the call (and restored on return), so a decomposed {@code lu}/{@code pivot} pair must not be
+ * used by concurrent solves.
  */
 public final class InPlaceLU {
 
@@ -64,6 +67,11 @@ public final class InPlaceLU {
      * Error message used when right-hand side buffer is too small.
      */
     private static final String RHS_TOO_SHORT = "right-hand side buffer length must be at least n";
+
+    /**
+     * Error message used when pivot buffer does not contain a valid permutation.
+     */
+    private static final String INVALID_PIVOT = "pivot buffer must contain the permutation computed by decompose";
 
     /**
      * Error message used when tolerance is negative or NaN.
@@ -135,7 +143,8 @@ public final class InPlaceLU {
      * @param relativeTolerance the matrix is considered singular (sign 0) when
      *                          {@code min|u_ii| <= relativeTolerance * max|u_ii|}. A value of 0.0 only detects
      *                          exact zero pivots. Must be greater or equal than zero and not NaN.
-     * @return -1, 0 or +1.
+     * @return -1, 0 or +1. Also returns 0 when the factorization yields NaN diagonal elements (e.g. the matrix
+     * contains NaN or infinite values), since the sign is then undefined.
      * @throws IllegalArgumentException if n is lower than 1, the buffer is too short or the tolerance is negative
      *                                  or NaN.
      */
@@ -157,7 +166,8 @@ public final class InPlaceLU {
                 sign = -sign;
             }
         }
-        return min <= relativeTolerance * max ? 0 : sign;
+        // negated comparison so that NaN values (undefined sign) are reported as 0
+        return !(min > relativeTolerance * max) ? 0 : sign;
     }
 
     /**
@@ -166,10 +176,14 @@ public final class InPlaceLU {
      *
      * @param lu    LU factors in column-major order, length at least n * n. Not modified.
      * @param n     matrix size.
-     * @param pivot permutation computed by decompose, length at least n. Not modified (restored on return).
+     * @param pivot permutation computed by decompose, length at least n. It must be exactly the permutation of
+     *              {@code 0..n-1} produced by {@link #decompose(double[], int, int[])}. It is used as scratch space
+     *              during the call and restored on return, hence it must not be shared with concurrent calls.
      * @param b     right-hand side, length at least n. Overwritten with the solution.
      * @throws SingularMatrixException  if U has a zero diagonal element. Contents of b are then unspecified.
-     * @throws IllegalArgumentException if n is lower than 1 or any buffer is too short.
+     * @throws IllegalArgumentException if n is lower than 1, any buffer is too short or pivot is not a valid
+     *                                  permutation of {@code 0..n-1} (pivot is then restored, but contents of b
+     *                                  are unspecified).
      */
     public static void luSolveInPlace(final double[] lu, final int n, final int[] pivot, final double[] b)
             throws SingularMatrixException {
@@ -224,13 +238,20 @@ public final class InPlaceLU {
 
     /**
      * Applies permutation in place so that b'[i] = b[pivot[i]], following cycles. Visited entries of pivot are
-     * temporarily stored complemented and restored before returning.
+     * temporarily stored complemented and restored before returning, also when pivot is found not to be a valid
+     * permutation.
      *
      * @param pivot row permutation.
      * @param n     size.
      * @param b     vector to be permuted.
+     * @throws IllegalArgumentException if pivot is not a valid permutation of {@code 0..n-1}.
      */
     private static void permute(final int[] pivot, final int n, final double[] b) {
+        for (var i = 0; i < n; i++) {
+            if (pivot[i] < 0 || pivot[i] >= n) {
+                throw new IllegalArgumentException(INVALID_PIVOT);
+            }
+        }
         for (var start = 0; start < n; start++) {
             if (pivot[start] < 0) {
                 continue;
@@ -239,6 +260,11 @@ public final class InPlaceLU {
             var j = start;
             while (true) {
                 final var k = pivot[j];
+                if (k < 0) {
+                    // already visited entry reached again (repeated value): not a permutation
+                    restorePivot(pivot, n);
+                    throw new IllegalArgumentException(INVALID_PIVOT);
+                }
                 pivot[j] = ~k;
                 if (k == start) {
                     b[j] = tmp;
@@ -248,8 +274,20 @@ public final class InPlaceLU {
                 j = k;
             }
         }
+        restorePivot(pivot, n);
+    }
+
+    /**
+     * Restores pivot entries that were complemented while permuting.
+     *
+     * @param pivot row permutation.
+     * @param n     size.
+     */
+    private static void restorePivot(final int[] pivot, final int n) {
         for (var i = 0; i < n; i++) {
-            pivot[i] = ~pivot[i];
+            if (pivot[i] < 0) {
+                pivot[i] = ~pivot[i];
+            }
         }
     }
 
