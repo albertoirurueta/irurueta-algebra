@@ -7,6 +7,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `InPlaceLU`: allocation-free determinant (`detInPlace`, `signOfDeterminant`) and linear solve (`decompose`,
+  `luSolveInPlace`, `solveInPlace`) operating in place on caller-provided column-major `double[]` workspaces.
+
 ## [1.5.0] - 2026-12-05
 
 ### Added

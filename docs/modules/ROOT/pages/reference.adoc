@@ -52,6 +52,10 @@ listed below. The table maps each class to the section or page it is based on.
 |Numerical Recipes, 3rd Edition
 |2.3 "LU Decomposition and Its Applications", pp. 48-56
 
+|xref:usage.adoc#_allocation_free_determinant_and_solve[`InPlaceLU`]
+|Numerical Recipes, 3rd Edition (same algorithm as `LUDecomposer`, allocation-free variant)
+|2.3 "LU Decomposition and Its Applications", pp. 48-56
+
 |xref:singular-value-decomposition.adoc[`SingularValueDecomposer`]
 |Numerical Recipes, 3rd Edition
 |2.6 "Singular Value Decomposition", pp. 65-75
