@@ -15,6 +15,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `detSign`, using an allocation-free floating-point filter with a rigorous forward error bound and an exact
   `BigDecimal` fallback, plus the `orientSign` and `inSphereSign` geometric predicates for points in any
   dimension.
+- `ToeplitzSolver`: solves general (`solve`) and symmetric (`solveSymmetric`) Toeplitz systems of linear equations
+  in `O(N²)` time and `O(N)` additional memory, using the Levinson recursion.
+- `Utils.isToeplitz` check (with and without an explicit threshold), using a new default threshold of `1e-12`.
 
 ## [1.5.0] - 2026-12-05
 

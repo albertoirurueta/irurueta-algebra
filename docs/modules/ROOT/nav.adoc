@@ -4,6 +4,7 @@
 * xref:usage.adoc[Usage]
 * Matrix Decomposition
 ** xref:gauss-jordan-elimination.adoc[Gauss-Jordan elimination]
+** xref:toeplitz-systems.adoc[Toeplitz systems]
 ** xref:lu-decomposition.adoc[LU decomposition]
 ** xref:cholesky-decomposition.adoc[Cholesky decomposition]
 ** xref:qr-decomposition.adoc[QR decomposition]

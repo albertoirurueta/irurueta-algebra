@@ -10,6 +10,9 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 * ✨ Added `RobustPredicates`: exact sign of `n x n` determinants (`n` from 2 to 10) with an
   allocation-free floating-point filter and an exact `BigDecimal` fallback, plus `orientSign` and
   `inSphereSign` geometric predicates in any dimension. See xref:robust-predicates.adoc[Robust predicates].
+* ✨ Added `ToeplitzSolver`, which solves general and symmetric Toeplitz systems of linear equations in
+  `O(N²)` time and `O(N)` additional memory. See xref:toeplitz-systems.adoc[Toeplitz systems].
+* ✨ Added `Utils.isToeplitz` check, with a configurable threshold (default `1e-12`).
 
 == 1.5.0
 

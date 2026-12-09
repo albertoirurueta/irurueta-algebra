@@ -81,6 +81,9 @@ relevant xref:lu-decomposition.adoc[`LUDecomposer`], xref:qr-decomposition.adoc[
 xref:singular-value-decomposition.adoc[`SingularValueDecomposer`] directly, call `decompose()`
 once, and reuse it by calling `solve(b)` as many times as needed.
 
+If `a` is a square Toeplitz matrix (its values are constant along each diagonal), as in Wiener
+filters, xref:toeplitz-systems.adoc[`ToeplitzSolver`] is much faster for large systems.
+
 == Invert or pseudo-invert a matrix
 
 `Utils.inverse` inverts square matrices and returns the Moore-Penrose pseudo-inverse for
@@ -134,25 +137,29 @@ Determinant methods return `0.0` (or sign `0`) for singular matrices, whereas so
 
 == Check matrix structure
 
-`Utils` also checks whether a matrix is symmetric, upper triangular or lower triangular. All the
-checks return `false` for non-square matrices and compare element values within a threshold, so that
-values equal to or below the threshold in absolute value are considered zero (or equal, for symmetry).
+`Utils` also checks whether a matrix is symmetric, upper triangular, lower triangular or Toeplitz (its
+values are constant along each diagonal). All the checks compare element values within a threshold, so
+that values (or differences between values, for symmetric and Toeplitz matrices) equal to or below the
+threshold in absolute value are considered zero. All the checks return `false` for non-square matrices,
+except `isToeplitz`, which also accepts rectangular matrices.
 
 [source,java]
 ----
 boolean symmetric = Utils.isSymmetric(a);
 boolean upper = Utils.isUpperTriangular(a);  // all elements below the diagonal are ~zero
 boolean lower = Utils.isLowerTriangular(a);  // all elements above the diagonal are ~zero
+boolean toeplitz = Utils.isToeplitz(a);      // all elements in each diagonal are ~equal
 
 // custom threshold (must not be negative, otherwise IllegalArgumentException is thrown)
 boolean upperLoose = Utils.isUpperTriangular(a, 1e-6);
 boolean lowerLoose = Utils.isLowerTriangular(a, 1e-6);
 boolean symmetricLoose = Utils.isSymmetric(a, 1e-6);
+boolean toeplitzLoose = Utils.isToeplitz(a, 1e-6);
 ----
 
-The overloads without a threshold use `Utils.DEFAULT_SYMMETRIC_THRESHOLD` and
-`Utils.DEFAULT_TRIANGULAR_THRESHOLD` respectively (both `1e-12`). A diagonal matrix is both upper and
-lower triangular.
+The overloads without a threshold use `Utils.DEFAULT_SYMMETRIC_THRESHOLD`,
+`Utils.DEFAULT_TRIANGULAR_THRESHOLD` and `Utils.DEFAULT_TOEPLITZ_THRESHOLD` respectively (all `1e-12`).
+A diagonal matrix is both upper and lower triangular.
 
 == Exact determinant signs and geometric predicates
 
