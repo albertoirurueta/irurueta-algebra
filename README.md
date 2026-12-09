@@ -61,8 +61,8 @@ graph LR
 
 ## 🚦 Project status
 
-- Latest release: `1.5.0`
-- Current development version: `1.6.0-SNAPSHOT`
+- Latest release: `1.6.0`
+- Current development version: `1.7.0-SNAPSHOT`
 - Java target: Java 21
 - Build system: Maven
 - License: Apache License 2.0
@@ -89,7 +89,7 @@ For a released dependency, pin the version you want to use. Example:
 <dependency>
     <groupId>com.irurueta</groupId>
     <artifactId>irurueta-algebra</artifactId>
-    <version>1.5.0</version>
+    <version>1.6.0</version>
 </dependency>
 ```
 
@@ -99,7 +99,7 @@ For local development against the current repository snapshot:
 <dependency>
     <groupId>com.irurueta</groupId>
     <artifactId>irurueta-algebra</artifactId>
-    <version>1.6.0-SNAPSHOT</version>
+    <version>1.7.0-SNAPSHOT</version>
 </dependency>
 ```
 
@@ -107,7 +107,7 @@ For local development against the current repository snapshot:
 
 ```kotlin
 dependencies {
-    implementation("com.irurueta:irurueta-algebra:1.5.0")
+    implementation("com.irurueta:irurueta-algebra:1.6.0")
 }
 ```
 
