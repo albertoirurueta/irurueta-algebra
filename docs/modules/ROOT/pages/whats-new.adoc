@@ -7,6 +7,9 @@ NOTE: This documentation was generated with the assistance of AI. Please report 
 
 * ✨ Added `InPlaceLU`, an allocation-free determinant (`detInPlace`, `signOfDeterminant`) and linear solve
   (`decompose`, `luSolveInPlace`, `solveInPlace`) operating on caller-provided column-major `double[]` workspaces.
+* ✨ Added `RobustPredicates`: exact sign of `n x n` determinants (`n` from 2 to 10) with an
+  allocation-free floating-point filter and an exact `BigDecimal` fallback, plus `orientSign` and
+  `inSphereSign` geometric predicates in any dimension. See xref:robust-predicates.adoc[Robust predicates].
 
 == 1.5.0
 

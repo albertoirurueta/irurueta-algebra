@@ -14,4 +14,5 @@
 ** xref:frobenius-norm.adoc[Frobenius norm]
 ** xref:one-norm.adoc[One norm]
 ** xref:infinity-norm.adoc[Infinity norm]
+* xref:robust-predicates.adoc[Robust predicates]
 * xref:reference.adoc[Reference]

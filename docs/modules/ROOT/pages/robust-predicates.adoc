@@ -1,0 +1,133 @@
+= Robust Predicates
+:description: RobustPredicates returns the exact sign of small determinants, plus orientation and in-sphere tests in any dimension, using a floating-point filter with a rigorous error bound and an exact BigDecimal fallback.
+:keywords: RobustPredicates, exact determinant sign, robust geometric predicates, orientation test, in-sphere test, in-circle test, Delaunay triangulation, floating-point filter, Shewchuk, exact arithmetic, BigDecimal
+:stem: latexmath
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+`RobustPredicates` returns the *exact* sign (`-1`, `0` or `+1`) of the determinant of a small square
+matrix (size `n` from 2 to `RobustPredicates.MAX_SIZE = 10`). Computational geometry algorithms
+(convex hulls, Delaunay triangulations, Voronoi diagrams) only need the sign of orientation and
+in-sphere determinants, but they need it to be right: a wrong sign caused by rounding can make them
+loop forever or produce inconsistent output. `Utils.det` and `LUDecomposer.determinant()` use plain
+floating point, so on degenerate input (collinear, coplanar or cospherical points) they often return a
+tiny non-zero value of arbitrary sign instead of zero.
+
+== Matrix layout
+
+Matrices are passed as a flat `double[]` in row-major order: entry `(i, j)` is `m[i * n + j]`. The
+array is owned by the caller and is never modified. Because a matrix and its transpose have the same
+determinant, a column-major array (such as the internal buffer of `Matrix`) passed with the same `n`
+yields the same sign.
+
+== Usage
+
+[source,java]
+----
+// exact sign of a 3x3 determinant (row-major)
+double[] m = {
+        1.0, 2.0, 3.0,
+        4.0, 5.0, 6.0,
+        7.0, 8.0, 9.0
+};
+int sign = RobustPredicates.detSign(m, 3);  // 0: the matrix is exactly singular
+                                            // (Utils.det returns about 6.7e-16)
+
+// same, with a caller-provided work array (fully allocation-free)
+double[] work = new double[RobustPredicates.requiredWorkSize(3)];
+int sameSign = RobustPredicates.detSign(m, 3, work);
+
+// orientation of d + 1 points in d dimensions (flat, row-major coordinates)
+double[] triangle = {0.0, 0.0, 1.0, 0.0, 0.0, 1.0};
+int orientation = RobustPredicates.orientSign(triangle, 2);  // +1: counterclockwise
+
+// is q inside the circle (sphere) through the d + 1 points?
+double[] q = {0.25, 0.25};
+int inSphere = RobustPredicates.inSphereSign(triangle, q, 2);  // +1: inside (points are counterclockwise)
+----
+
+=== Orientation
+
+`orientSign(points, d)` takes `d + 1` points (`1 <= d <= 9`) and returns the sign of the
+`(d + 1) x (d + 1)` determinant whose rows are `[p_i, 1]`, which equals the sign of the `d x d`
+determinant `det[p_i - p_d]`. In 2D it is positive when the points are counterclockwise; in general
+the raw determinant sign is returned (swapping two points flips it). Zero means the points are
+exactly affinely dependent (collinear in 2D, coplanar in 3D).
+
+=== In-sphere
+
+`inSphereSign(points, query, d)` takes `d + 1` points (`1 <= d <= 8`) and a query point `q`, and
+returns the sign of the `(d + 2) x (d + 2)` determinant whose rows are `[p_i, |p_i|^2, 1]` and
+`[q, |q|^2, 1]`, which equals the sign of the lifted determinant `det[p_i - q, |p_i - q|^2]`. The
+result equals `orientSign(points, d)` when `q` is strictly inside the sphere through the points, its
+opposite when `q` is strictly outside, and `0` when `q` lies exactly on the sphere.
+
+The filter range described below also applies to the lifted `|p_i|^2` entries: if any coordinate
+has magnitude of about stem:[2^{50}] (~1.1e15) or more, or a point (or the query) is non-zero with
+every coordinate below about stem:[2^{-50}] (~8.9e-16), the filter always declines and the much slower
+exact path runs, even for well conditioned input. The result is still exact; for speed, translate the
+points (e.g. to their centroid) and/or scale them by a power of two first.
+
+== How it works
+
+=== Floating-point filter
+
+The determinant `D` is first evaluated in `double` arithmetic by Laplace expansion computed through
+dynamic programming over column subsets: row `k` is expanded over every subset of `k + 1` columns,
+reusing the minors of the previous row. The same recurrence computes the permanent `P` of the matrix
+of absolute values. Since expanding row `k` (0-based) adds one multiplication and at most `k`
+additions to the dependency chain (at most `k + 1` rounding errors per level, `1 + 2 + ... + n` in
+total), the computed determinant stem:[\hat{D}] satisfies
+
+[stem]
+++++
+|\hat{D} - D| \le \gamma_m P, \qquad m = \frac{n (n + 1)}{2}, \qquad \gamma_m = \frac{m u}{1 - m u}, \qquad u = 2^{-53}
+++++
+
+The sign of stem:[\hat{D}] is returned when stem:[|\hat{D}|] exceeds twice this bound. To keep the
+bound rigorous, the filter declines unless every non-zero entry stem:[a] satisfies
+stem:[2^{-100} \le |a| \le 2^{100}] (so no overflow and only negligible underflow can occur). For
+`inSphereSign`, the squared norms are rounded, so the bound is widened by stem:[\gamma_{d + 1} P].
+
+=== Exact fallback
+
+When the filter is uncertain (the determinant is zero or tiny compared to the entries, or entries are
+huge or tiny), the same dynamic programming runs in `BigDecimal` arithmetic on the exact binary value
+of every entry (squared norms recomputed exactly for `inSphereSign`), so every product and sum is
+exact and so is the sign.
+
+=== Cost
+
+The filter costs stem:[O(n 2^n)] floating-point operations (about 10 000 for `n = 10`) and
+`requiredWorkSize(n) = 2 * 2^n` doubles of scratch. Methods without an explicit work array use a
+per-thread cached buffer (about 17 KB) created on the first call of each thread, so the filtered path
+is allocation-free afterwards. The exact path allocates and is orders of magnitude slower, but it only
+runs on degenerate or nearly degenerate input.
+
+All methods are static and thread-safe; a caller-provided work array must not be shared between
+concurrent calls. Invalid arguments (`null` arrays, out-of-range sizes, short arrays, NaN or infinite
+values) throw `IllegalArgumentException`.
+
+== Related classes
+
+[cols="1,1,1",options="header"]
+|===
+|Class
+|Source
+|Javadoc
+
+|`RobustPredicates`
+|https://github.com/albertoirurueta/irurueta-algebra/blob/master/src/main/java/com/irurueta/algebra/RobustPredicates.java[GitHub]
+|https://albertoirurueta.github.io/irurueta-algebra/mvn-site/apidocs/com/irurueta/algebra/RobustPredicates.html[Javadoc]
+
+|`Utils`
+|https://github.com/albertoirurueta/irurueta-algebra/blob/master/src/main/java/com/irurueta/algebra/Utils.java[GitHub]
+|https://albertoirurueta.github.io/irurueta-algebra/mvn-site/apidocs/com/irurueta/algebra/Utils.html[Javadoc]
+|===
+
+== Reference
+
+The error bound follows the rounding error analysis of Higham, _Accuracy and Stability of Numerical
+Algorithms_, 2nd ed. (S.I.A.M., 2002), Lemma 3.1, and the "permanent" style of bound used by
+Shewchuk, "Adaptive Precision Floating-Point Arithmetic and Fast Robust Geometric Predicates",
+_Discrete & Computational Geometry_ 18 (1997). See xref:reference.adoc[Reference].
