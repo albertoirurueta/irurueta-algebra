@@ -1,0 +1,535 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>RobustPredicates.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-algebra</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.algebra</a> &gt; <span class="el_source">RobustPredicates.java</span></div><h1>RobustPredicates.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.algebra;
+
+import java.math.BigDecimal;
+
+/**
+ * Robust predicates returning the &lt;b&gt;exact&lt;/b&gt; sign ({@code -1}, {@code 0} or {@code +1}) of the determinant of
+ * small square matrices (size {@code n} from 2 to {@link #MAX_SIZE}), as needed by computational geometry
+ * (orientation and in-sphere tests).
+ * &lt;p&gt;
+ * &lt;b&gt;Matrix layout.&lt;/b&gt; Matrices are passed as a flat {@code double[]} in row-major order, i.e. entry
+ * {@code (i, j)} is {@code m[i * n + j]}. The array is owned by the caller and is never modified. Because the
+ * determinant of a matrix and of its transpose are equal, a column-major array (such as the internal buffer of
+ * {@link Matrix}) passed with the same {@code n} yields the same sign.
+ * &lt;p&gt;
+ * &lt;b&gt;Floating-point filter.&lt;/b&gt; The determinant is first evaluated in plain {@code double} arithmetic by Laplace
+ * expansion computed through dynamic programming over column subsets: row {@code k} (0-based) is expanded over
+ * every subset of {@code k + 1} columns, reusing the minors of the previous row. The same recurrence computes,
+ * alongside the determinant {@code D}, the permanent {@code P} of the matrix of absolute values. Expanding row
+ * {@code k} (0-based) adds one multiplication and at most {@code k} additions to the dependency chain, i.e. at
+ * most {@code k + 1} rounding errors per level and {@code 1 + 2 + ... + n} in total, so by the
+ * standard rounding error analysis (Higham, &lt;i&gt;Accuracy and Stability of Numerical Algorithms&lt;/i&gt;, 2nd ed.,
+ * Lemma 3.1) the computed determinant {@code D'} satisfies
+ * &lt;pre&gt;
+ *     |D' - D| &amp;lt;= gamma(m) * P,   m = n (n + 1) / 2,   gamma(m) = m u / (1 - m u),   u = 2^-53.
+ * &lt;/pre&gt;
+ * This is the &quot;permanent&quot; style of bound used by Shewchuk (&lt;i&gt;Adaptive Precision Floating-Point Arithmetic and
+ * Fast Robust Geometric Predicates&lt;/i&gt;, Discrete &amp;amp; Computational Geometry 18, 1997). The sign of {@code D'} is
+ * certain, and returned, when {@code |D'|} exceeds the bound multiplied by a safety factor of 2 (which also
+ * absorbs the rounding of {@code P} itself). To keep the bound rigorous, the filter declines (and the exact path
+ * runs) whenever any non-zero entry has a magnitude outside {@code [2^-100, 2^100]}: within that range no
+ * intermediate product of at most {@link #MAX_SIZE} entries can overflow, and the absolute error of any possible
+ * underflow is negligible against the bound. The filter also declines if {@code P} is not finite.
+ * &lt;p&gt;
+ * &lt;b&gt;Exact fallback.&lt;/b&gt; When the filter is uncertain (determinant zero or extremely small compared to the
+ * entries, or entries outside the range above), the same dynamic programming runs on {@link BigDecimal} values
+ * built with {@link BigDecimal#BigDecimal(double)} (the exact binary value of every entry) without any
+ * {@link java.math.MathContext}, so every product and sum is exact and so is the returned sign.
+ * &lt;p&gt;
+ * &lt;b&gt;Cost.&lt;/b&gt; The filter costs {@code O(n 2^n)} floating-point operations (about 10 000 for {@code n = 10}) and
+ * needs {@link #requiredWorkSize(int)} doubles of scratch space. Methods without an explicit work array use a
+ * per-thread cached buffer created on the first call of each thread (about 17 KB), so the filtered path is
+ * allocation-free afterwards. The exact path allocates and is orders of magnitude slower; it is expected to run
+ * rarely (degenerate or nearly degenerate inputs).
+ * &lt;p&gt;
+ * &lt;b&gt;Thread safety.&lt;/b&gt; All methods are static and thread-safe: the cached scratch buffers are per thread, and a
+ * caller-provided work array must not be shared between concurrent calls.
+ */
+public final class RobustPredicates {
+
+    /**
+     * Maximum supported matrix size {@code n}.
+     */
+    public static final int MAX_SIZE = 10;
+
+    /**
+     * Minimum supported matrix size {@code n}.
+     */
+    public static final int MIN_SIZE = 2;
+
+    /**
+     * Value returned by the floating-point filter when it cannot certify the sign of the determinant.
+     */
+    static final int UNCERTAIN = Integer.MIN_VALUE;
+
+    /**
+     * Unit roundoff of IEEE 754 double precision ({@code 2^-53}).
+     */
+    private static final double UNIT_ROUNDOFF = 0x1.0p-53;
+
+    /**
+     * Safety factor applied to the forward error bound of the filter.
+     */
+    private static final double SAFETY_FACTOR = 2.0;
+
+    /**
+     * Smallest magnitude of a non-zero entry accepted by the filter. Smaller entries route to the exact path,
+     * since products of several of them could underflow.
+     */
+    private static final double MIN_FILTER_MAGNITUDE = 0x1.0p-100;
+
+    /**
+     * Largest magnitude of an entry accepted by the filter. Larger entries route to the exact path, since
+     * products of several of them could overflow.
+     */
+    private static final double MAX_FILTER_MAGNITUDE = 0x1.0p100;
+
+    /**
+     * Per-thread cached scratch buffers, making the filtered path allocation-free after the first call of each
+     * thread.
+     */
+<span class="fc" id="L106">    private static final ThreadLocal&lt;Scratch&gt; SCRATCH = ThreadLocal.withInitial(Scratch::new);</span>
+
+    /**
+     * Constructor. Prevents instantiation of this utility class.
+     */
+    private RobustPredicates() {
+    }
+
+    /**
+     * Gets the minimum length of the work array needed by {@link #detSign(double[], int, double[])} for a matrix
+     * of size {@code n}, which is {@code 2 * 2^n}.
+     *
+     * @param n matrix size, between {@link #MIN_SIZE} and {@link #MAX_SIZE}.
+     * @return minimum work array length.
+     * @throws IllegalArgumentException if {@code n} is out of range.
+     */
+    public static int requiredWorkSize(final int n) {
+<span class="fc" id="L123">        checkSize(n);</span>
+<span class="fc" id="L124">        return 2 &lt;&lt; n;</span>
+    }
+
+    /**
+     * Computes the exact sign of the determinant of a square matrix using a per-thread cached work buffer.
+     * &lt;p&gt;
+     * Allocation-free when the floating-point filter is certain (after the first call of each thread); otherwise
+     * an exact {@link BigDecimal} evaluation runs. See the class documentation for the error bound and cost.
+     *
+     * @param m matrix entries in row-major order ({@code m[i * n + j]}); only the first {@code n * n} values are
+     *          read and the array is never modified.
+     * @param n matrix size, between {@link #MIN_SIZE} and {@link #MAX_SIZE}.
+     * @return {@code -1}, {@code 0} or {@code +1}, the exact sign of the determinant.
+     * @throws IllegalArgumentException if {@code m} is {@code null}, {@code n} is out of range, {@code m} has less
+     *                                  than {@code n * n} values, or any of those values is NaN or infinite.
+     */
+    public static int detSign(final double[] m, final int n) {
+<span class="fc" id="L141">        checkMatrix(m, n);</span>
+<span class="fc" id="L142">        return detSignInternal(m, n, SCRATCH.get().work);</span>
+    }
+
+    /**
+     * Computes the exact sign of the determinant of a square matrix using a caller-provided work array.
+     * &lt;p&gt;
+     * Allocation-free when the floating-point filter is certain; otherwise an exact {@link BigDecimal}
+     * evaluation runs. See the class documentation for the error bound and cost.
+     *
+     * @param m    matrix entries in row-major order ({@code m[i * n + j]}); only the first {@code n * n} values
+     *             are read and the array is never modified.
+     * @param n    matrix size, between {@link #MIN_SIZE} and {@link #MAX_SIZE}.
+     * @param work scratch array of at least {@link #requiredWorkSize(int)} values; its content is overwritten.
+     * @return {@code -1}, {@code 0} or {@code +1}, the exact sign of the determinant.
+     * @throws IllegalArgumentException if {@code m} or {@code work} is {@code null}, {@code n} is out of range,
+     *                                  {@code m} has less than {@code n * n} values, any of those values is NaN
+     *                                  or infinite, or {@code work} is too short.
+     */
+    public static int detSign(final double[] m, final int n, final double[] work) {
+<span class="fc" id="L161">        checkMatrix(m, n);</span>
+<span class="fc bfc" id="L162" title="All 4 branches covered.">        if (work == null || work.length &lt; requiredWorkSize(n)) {</span>
+<span class="fc" id="L163">            throw new IllegalArgumentException(&quot;work array must have at least requiredWorkSize(n) values&quot;);</span>
+        }
+<span class="fc" id="L165">        return detSignInternal(m, n, work);</span>
+    }
+
+    /**
+     * Computes the exact orientation sign of {@code d + 1} points in {@code d} dimensions.
+     * &lt;p&gt;
+     * The result is the sign of the {@code (d + 1) x (d + 1)} determinant whose row {@code i} is
+     * {@code [p_i, 1]}. Subtracting the last row from the others and expanding along the column of ones shows
+     * it equals the sign of the {@code d x d} determinant {@code det[p_i - p_d]} ({@code i = 0 .. d - 1}).
+     * For {@code d = 2} it is positive when the three points are counterclockwise. In general the raw
+     * determinant sign is returned so that callers can apply their own orientation convention (swapping any two
+     * points flips it). Zero means the points are exactly affinely dependent (coincident for {@code d = 1},
+     * collinear for {@code d = 2}, coplanar for {@code d = 3}).
+     * &lt;p&gt;
+     * The matrix entries are the raw coordinates, so no input rounding takes place; the evaluation follows
+     * {@link #detSign(double[], int)} (filter with the documented error bound, exact fallback) using the
+     * per-thread cached buffers, so the filtered path is allocation-free.
+     *
+     * @param points coordinates of the {@code d + 1} points, flat and row-major (point {@code i} coordinate
+     *               {@code j} is {@code points[i * d + j]}); only the first {@code (d + 1) * d} values are read
+     *               and the array is never modified.
+     * @param d      number of dimensions, between 1 and {@code MAX_SIZE - 1}.
+     * @return {@code -1}, {@code 0} or {@code +1}, the exact orientation sign.
+     * @throws IllegalArgumentException if {@code points} is {@code null}, {@code d} is out of range,
+     *                                  {@code points} is too short or contains a NaN or infinite coordinate.
+     */
+    public static int orientSign(final double[] points, final int d) {
+<span class="fc bfc" id="L192" title="All 2 branches covered.">        if (points == null) {</span>
+<span class="fc" id="L193">            throw new IllegalArgumentException(&quot;points must not be null&quot;);</span>
+        }
+<span class="fc bfc" id="L195" title="All 4 branches covered.">        if (d &lt; 1 || d &gt; MAX_SIZE - 1) {</span>
+<span class="fc" id="L196">            throw new IllegalArgumentException(&quot;orientation dimension must be between 1 and MAX_SIZE - 1&quot;);</span>
+        }
+<span class="fc" id="L198">        final var pointValues = (d + 1) * d;</span>
+<span class="fc bfc" id="L199" title="All 2 branches covered.">        if (points.length &lt; pointValues) {</span>
+<span class="fc" id="L200">            throw new IllegalArgumentException(&quot;points must have at least (d + 1) * d values&quot;);</span>
+        }
+<span class="fc" id="L202">        checkFinite(points, pointValues);</span>
+
+<span class="fc" id="L204">        final var n = d + 1;</span>
+<span class="fc" id="L205">        final var scratch = SCRATCH.get();</span>
+<span class="fc" id="L206">        final var matrix = scratch.matrix;</span>
+<span class="fc bfc" id="L207" title="All 2 branches covered.">        for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc" id="L208">            System.arraycopy(points, i * d, matrix, i * n, d);</span>
+<span class="fc" id="L209">            matrix[i * n + d] = 1.0;</span>
+        }
+<span class="fc" id="L211">        return detSignInternal(matrix, n, scratch.work);</span>
+    }
+
+    /**
+     * Computes the exact in-sphere sign of a query point with respect to the sphere through {@code d + 1} points
+     * in {@code d} dimensions.
+     * &lt;p&gt;
+     * The result is the sign of the {@code (d + 2) x (d + 2)} determinant whose row {@code i} is
+     * {@code [p_i, |p_i|^2, 1]} for the {@code d + 1} points and whose last row is {@code [q, |q|^2, 1]}.
+     * Subtracting the last row from the others, then subtracting {@code 2 q_j} times column {@code j} from the
+     * lifted column and expanding along the column of ones, shows it equals the sign of the lifted
+     * {@code (d + 1) x (d + 1)} determinant {@code det[p_i - q, |p_i - q|^2]}.
+     * &lt;p&gt;
+     * Sign convention: the result equals {@code orientSign(points, d)} when {@code q} is strictly inside the
+     * sphere, its opposite when {@code q} is strictly outside, and {@code 0} when {@code q} lies exactly on it
+     * (or the points are degenerate and {@code q} lies on their common affine hull's lifted image). In
+     * particular, for positively oriented points a positive result means &quot;inside&quot;.
+     * &lt;p&gt;
+     * The squared norms are rounded in {@code double}, which is accounted for by widening the filter bound by
+     * {@code gamma(d + 1)} relative to the permanent; when the filter is uncertain the exact path rebuilds every
+     * entry from the coordinates in {@link BigDecimal}, squares included, so the result is always exact. The
+     * filtered path uses the per-thread cached buffers and is allocation-free.
+     * &lt;p&gt;
+     * &lt;b&gt;Coordinate range.&lt;/b&gt; The filter only accepts matrix entries whose magnitude is zero or within
+     * {@code [2^-100, 2^100]} (see the class documentation), and this applies to the lifted entries
+     * {@code |p_i|^2} too. Hence if any coordinate has magnitude of about {@code 2^50} (~1.1e15) or more, or a
+     * point (or the query) is non-zero but has squared norm below {@code 2^-100} (every coordinate below about
+     * {@code 2^-50}, ~8.9e-16), the filter always declines and the much slower exact path runs, even for well
+     * conditioned inputs. The result is still exact; for speed, translate (e.g. to the centroid) and/or scale
+     * the points by a power of two first, which changes neither the sign nor the exactness of exactly
+     * representable inputs.
+     *
+     * @param points coordinates of the {@code d + 1} points, flat and row-major (point {@code i} coordinate
+     *               {@code j} is {@code points[i * d + j]}); only the first {@code (d + 1) * d} values are read
+     *               and the array is never modified.
+     * @param query  coordinates of the query point; only the first {@code d} values are read and the array is
+     *               never modified.
+     * @param d      number of dimensions, between 1 and {@code MAX_SIZE - 2}.
+     * @return {@code -1}, {@code 0} or {@code +1}, the exact in-sphere sign.
+     * @throws IllegalArgumentException if {@code points} or {@code query} is {@code null}, {@code d} is out of
+     *                                  range, either array is too short, or any coordinate is NaN or infinite.
+     */
+    public static int inSphereSign(final double[] points, final double[] query, final int d) {
+<span class="fc bfc" id="L254" title="All 4 branches covered.">        if (points == null || query == null) {</span>
+<span class="fc" id="L255">            throw new IllegalArgumentException(&quot;points and query must not be null&quot;);</span>
+        }
+<span class="fc bfc" id="L257" title="All 4 branches covered.">        if (d &lt; 1 || d &gt; MAX_SIZE - 2) {</span>
+<span class="fc" id="L258">            throw new IllegalArgumentException(&quot;in-sphere dimension must be between 1 and MAX_SIZE - 2&quot;);</span>
+        }
+<span class="fc" id="L260">        final var pointValues = (d + 1) * d;</span>
+<span class="fc bfc" id="L261" title="All 4 branches covered.">        if (points.length &lt; pointValues || query.length &lt; d) {</span>
+<span class="fc" id="L262">            throw new IllegalArgumentException(&quot;points must have (d + 1) * d values and query d values&quot;);</span>
+        }
+<span class="fc" id="L264">        checkFinite(points, pointValues);</span>
+<span class="fc" id="L265">        checkFinite(query, d);</span>
+
+<span class="fc" id="L267">        final var n = d + 2;</span>
+<span class="fc" id="L268">        final var scratch = SCRATCH.get();</span>
+<span class="fc" id="L269">        final var matrix = scratch.matrix;</span>
+<span class="fc bfc" id="L270" title="All 2 branches covered.">        for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc bfc" id="L271" title="All 2 branches covered.">            final var source = i &lt;= d ? points : query;</span>
+<span class="fc bfc" id="L272" title="All 2 branches covered.">            final var offset = i &lt;= d ? i * d : 0;</span>
+<span class="fc" id="L273">            var squaredNorm = 0.0;</span>
+<span class="fc bfc" id="L274" title="All 2 branches covered.">            for (var j = 0; j &lt; d; j++) {</span>
+<span class="fc" id="L275">                final var value = source[offset + j];</span>
+<span class="fc" id="L276">                matrix[i * n + j] = value;</span>
+<span class="fc" id="L277">                squaredNorm += value * value;</span>
+            }
+<span class="fc" id="L279">            matrix[i * n + d] = squaredNorm;</span>
+<span class="fc" id="L280">            matrix[i * n + d + 1] = 1.0;</span>
+        }
+
+<span class="fc" id="L283">        final var sign = filter(matrix, n, scratch.work, gamma(d + 1));</span>
+<span class="fc bfc" id="L284" title="All 2 branches covered.">        if (sign != UNCERTAIN) {</span>
+<span class="fc" id="L285">            return sign;</span>
+        }
+<span class="fc" id="L287">        return exact(liftedEntries(points, query, d), n);</span>
+    }
+
+    /**
+     * Runs only the floating-point filter on a valid matrix, without exact fallback. Intended for tests that
+     * check which path is taken.
+     *
+     * @param m    matrix entries in row-major order.
+     * @param n    matrix size, between {@link #MIN_SIZE} and {@link #MAX_SIZE}.
+     * @param work scratch array of at least {@link #requiredWorkSize(int)} values.
+     * @return {@code -1}, {@code 0} or {@code +1} when the filter is certain, {@link #UNCERTAIN} otherwise.
+     */
+    static int filterSign(final double[] m, final int n, final double[] work) {
+<span class="fc" id="L300">        return filter(m, n, work, 0.0);</span>
+    }
+
+    /**
+     * Computes the sign of a validated matrix: filter first, exact evaluation if the filter is uncertain.
+     *
+     * @param m    matrix entries in row-major order.
+     * @param n    matrix size.
+     * @param work scratch array of at least {@link #requiredWorkSize(int)} values.
+     * @return exact sign of the determinant.
+     */
+    private static int detSignInternal(final double[] m, final int n, final double[] work) {
+<span class="fc" id="L312">        final var sign = filter(m, n, work, 0.0);</span>
+<span class="fc bfc" id="L313" title="All 2 branches covered.">        if (sign != UNCERTAIN) {</span>
+<span class="fc" id="L314">            return sign;</span>
+        }
+<span class="fc" id="L316">        return exact(toBigDecimal(m, n), n);</span>
+    }
+
+    /**
+     * Floating-point filter. Evaluates the determinant {@code D} and the permanent of absolute values {@code P}
+     * by dynamic programming over column subsets, storing {@code D} of subset {@code mask} in
+     * {@code work[mask]} and {@code P} in {@code work[2^n + mask]}, and certifies the sign of {@code D} when
+     * {@code |D| &gt; 2 * (gamma(n (n + 1) / 2) + extraRelErr) * P}.
+     *
+     * @param m           matrix entries in row-major order (assumed finite).
+     * @param n           matrix size.
+     * @param work        scratch array of at least {@code 2 * 2^n} values.
+     * @param extraRelErr additional relative error, with respect to {@code P}, already present in the entries
+     *                    (e.g. from rounded computed entries); zero for exact entries.
+     * @return {@code -1}, {@code 0} or {@code +1} when certain, {@link #UNCERTAIN} otherwise.
+     */
+    private static int filter(final double[] m, final int n, final double[] work, final double extraRelErr) {
+<span class="fc" id="L333">        final var count = n * n;</span>
+<span class="fc bfc" id="L334" title="All 2 branches covered.">        for (var i = 0; i &lt; count; i++) {</span>
+<span class="fc" id="L335">            final var abs = Math.abs(m[i]);</span>
+<span class="fc bfc" id="L336" title="All 6 branches covered.">            if (abs != 0.0 &amp;&amp; (abs &lt; MIN_FILTER_MAGNITUDE || !(abs &lt;= MAX_FILTER_MAGNITUDE))) {</span>
+<span class="fc" id="L337">                return UNCERTAIN;</span>
+            }
+        }
+
+<span class="fc" id="L341">        final var size = 1 &lt;&lt; n;</span>
+<span class="fc" id="L342">        work[0] = 1.0;</span>
+<span class="fc" id="L343">        work[size] = 1.0;</span>
+<span class="fc bfc" id="L344" title="All 2 branches covered.">        for (var mask = 1; mask &lt; size; mask++) {</span>
+<span class="fc" id="L345">            final var row = Integer.bitCount(mask) - 1;</span>
+<span class="fc" id="L346">            final var rowOffset = row * n;</span>
+<span class="fc" id="L347">            var det = 0.0;</span>
+<span class="fc" id="L348">            var perm = 0.0;</span>
+<span class="fc" id="L349">            var pos = row;</span>
+<span class="fc" id="L350">            var bits = mask;</span>
+<span class="fc bfc" id="L351" title="All 2 branches covered.">            while (bits != 0) {</span>
+<span class="fc" id="L352">                final var j = Integer.numberOfTrailingZeros(bits);</span>
+<span class="fc" id="L353">                bits &amp;= bits - 1;</span>
+<span class="fc" id="L354">                final var a = m[rowOffset + j];</span>
+<span class="fc" id="L355">                final var sub = mask ^ (1 &lt;&lt; j);</span>
+<span class="fc" id="L356">                final var term = a * work[sub];</span>
+<span class="fc bfc" id="L357" title="All 2 branches covered.">                if ((pos &amp; 1) == 0) {</span>
+<span class="fc" id="L358">                    det += term;</span>
+                } else {
+<span class="fc" id="L360">                    det -= term;</span>
+                }
+<span class="fc" id="L362">                perm += Math.abs(a) * work[size + sub];</span>
+<span class="fc" id="L363">                pos++;</span>
+<span class="fc" id="L364">            }</span>
+<span class="fc" id="L365">            work[mask] = det;</span>
+<span class="fc" id="L366">            work[size + mask] = perm;</span>
+        }
+
+<span class="fc" id="L369">        final var det = work[size - 1];</span>
+<span class="fc" id="L370">        final var perm = work[2 * size - 1];</span>
+<span class="pc bpc" id="L371" title="1 of 2 branches missed.">        if (!Double.isFinite(perm)) {</span>
+<span class="nc" id="L372">            return UNCERTAIN;</span>
+        }
+<span class="fc" id="L374">        final var bound = SAFETY_FACTOR * (gamma(n * (n + 1) / 2) + extraRelErr) * perm;</span>
+<span class="fc bfc" id="L375" title="All 2 branches covered.">        if (Math.abs(det) &gt; bound) {</span>
+<span class="fc bfc" id="L376" title="All 2 branches covered.">            return det &gt; 0.0 ? 1 : -1;</span>
+        }
+<span class="fc" id="L378">        return UNCERTAIN;</span>
+    }
+
+    /**
+     * Exact evaluation of the determinant sign using the same subset dynamic programming as the filter, in
+     * {@link BigDecimal} arithmetic without rounding.
+     *
+     * @param entries exact matrix entries in row-major order.
+     * @param n       matrix size.
+     * @return exact sign of the determinant.
+     */
+    private static int exact(final BigDecimal[] entries, final int n) {
+<span class="fc" id="L390">        final var size = 1 &lt;&lt; n;</span>
+<span class="fc" id="L391">        final var values = new BigDecimal[size];</span>
+<span class="fc" id="L392">        values[0] = BigDecimal.ONE;</span>
+<span class="fc bfc" id="L393" title="All 2 branches covered.">        for (var mask = 1; mask &lt; size; mask++) {</span>
+<span class="fc" id="L394">            final var row = Integer.bitCount(mask) - 1;</span>
+<span class="fc" id="L395">            final var rowOffset = row * n;</span>
+<span class="fc" id="L396">            var det = BigDecimal.ZERO;</span>
+<span class="fc" id="L397">            var pos = row;</span>
+<span class="fc" id="L398">            var bits = mask;</span>
+<span class="fc bfc" id="L399" title="All 2 branches covered.">            while (bits != 0) {</span>
+<span class="fc" id="L400">                final var j = Integer.numberOfTrailingZeros(bits);</span>
+<span class="fc" id="L401">                bits &amp;= bits - 1;</span>
+<span class="fc" id="L402">                final var a = entries[rowOffset + j];</span>
+<span class="fc bfc" id="L403" title="All 2 branches covered.">                if (a.signum() != 0) {</span>
+<span class="fc" id="L404">                    final var term = a.multiply(values[mask ^ (1 &lt;&lt; j)]);</span>
+<span class="fc bfc" id="L405" title="All 2 branches covered.">                    det = (pos &amp; 1) == 0 ? det.add(term) : det.subtract(term);</span>
+                }
+<span class="fc" id="L407">                pos++;</span>
+<span class="fc" id="L408">            }</span>
+<span class="fc" id="L409">            values[mask] = det;</span>
+        }
+<span class="fc" id="L411">        return values[size - 1].signum();</span>
+    }
+
+    /**
+     * Converts the first {@code n * n} entries of a matrix into exact {@link BigDecimal} values.
+     *
+     * @param m matrix entries (assumed finite).
+     * @param n matrix size.
+     * @return exact entries.
+     */
+    @SuppressWarnings(&quot;PMD.AvoidDecimalLiteralsInBigDecimalConstructor&quot;)
+    private static BigDecimal[] toBigDecimal(final double[] m, final int n) {
+<span class="fc" id="L423">        final var count = n * n;</span>
+<span class="fc" id="L424">        final var entries = new BigDecimal[count];</span>
+<span class="fc bfc" id="L425" title="All 2 branches covered.">        for (var i = 0; i &lt; count; i++) {</span>
+            // the double constructor is intended: it yields the exact binary value, unlike BigDecimal.valueOf
+<span class="fc" id="L427">            entries[i] = new BigDecimal(m[i]);</span>
+        }
+<span class="fc" id="L429">        return entries;</span>
+    }
+
+    /**
+     * Builds the exact entries of the in-sphere matrix (rows {@code [p_i, |p_i|^2, 1]} and {@code [q, |q|^2, 1]})
+     * from the coordinates, with squared norms computed exactly.
+     *
+     * @param points coordinates of the {@code d + 1} points, row-major (assumed finite).
+     * @param query  coordinates of the query point (assumed finite).
+     * @param d      number of dimensions.
+     * @return exact row-major entries of the {@code (d + 2) x (d + 2)} matrix.
+     */
+    @SuppressWarnings(&quot;PMD.AvoidDecimalLiteralsInBigDecimalConstructor&quot;)
+    private static BigDecimal[] liftedEntries(final double[] points, final double[] query, final int d) {
+<span class="fc" id="L443">        final var n = d + 2;</span>
+<span class="fc" id="L444">        final var entries = new BigDecimal[n * n];</span>
+<span class="fc bfc" id="L445" title="All 2 branches covered.">        for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc bfc" id="L446" title="All 2 branches covered.">            final var source = i &lt;= d ? points : query;</span>
+<span class="fc bfc" id="L447" title="All 2 branches covered.">            final var offset = i &lt;= d ? i * d : 0;</span>
+<span class="fc" id="L448">            var squaredNorm = BigDecimal.ZERO;</span>
+<span class="fc bfc" id="L449" title="All 2 branches covered.">            for (var j = 0; j &lt; d; j++) {</span>
+                // the double constructor is intended: it yields the exact binary value, unlike BigDecimal.valueOf
+<span class="fc" id="L451">                final var value = new BigDecimal(source[offset + j]);</span>
+<span class="fc" id="L452">                entries[i * n + j] = value;</span>
+<span class="fc" id="L453">                squaredNorm = squaredNorm.add(value.multiply(value));</span>
+            }
+<span class="fc" id="L455">            entries[i * n + d] = squaredNorm;</span>
+<span class="fc" id="L456">            entries[i * n + d + 1] = BigDecimal.ONE;</span>
+        }
+<span class="fc" id="L458">        return entries;</span>
+    }
+
+    /**
+     * Computes {@code gamma(k) = k u / (1 - k u)}, the classic bound on the relative error accumulated by
+     * {@code k} rounded floating-point operations.
+     *
+     * @param k number of rounded operations.
+     * @return error bound.
+     */
+    private static double gamma(final int k) {
+<span class="fc" id="L469">        final var ku = k * UNIT_ROUNDOFF;</span>
+<span class="fc" id="L470">        return ku / (1.0 - ku);</span>
+    }
+
+    /**
+     * Validates a matrix size.
+     *
+     * @param n matrix size.
+     * @throws IllegalArgumentException if {@code n} is not between {@link #MIN_SIZE} and {@link #MAX_SIZE}.
+     */
+    private static void checkSize(final int n) {
+<span class="fc bfc" id="L480" title="All 4 branches covered.">        if (n &lt; MIN_SIZE || n &gt; MAX_SIZE) {</span>
+<span class="fc" id="L481">            throw new IllegalArgumentException(&quot;matrix size must be between &quot; + MIN_SIZE + &quot; and &quot; + MAX_SIZE);</span>
+        }
+<span class="fc" id="L483">    }</span>
+
+    /**
+     * Validates a matrix array and its size.
+     *
+     * @param m matrix entries.
+     * @param n matrix size.
+     * @throws IllegalArgumentException if {@code m} is {@code null}, {@code n} is out of range, {@code m} is too
+     *                                  short or contains a non-finite value among its first {@code n * n}.
+     */
+    private static void checkMatrix(final double[] m, final int n) {
+<span class="fc bfc" id="L494" title="All 2 branches covered.">        if (m == null) {</span>
+<span class="fc" id="L495">            throw new IllegalArgumentException(&quot;matrix must not be null&quot;);</span>
+        }
+<span class="fc" id="L497">        checkSize(n);</span>
+<span class="fc bfc" id="L498" title="All 2 branches covered.">        if (m.length &lt; n * n) {</span>
+<span class="fc" id="L499">            throw new IllegalArgumentException(&quot;matrix must have at least n * n values&quot;);</span>
+        }
+<span class="fc" id="L501">        checkFinite(m, n * n);</span>
+<span class="fc" id="L502">    }</span>
+
+    /**
+     * Validates that the first {@code count} values of an array are finite.
+     *
+     * @param values values to check.
+     * @param count  number of values to check.
+     * @throws IllegalArgumentException if any of them is NaN or infinite.
+     */
+    private static void checkFinite(final double[] values, final int count) {
+<span class="fc bfc" id="L512" title="All 2 branches covered.">        for (var i = 0; i &lt; count; i++) {</span>
+<span class="fc bfc" id="L513" title="All 2 branches covered.">            if (!Double.isFinite(values[i])) {</span>
+<span class="fc" id="L514">                throw new IllegalArgumentException(&quot;values must be finite&quot;);</span>
+            }
+        }
+<span class="fc" id="L517">    }</span>
+
+    /**
+     * Per-thread scratch buffers sized for the largest supported matrix.
+     */
+<span class="fc" id="L522">    private static final class Scratch {</span>
+
+        /**
+         * Buffer used to build matrices from point coordinates.
+         */
+<span class="fc" id="L527">        private final double[] matrix = new double[MAX_SIZE * MAX_SIZE];</span>
+
+        /**
+         * Work buffer for the floating-point filter.
+         */
+<span class="fc" id="L532">        private final double[] work = new double[2 &lt;&lt; MAX_SIZE];</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
