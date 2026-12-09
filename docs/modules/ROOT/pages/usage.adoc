@@ -108,6 +108,30 @@ int rank = Utils.rank(a);
 double condition = Utils.cond(a);
 ----
 
+== Allocation-free determinant and solve
+
+`InPlaceLU` computes determinants and solves linear systems directly on caller-owned `double[]` buffers, without
+allocating on each call. This is intended for hot paths where small systems are solved millions of times.
+
+Matrices are stored in column-major order (element `(i, j)` at `a[i + j * n]`, like `Matrix.getBuffer()`). Buffers
+may be larger than needed, so they can be reused for any size `n` up to their capacity. The matrix buffer is
+overwritten with its LU factors and the right-hand side buffer is overwritten with the solution.
+
+[source,java]
+----
+double[] a = new double[n * n];  // column-major, refilled before each call
+int[] pivot = new int[n];
+double[] b = new double[n];
+
+double det = InPlaceLU.detInPlace(a, n, pivot);                       // 0.0 if singular
+int sign = InPlaceLU.signOfDeterminant(a, n, 1e-12);                  // -1, 0 or +1
+InPlaceLU.solveInPlace(a, n, pivot, b);                               // b now holds x
+// or: InPlaceLU.decompose(a, n, pivot); InPlaceLU.luSolveInPlace(a, n, pivot, b);
+----
+
+Determinant methods return `0.0` (or sign `0`) for singular matrices, whereas solve methods throw
+`SingularMatrixException`.
+
 == Check matrix structure
 
 `Utils` also checks whether a matrix is symmetric, upper triangular or lower triangular. All the
@@ -169,4 +193,8 @@ does not meet the requirements of the algorithm. See each decomposer's page for 
 |`Utils`
 |https://github.com/albertoirurueta/irurueta-algebra/blob/master/src/main/java/com/irurueta/algebra/Utils.java[GitHub]
 |https://albertoirurueta.github.io/irurueta-algebra/mvn-site/apidocs/com/irurueta/algebra/Utils.html[Javadoc]
+
+|`InPlaceLU`
+|https://github.com/albertoirurueta/irurueta-algebra/blob/master/src/main/java/com/irurueta/algebra/InPlaceLU.java[GitHub]
+|https://albertoirurueta.github.io/irurueta-algebra/mvn-site/apidocs/com/irurueta/algebra/InPlaceLU.html[Javadoc]
 |===
