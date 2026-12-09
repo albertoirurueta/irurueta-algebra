@@ -1082,6 +1082,56 @@ class UtilsTest {
         assertThrows(IllegalArgumentException.class, () -> Utils.isToeplitz(m4, -ABSOLUTE_ERROR));
     }
 
+    /**
+     * Checks that matrices containing NaN at any position are not Toeplitz.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void testIsToeplitzWhenNaN() throws WrongSizeException {
+        for (var rows = 1; rows <= DRIFT_SIZE; rows++) {
+            for (var columns = 1; columns <= DRIFT_SIZE; columns++) {
+                final var m = createToeplitz(rows, columns);
+                for (var j = 0; j < columns; j++) {
+                    for (var i = 0; i < rows; i++) {
+                        final var value = m.getElementAt(i, j);
+                        m.setElementAt(i, j, Double.NaN);
+                        assertFalse(Utils.isToeplitz(m));
+                        assertFalse(Utils.isToeplitz(m, Double.POSITIVE_INFINITY));
+                        m.setElementAt(i, j, value);
+                    }
+                }
+            }
+        }
+
+        // constant NaN diagonals
+        final var m = new Matrix(DRIFT_SIZE, DRIFT_SIZE);
+        m.initialize(Double.NaN);
+        assertFalse(Utils.isToeplitz(m));
+
+        // NaN threshold does not accept different values
+        assertFalse(Utils.isToeplitz(Matrix.diagonal(new double[]{0.0, NON_ZERO_VALUE}), Double.NaN));
+    }
+
+    /**
+     * Checks that infinite values are only Toeplitz when they are constant along a diagonal.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void testIsToeplitzWhenInfinite() throws WrongSizeException {
+        final var m = new Matrix(DRIFT_SIZE, DRIFT_SIZE);
+        for (var i = 0; i < DRIFT_SIZE; i++) {
+            m.setElementAt(i, i, Double.POSITIVE_INFINITY);
+        }
+        assertToeplitz(m);
+
+        m.setElementAt(1, 1, Double.NEGATIVE_INFINITY);
+        assertFalse(Utils.isToeplitz(m));
+        m.setElementAt(1, 1, 0.0);
+        assertFalse(Utils.isToeplitz(m));
+    }
+
     @Test
     void testDotProduct() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();

@@ -1329,6 +1329,8 @@ public class Utils {
      * Unlike other structure checks in this class, the matrix does not need to be
      * square. Any matrix having a single row or a single column is Toeplitz. Notice
      * that {@link ToeplitzSolver} only solves systems having a square matrix.
+     * Also unlike other structure checks, a matrix containing any NaN value is not
+     * Toeplitz.
      *
      * @param m         Input matrix.
      * @param threshold Threshold value to determine if the elements of a diagonal
@@ -1345,11 +1347,15 @@ public class Utils {
         final var rows = m.getRows();
         final var columns = m.getColumns();
 
-        for (var j = 1; j < columns; j++) {
-            for (var i = 1; i < rows; i++) {
+        for (var j = 0; j < columns; j++) {
+            for (var i = 0; i < rows; i++) {
                 // distance to the first element of the diagonal
                 final var k = Math.min(i, j);
-                if (Math.abs(m.getElementAt(i, j) - m.getElementAt(i - k, j - k)) > threshold) {
+                final var value = m.getElementAt(i, j);
+                final var first = m.getElementAt(i - k, j - k);
+                // equal values are checked because the difference of equal infinite values is NaN. The comparison with
+                // the threshold is negated so that NaN values are rejected, even if they are alone in their diagonal
+                if (value != first && !(Math.abs(value - first) <= threshold)) {
                     return false;
                 }
             }

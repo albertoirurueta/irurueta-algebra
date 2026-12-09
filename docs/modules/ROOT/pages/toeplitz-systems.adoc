@@ -125,6 +125,9 @@ itself, which is then overwritten, but not `r`:
 ToeplitzSolver.solveSymmetric(r, y, y); // y now contains the solution
 ----
 
+WARNING: If `y` is used to store the solution, its original values are lost when `SingularMatrixException`
+is thrown. Use a different array if the system might need to be solved with `Utils.solve` afterwards.
+
 === Example: Wiener filter
 
 A Wiener filter of length `N` is the one that, applied to an input signal, best approximates a desired
@@ -176,7 +179,8 @@ Each element is compared with the first element of its diagonal, rather than wit
 small differences accumulating along a diagonal are also detected.
 
 Unlike other structure checks in `Utils`, rectangular matrices are accepted. However, `ToeplitzSolver`
-only solves systems having a square matrix.
+only solves systems having a square matrix. Also unlike them, matrices containing `NaN` values are never
+considered to be Toeplitz.
 
 `Utils.solve` does not check whether a matrix is Toeplitz: `ToeplitzSolver` must be called explicitly.
 

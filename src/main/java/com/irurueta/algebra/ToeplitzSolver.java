@@ -39,7 +39,9 @@ package com.irurueta.algebra;
  * <p>
  * Aliasing: the array where the solution is stored can be the same one containing the right-hand side, which is then
  * overwritten. However, it cannot be the array containing the values of the matrix, otherwise the result is
- * unspecified. All other input arrays are not modified.
+ * unspecified. All other input arrays are not modified. When the right-hand side array is used to store the solution,
+ * its values are lost if a {@link SingularMatrixException} is thrown, so a different array must be provided if the
+ * system is going to be solved by other means in that case.
  * <p>
  * Limitations: since pivoting would destroy the Toeplitz structure, all the leading principal minors of A (the
  * determinants of its top-left submatrices) must be non-zero, even if A is not singular. Positive definite matrices,
@@ -106,7 +108,8 @@ public final class ToeplitzSolver {
      *          {@code 2 * N - 1}, being N the length of y. Not modified.
      * @param y right-hand side. It must contain at least 1 value. Not modified, unless it is the same array as x.
      * @param x array where the solution is stored. It must have the same length as y, and it can be the same array as
-     *          y, but not the same array as r.
+     *          y, but not the same array as r. If it is y, its original values are also lost when a
+     *          SingularMatrixException is thrown.
      * @throws WrongSizeException      if y is empty or the length of r or x is not valid. Then, x is not modified.
      * @throws SingularMatrixException if any leading principal minor of A is zero up to rounding errors, which does
      *                                 not necessarily mean that A is singular. Contents of x are then unspecified.
@@ -187,7 +190,8 @@ public final class ToeplitzSolver {
      *          same length as y. Not modified.
      * @param y right-hand side. It must contain at least 1 value. Not modified, unless it is the same array as x.
      * @param x array where the solution is stored. It must have the same length as y, and it can be the same array as
-     *          y, but not the same array as r.
+     *          y, but not the same array as r. If it is y, its original values are also lost when a
+     *          SingularMatrixException is thrown.
      * @throws WrongSizeException      if y is empty or the length of r or x is not valid. Then, x is not modified.
      * @throws SingularMatrixException if any leading principal minor of A is zero up to rounding errors, which does
      *                                 not necessarily mean that A is singular. Contents of x are then unspecified.
