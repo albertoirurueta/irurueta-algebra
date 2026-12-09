@@ -4,6 +4,7 @@
 * xref:usage.adoc[Usage]
 * Matrix Decomposition
 ** xref:gauss-jordan-elimination.adoc[Gauss-Jordan elimination]
+** xref:toeplitz-systems.adoc[Toeplitz systems]
 ** xref:lu-decomposition.adoc[LU decomposition]
 ** xref:cholesky-decomposition.adoc[Cholesky decomposition]
 ** xref:qr-decomposition.adoc[QR decomposition]
@@ -14,4 +15,5 @@
 ** xref:frobenius-norm.adoc[Frobenius norm]
 ** xref:one-norm.adoc[One norm]
 ** xref:infinity-norm.adoc[Infinity norm]
+* xref:robust-predicates.adoc[Robust predicates]
 * xref:reference.adoc[Reference]

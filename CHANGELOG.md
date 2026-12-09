@@ -7,6 +7,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-09
+
+### Added
+
+- `InPlaceLU`: allocation-free determinant (`detInPlace`, `signOfDeterminant`) and linear solve (`decompose`,
+  `luSolveInPlace`, `solveInPlace`) operating in place on caller-provided column-major `double[]` workspaces.
+- `RobustPredicates`: exact sign (`-1`, `0`, `+1`) of the determinant of `n×n` matrices (`n` from 2 to 10) via
+  `detSign`, using an allocation-free floating-point filter with a rigorous forward error bound and an exact
+  `BigDecimal` fallback, plus the `orientSign` and `inSphereSign` geometric predicates for points in any
+  dimension.
+- `ToeplitzSolver`: solves general (`solve`) and symmetric (`solveSymmetric`) Toeplitz systems of linear equations
+  in `O(N²)` time and `O(N)` additional memory, using the Levinson recursion.
+- `Utils.isToeplitz` check (with and without an explicit threshold), using a new default threshold of `1e-12`.
+
 ## [1.5.0] - 2026-12-05
 
 ### Added
@@ -104,7 +118,8 @@ No changes were made to the library's public API in this release.
   Gaussian sampling and covariance validation.
 - Dedicated checked-exception hierarchy (`AlgebraException` and its subclasses) for algebra error conditions.
 
-[Unreleased]: https://github.com/albertoirurueta/irurueta-algebra/compare/1.5.0...HEAD
+[Unreleased]: https://github.com/albertoirurueta/irurueta-algebra/compare/1.6.0...HEAD
+[1.6.0]: https://github.com/albertoirurueta/irurueta-algebra/compare/1.5.0...1.6.0
 [1.5.0]: https://github.com/albertoirurueta/irurueta-algebra/compare/1.4.1...1.5.0
 [1.4.1]: https://github.com/albertoirurueta/irurueta-algebra/compare/1.4.0...1.4.1
 [1.4.0]: https://github.com/albertoirurueta/irurueta-algebra/compare/1.3.2...1.4.0

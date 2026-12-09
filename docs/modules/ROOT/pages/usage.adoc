@@ -81,6 +81,9 @@ relevant xref:lu-decomposition.adoc[`LUDecomposer`], xref:qr-decomposition.adoc[
 xref:singular-value-decomposition.adoc[`SingularValueDecomposer`] directly, call `decompose()`
 once, and reuse it by calling `solve(b)` as many times as needed.
 
+If `a` is a square Toeplitz matrix (its values are constant along each diagonal), as in Wiener
+filters, xref:toeplitz-systems.adoc[`ToeplitzSolver`] is much faster for large systems.
+
 == Invert or pseudo-invert a matrix
 
 `Utils.inverse` inverts square matrices and returns the Moore-Penrose pseudo-inverse for
@@ -108,27 +111,69 @@ int rank = Utils.rank(a);
 double condition = Utils.cond(a);
 ----
 
+== Allocation-free determinant and solve
+
+`InPlaceLU` computes determinants and solves linear systems directly on caller-owned `double[]` buffers, without
+allocating on each call. This is intended for hot paths where small systems are solved millions of times.
+
+Matrices are stored in column-major order (element `(i, j)` at `a[i + j * n]`, like `Matrix.getBuffer()`). Buffers
+may be larger than needed, so they can be reused for any size `n` up to their capacity. The matrix buffer is
+overwritten with its LU factors and the right-hand side buffer is overwritten with the solution.
+
+[source,java]
+----
+double[] a = new double[n * n];  // column-major, refilled before each call
+int[] pivot = new int[n];
+double[] b = new double[n];
+
+double det = InPlaceLU.detInPlace(a, n, pivot);                       // 0.0 if singular
+int sign = InPlaceLU.signOfDeterminant(a, n, 1e-12);                  // -1, 0 or +1
+InPlaceLU.solveInPlace(a, n, pivot, b);                               // b now holds x
+// or: InPlaceLU.decompose(a, n, pivot); InPlaceLU.luSolveInPlace(a, n, pivot, b);
+----
+
+Determinant methods return `0.0` (or sign `0`) for singular matrices, whereas solve methods throw
+`SingularMatrixException`.
+
 == Check matrix structure
 
-`Utils` also checks whether a matrix is symmetric, upper triangular or lower triangular. All the
-checks return `false` for non-square matrices and compare element values within a threshold, so that
-values equal to or below the threshold in absolute value are considered zero (or equal, for symmetry).
+`Utils` also checks whether a matrix is symmetric, upper triangular, lower triangular or Toeplitz (its
+values are constant along each diagonal). All the checks compare element values within a threshold, so
+that values (or differences between values, for symmetric and Toeplitz matrices) equal to or below the
+threshold in absolute value are considered zero. All the checks return `false` for non-square matrices,
+except `isToeplitz`, which also accepts rectangular matrices.
 
 [source,java]
 ----
 boolean symmetric = Utils.isSymmetric(a);
 boolean upper = Utils.isUpperTriangular(a);  // all elements below the diagonal are ~zero
 boolean lower = Utils.isLowerTriangular(a);  // all elements above the diagonal are ~zero
+boolean toeplitz = Utils.isToeplitz(a);      // all elements in each diagonal are ~equal
 
 // custom threshold (must not be negative, otherwise IllegalArgumentException is thrown)
 boolean upperLoose = Utils.isUpperTriangular(a, 1e-6);
 boolean lowerLoose = Utils.isLowerTriangular(a, 1e-6);
 boolean symmetricLoose = Utils.isSymmetric(a, 1e-6);
+boolean toeplitzLoose = Utils.isToeplitz(a, 1e-6);
 ----
 
-The overloads without a threshold use `Utils.DEFAULT_SYMMETRIC_THRESHOLD` and
-`Utils.DEFAULT_TRIANGULAR_THRESHOLD` respectively (both `1e-12`). A diagonal matrix is both upper and
-lower triangular.
+The overloads without a threshold use `Utils.DEFAULT_SYMMETRIC_THRESHOLD`,
+`Utils.DEFAULT_TRIANGULAR_THRESHOLD` and `Utils.DEFAULT_TOEPLITZ_THRESHOLD` respectively (all `1e-12`).
+A diagonal matrix is both upper and lower triangular.
+
+== Exact determinant signs and geometric predicates
+
+When only the sign of a small determinant matters, and it must be exact (orientation and in-sphere
+tests in computational geometry), use xref:robust-predicates.adoc[`RobustPredicates`] instead of
+`Utils.det`. It works on row-major `double[]` arrays and is allocation-free in the common case:
+
+[source,java]
+----
+int sign = RobustPredicates.detSign(new double[]{1, 2, 3, 4, 5, 6, 7, 8, 9}, 3);  // exactly 0
+int orientation = RobustPredicates.orientSign(new double[]{0, 0, 1, 0, 0, 1}, 2);      // +1
+int inCircle = RobustPredicates.inSphereSign(new double[]{0, 0, 1, 0, 0, 1},
+        new double[]{0.25, 0.25}, 2);                                                  // +1 (inside)
+----
 
 == Error handling
 
@@ -155,4 +200,8 @@ does not meet the requirements of the algorithm. See each decomposer's page for 
 |`Utils`
 |https://github.com/albertoirurueta/irurueta-algebra/blob/master/src/main/java/com/irurueta/algebra/Utils.java[GitHub]
 |https://albertoirurueta.github.io/irurueta-algebra/mvn-site/apidocs/com/irurueta/algebra/Utils.html[Javadoc]
+
+|`InPlaceLU`
+|https://github.com/albertoirurueta/irurueta-algebra/blob/master/src/main/java/com/irurueta/algebra/InPlaceLU.java[GitHub]
+|https://albertoirurueta.github.io/irurueta-algebra/mvn-site/apidocs/com/irurueta/algebra/InPlaceLU.html[Javadoc]
 |===

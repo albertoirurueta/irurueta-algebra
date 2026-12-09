@@ -1,0 +1,239 @@
+= Toeplitz systems
+:description: ToeplitzSolver solves general and symmetric Toeplitz systems of linear equations in quadratic time using the Levinson recursion, from Numerical Recipes chapter 2.8.
+:keywords: ToeplitzSolver, Toeplitz matrix Java, Levinson recursion, Levinson-Durbin, Wiener filter, autocorrelation matrix, linear system solver, isToeplitz, Numerical Recipes
+:stem: latexmath
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+`ToeplitzSolver` solves a linear system of equations `A * x = y` where `A` is a square Toeplitz
+matrix, that is, a matrix having constant values along each of its diagonals. Such systems appear,
+for instance, in Wiener filters, linear prediction and deconvolution.
+
+Exploiting this structure with the Levinson recursion, a system of `N` equations is solved in
+`O(N²)` time and `O(N)` additional memory, whereas `Utils.solve` requires `O(N³)` time and the
+`O(N²)` memory of the expanded matrix. Like
+xref:gauss-jordan-elimination.adoc[`GaussJordanElimination`], `ToeplitzSolver` is a stateless
+utility class: it does not keep a reusable factorization.
+
+== The algorithm
+
+Each element of a Toeplitz matrix only depends on the difference between its row and its column,
+stem:[A_{ij} = R_{i-j}], so that only `2 * N - 1` values are needed to define it:
+
+[stem]
+++++
+\mathbf{A} = \begin{bmatrix}
+R_0 & R_{-1} & R_{-2} & \cdots & R_{-(N-1)} \\
+R_1 & R_0 & R_{-1} & \cdots & R_{-(N-2)} \\
+R_2 & R_1 & R_0 & \cdots & R_{-(N-3)} \\
+\vdots & \vdots & \vdots & \ddots & \vdots \\
+R_{N-1} & R_{N-2} & R_{N-3} & \cdots & R_0
+\end{bmatrix}
+++++
+
+The top-left submatrix of size `s` of a Toeplitz matrix, stem:[\mathbf{A}_s], is also Toeplitz. The
+Levinson recursion solves the systems of sizes 1, 2, ..., `N` formed by these submatrices and the
+first values of `y`. Along with the solution stem:[\mathbf{x}], two auxiliary vectors
+stem:[\mathbf{g}] and stem:[\mathbf{h}] are kept, which at size `s` are the solutions of:
+
+[stem]
+++++
+\mathbf{A}_s^T \cdot \mathbf{g} = \begin{bmatrix} R_{-1} \\ \vdots \\ R_{-s} \end{bmatrix}
+\quad\text{and}\quad
+\mathbf{A}_s \cdot \mathbf{h} = \begin{bmatrix} R_1 \\ \vdots \\ R_s \end{bmatrix}
+++++
+
+At size 1 these are simply stem:[x_0 = y_0 / R_0], stem:[g_0 = R_{-1} / R_0] and
+stem:[h_0 = R_1 / R_0]. To go from size `s` to size `s + 1`, the last value of each vector is obtained
+first, using the same denominator `d` for all of them:
+
+[stem]
+++++
+\begin{aligned}
+d &= \sum_{j=0}^{s-1} R_{s-j} \, g_{s-1-j} - R_0 \\
+x_s &= \frac{1}{d} \left( \sum_{j=0}^{s-1} R_{s-j} \, x_j - y_s \right) \\
+g_s &= \frac{1}{d} \left( \sum_{j=0}^{s-1} R_{j-s} \, g_j - R_{-(s+1)} \right) \\
+h_s &= \frac{1}{d} \left( \sum_{j=0}^{s-1} R_{s-j} \, h_j - R_{s+1} \right)
+\end{aligned}
+++++
+
+and then the previous values are corrected, for stem:[0 \le j < s]. Values on the right-hand side are
+the ones for size `s`, except for the new last values above:
+
+[stem]
+++++
+\begin{aligned}
+x_j &\leftarrow x_j - x_s \, g_{s-1-j} \\
+g_j &\leftarrow g_j - g_s \, h_{s-1-j} \\
+h_j &\leftarrow h_j - h_s \, g_{s-1-j}
+\end{aligned}
+++++
+
+Each step needs a number of operations proportional to `s`, hence the `O(N²)` total cost. When `A` is
+symmetric, stem:[\mathbf{g}] and stem:[\mathbf{h}] are equal, so that only one of them is kept.
+
+== Usage
+
+=== General systems
+
+`solve` receives the `2 * N - 1` values of the matrix, stored from its top-right corner to its
+bottom-left corner, so that `r[N - 1 + i - j]` is the element at row `i` and column `j`. This is, the
+first row reversed, followed by the first column without the repeated top-left element:
+
+[source,java]
+----
+import com.irurueta.algebra.SingularMatrixException;
+import com.irurueta.algebra.ToeplitzSolver;
+import com.irurueta.algebra.WrongSizeException;
+
+// A = [4 2 3]
+//     [1 4 2]
+//     [2 1 4]
+double[] r = {3.0, 2.0, 4.0, 1.0, 2.0};
+double[] y = {17.0, 15.0, 16.0};
+
+try {
+    double[] x = ToeplitzSolver.solve(r, y); // approximately {1.0, 2.0, 3.0}
+} catch (final WrongSizeException e) {
+    // arrays do not have the required lengths
+} catch (final SingularMatrixException e) {
+    // a leading principal minor of A is zero
+}
+----
+
+=== Symmetric systems
+
+`solveSymmetric` only needs the `N` values of the first column (or row) of the matrix, so that
+`r[|i - j|]` is the element at row `i` and column `j`:
+
+[source,java]
+----
+// A = [4 2 1]
+//     [2 4 2]
+//     [1 2 4]
+double[] r = {4.0, 2.0, 1.0};
+double[] y = {11.0, 16.0, 17.0};
+
+double[] x = ToeplitzSolver.solveSymmetric(r, y); // {1.0, 2.0, 3.0}
+----
+
+Both methods have an overload that stores the solution in an existing array. That array can be `y`
+itself, which is then overwritten, but not `r`:
+
+[source,java]
+----
+ToeplitzSolver.solveSymmetric(r, y, y); // y now contains the solution
+----
+
+WARNING: If `y` is used to store the solution, its original values are lost when `SingularMatrixException`
+is thrown. Use a different array if the system might need to be solved with `Utils.solve` afterwards.
+
+=== Example: Wiener filter
+
+A Wiener filter of length `N` is the one that, applied to an input signal, best approximates a desired
+signal in the least squares sense. Its coefficients `w` are the solution of the Wiener-Hopf equations
+`A * w = p`, where `A` is the symmetric Toeplitz matrix containing the autocorrelation of the input
+signal, and `p` is the cross-correlation between the desired and the input signals:
+
+[source,java]
+----
+double[] input = {1.0, 2.0, -1.0, 3.0, 0.5};
+// input filtered by {0.5, -0.25, 0.125}. In a real case, it would also contain noise
+double[] desired = {0.5, 0.75, -0.875, 2.0, -0.625, 0.25, 0.0625};
+
+int n = 3; // filter length
+double[] r = new double[n];
+double[] p = new double[n];
+for (int k = 0; k < n; k++) {
+    for (int i = 0; i < input.length; i++) {
+        if (i + k < input.length) {
+            r[k] += input[i] * input[i + k];   // autocorrelation
+        }
+        if (i + k < desired.length) {
+            p[k] += input[i] * desired[i + k]; // cross-correlation
+        }
+    }
+}
+
+double[] w = ToeplitzSolver.solveSymmetric(r, p); // approximately {0.5, -0.25, 0.125}
+----
+
+Autocorrelation matrices computed this way, where each lag only uses the available samples and is not
+rescaled by their number, are always positive definite unless the signal is zero, so that the recursion
+can always be used.
+
+== Detecting Toeplitz matrices
+
+`Utils.isToeplitz` checks whether a `Matrix` is Toeplitz, within a threshold that is
+`Utils.DEFAULT_TOEPLITZ_THRESHOLD` (`1e-12`) by default:
+
+[source,java]
+----
+boolean toeplitz = Utils.isToeplitz(a);
+
+// custom threshold (must not be negative, otherwise IllegalArgumentException is thrown)
+boolean toeplitzLoose = Utils.isToeplitz(a, 1e-6);
+----
+
+Each element is compared with the first element of its diagonal, rather than with its neighbour, so that
+small differences accumulating along a diagonal are also detected.
+
+Unlike other structure checks in `Utils`, rectangular matrices are accepted. However, `ToeplitzSolver`
+only solves systems having a square matrix. Also unlike them, matrices containing `NaN` values are never
+considered to be Toeplitz.
+
+`Utils.solve` does not check whether a matrix is Toeplitz: `ToeplitzSolver` must be called explicitly.
+
+== Limitations
+
+* *Leading principal minors must be non-zero.* Pivoting would destroy the Toeplitz structure, so it
+  cannot be used. Consequently, the determinants of all the top-left submatrices of `A` must be
+  non-zero, even if `A` itself is not singular. Positive definite matrices and strictly diagonally
+  dominant matrices always fulfill this requirement.
+* *Numerical stability.* The recursion is accurate for well-conditioned positive definite or strictly
+  diagonally dominant matrices. For other matrices, accuracy can be poor if any leading principal minor
+  is close to zero, even if `A` is well-conditioned. Minors that cannot be told apart from rounding errors
+  are considered to be zero.
+* *Invalid values.* `NaN` or infinite values are not detected, and propagate to the solution.
+
+Systems that do not fulfill the requirements above can be solved using
+xref:usage.adoc#_solve_a_linear_system_of_equations[`Utils.solve`] with the expanded matrix.
+
+== Error handling
+
+Methods in `ToeplitzSolver` throw `WrongSizeException` if `y` is empty, if `r` does not have exactly
+`2 * N - 1` values (`N` for symmetric matrices), or if the length of the array for the solution is not
+`N`, where `N` is the length of `y`. In this case the array for the solution is not modified.
+
+`SingularMatrixException` is thrown if a leading principal minor of `A` is zero up to rounding errors, which
+does not necessarily mean that `A` is singular. Contents of the array for the solution are then unspecified.
+
+== Related classes
+
+[cols="1,1,1",options="header"]
+|===
+|Class
+|Source
+|Javadoc
+
+|`ToeplitzSolver`
+|https://github.com/albertoirurueta/irurueta-algebra/blob/master/src/main/java/com/irurueta/algebra/ToeplitzSolver.java[GitHub]
+|https://albertoirurueta.github.io/irurueta-algebra/mvn-site/apidocs/com/irurueta/algebra/ToeplitzSolver.html[Javadoc]
+
+|`Utils`
+|https://github.com/albertoirurueta/irurueta-algebra/blob/master/src/main/java/com/irurueta/algebra/Utils.java[GitHub]
+|https://albertoirurueta.github.io/irurueta-algebra/mvn-site/apidocs/com/irurueta/algebra/Utils.html[Javadoc]
+
+|`SingularMatrixException`
+|https://github.com/albertoirurueta/irurueta-algebra/blob/master/src/main/java/com/irurueta/algebra/SingularMatrixException.java[GitHub]
+|https://albertoirurueta.github.io/irurueta-algebra/mvn-site/apidocs/com/irurueta/algebra/SingularMatrixException.html[Javadoc]
+
+|`WrongSizeException`
+|https://github.com/albertoirurueta/irurueta-algebra/blob/master/src/main/java/com/irurueta/algebra/WrongSizeException.java[GitHub]
+|https://albertoirurueta.github.io/irurueta-algebra/mvn-site/apidocs/com/irurueta/algebra/WrongSizeException.html[Javadoc]
+|===
+
+== Reference
+
+`ToeplitzSolver` is based on the equations described in xref:reference.adoc[Numerical Recipes, 3rd
+Edition, section 2.8, "Vandermonde Matrices and Toeplitz Matrices"].
