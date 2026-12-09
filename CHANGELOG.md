@@ -7,6 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `RobustPredicates`: exact sign (`-1`, `0`, `+1`) of the determinant of `n×n` matrices (`n` from 2 to 10) via
+  `detSign`, using an allocation-free floating-point filter with a rigorous forward error bound and an exact
+  `BigDecimal` fallback, plus the `orientSign` and `inSphereSign` geometric predicates for points in any
+  dimension.
+
 ## [1.5.0] - 2026-12-05
 
 ### Added

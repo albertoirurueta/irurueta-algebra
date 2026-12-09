@@ -34,6 +34,8 @@ norms.
 - Matrix decomposers: `LUDecomposer`, `QRDecomposer`, `EconomyQRDecomposer`, `RQDecomposer`,
   `CholeskyDecomposer` and `SingularValueDecomposer`, plus `GaussJordanElimination`.
 - Norm computers: `FrobeniusNormComputer`, `OneNormComputer` and `InfinityNormComputer`.
+- `RobustPredicates`: exact sign of small determinants (`n` up to 10) and exact `orientSign`/`inSphereSign`
+  geometric predicates, with an allocation-free floating-point filter and an exact `BigDecimal` fallback.
 - `Utils`: static helpers for `trace`, `det`, `rank`, `cond`, `solve`, `inverse`,
   `pseudoInverse`, norms, `isSymmetric`, `isOrthogonal`, `crossProduct` and `skewMatrix`.
 - Most decomposition algorithms are based on _Numerical Recipes, 3rd Edition_, chapter 2.

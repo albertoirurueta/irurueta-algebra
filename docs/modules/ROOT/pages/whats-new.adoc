@@ -3,6 +3,12 @@
 
 NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
 
+== Unreleased
+
+* ✨ Added `RobustPredicates`: exact sign of `n x n` determinants (`n` from 2 to 10) with an
+  allocation-free floating-point filter and an exact `BigDecimal` fallback, plus `orientSign` and
+  `inSphereSign` geometric predicates in any dimension. See xref:robust-predicates.adoc[Robust predicates].
+
 == 1.5.0
 
 * ✨ Added `Utils.isUpperTriangular`/`isLowerTriangular` checks, with a configurable threshold (default `1e-12`).

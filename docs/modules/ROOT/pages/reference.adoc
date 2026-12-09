@@ -79,6 +79,11 @@ listed below. The table maps each class to the section or page it is based on.
 |xref:one-norm.adoc[`OneNormComputer`] / xref:infinity-norm.adoc[`InfinityNormComputer`]
 |Wikipedia, "Norm (mathematics)"
 |https://en.wikipedia.org/wiki/Norm_(mathematics)#Maximum_norm_(special_case_of:_infinity_norm,_uniform_norm,_or_supremum_norm)
+
+|xref:robust-predicates.adoc[`RobustPredicates`]
+|Higham, _Accuracy and Stability of Numerical Algorithms_; Shewchuk, "Adaptive Precision Floating-Point
+Arithmetic and Fast Robust Geometric Predicates"
+|Higham Lemma 3.1 (error bound); Shewchuk 1997 (filtered predicates)
 |===
 
 === Cited references
@@ -110,3 +115,7 @@ and they are also cited directly in this library's class-level Javadoc:
   https://en.wikipedia.org/wiki/Norm_(mathematics).
 * Mathematics Stack Exchange contributors, "RQ decomposition",
   https://math.stackexchange.com/questions/1640695/rq-decomposition.
+* Higham, N.J. 2002, _Accuracy and Stability of Numerical Algorithms_, 2nd ed. (Philadelphia: S.I.A.M.),
+  Chapter 3, "Basics".
+* Shewchuk, J.R. 1997, "Adaptive Precision Floating-Point Arithmetic and Fast Robust Geometric
+  Predicates", _Discrete & Computational Geometry_ 18(3), pp. 305-363.
