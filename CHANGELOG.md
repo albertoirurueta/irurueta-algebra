@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-09
+
 ### Added
 
 - `InPlaceLU`: allocation-free determinant (`detInPlace`, `signOfDeterminant`) and linear solve (`decompose`,
@@ -116,7 +118,8 @@ No changes were made to the library's public API in this release.
   Gaussian sampling and covariance validation.
 - Dedicated checked-exception hierarchy (`AlgebraException` and its subclasses) for algebra error conditions.
 
-[Unreleased]: https://github.com/albertoirurueta/irurueta-algebra/compare/1.5.0...HEAD
+[Unreleased]: https://github.com/albertoirurueta/irurueta-algebra/compare/1.6.0...HEAD
+[1.6.0]: https://github.com/albertoirurueta/irurueta-algebra/compare/1.5.0...1.6.0
 [1.5.0]: https://github.com/albertoirurueta/irurueta-algebra/compare/1.4.1...1.5.0
 [1.4.1]: https://github.com/albertoirurueta/irurueta-algebra/compare/1.4.0...1.4.1
 [1.4.0]: https://github.com/albertoirurueta/irurueta-algebra/compare/1.3.2...1.4.0
