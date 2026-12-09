@@ -44,12 +44,6 @@ int orientation = RobustPredicates.orientSign(triangle, 2);  // +1: counterclock
 // is q inside the circle (sphere) through the d + 1 points?
 double[] q = {0.25, 0.25};
 int inSphere = RobustPredicates.inSphereSign(triangle, q, 2);  // +1: inside (points are counterclockwise)
-
-// geometric helpers with caller-provided work arrays (no per-thread cache, e.g. on virtual threads)
-double[] orientWork = new double[RobustPredicates.requiredOrientWorkSize(2)];
-double[] inSphereWork = new double[RobustPredicates.requiredInSphereWorkSize(2)];
-orientation = RobustPredicates.orientSign(triangle, 2, orientWork);
-inSphere = RobustPredicates.inSphereSign(triangle, q, 2, inSphereWork);
 ----
 
 === Orientation
@@ -107,10 +101,7 @@ exact and so is the sign.
 The filter costs stem:[O(n 2^n)] floating-point operations (about 10 000 for `n = 10`) and
 `requiredWorkSize(n) = 2 * 2^n` doubles of scratch. Methods without an explicit work array use a
 per-thread cached buffer (about 17 KB) created on the first call of each thread, so the filtered path
-is allocation-free afterwards. Every method also has an overload taking a caller-provided work array
-(`requiredWorkSize(n)`, `requiredOrientWorkSize(d)`, `requiredInSphereWorkSize(d)`); prefer it on
-short-lived threads such as Java 21 virtual threads, where each new thread would otherwise create its
-own cached buffer, or where a `ThreadLocal` holding a library class is undesirable. The exact path allocates and is orders of magnitude slower, but it only
+is allocation-free afterwards. The exact path allocates and is orders of magnitude slower, but it only
 runs on degenerate or nearly degenerate input.
 
 All methods are static and thread-safe; a caller-provided work array must not be shared between
