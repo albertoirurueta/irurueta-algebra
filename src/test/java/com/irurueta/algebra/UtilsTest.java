@@ -33,6 +33,18 @@ class UtilsTest {
     private static final int MIN_TRIANGULAR_SIZE = 2;
     private static final double NON_ZERO_VALUE = 1.0;
 
+    /** Minimum size of Toeplitz matrices having at least one diagonal with several elements. */
+    private static final int MIN_TOEPLITZ_SIZE = 2;
+
+    /** Maximum size of Toeplitz matrices, small enough to perturb all their elements one by one. */
+    private static final int MAX_TOEPLITZ_SIZE = 10;
+
+    /** Size of the matrix used to check the detection of a drift along a diagonal. */
+    private static final int DRIFT_SIZE = 5;
+
+    /** Increment between neighbours of a drifting diagonal, relative to the threshold. */
+    private static final double DRIFT_FACTOR = 0.6;
+
     private static final double ROUND_ERROR = 1e-3;
     private static final double BIG_ROUND_ERROR = 1.0;
     private static final double ABSOLUTE_ERROR = 1e-6;
@@ -988,6 +1000,88 @@ class UtilsTest {
         assertThrows(IllegalArgumentException.class, () -> Utils.isLowerTriangular(m4, -ABSOLUTE_ERROR));
     }
 
+    /**
+     * Checks that Toeplitz detection works for square, rectangular, single row, single column, perturbed,
+     * boundary-valued and drifting matrices, and that invalid thresholds are rejected.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void testIsToeplitz() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+
+        for (var t = 0; t < TIMES; t++) {
+            final var size = randomizer.nextInt(MIN_TOEPLITZ_SIZE, MAX_TOEPLITZ_SIZE);
+
+            // square non-symmetric
+            final var square = createToeplitz(size, size);
+            square.setElementAt(size - 1, 0, square.getElementAt(0, size - 1) + NON_ZERO_VALUE);
+            assertFalse(Utils.isSymmetric(square));
+            assertToeplitz(square);
+            assertPerturbationsDetected(square);
+
+            // square symmetric
+            final var symmetric = createToeplitz(size, size);
+            for (var j = 0; j < size; j++) {
+                for (var i = j + 1; i < size; i++) {
+                    symmetric.setElementAt(i, j, symmetric.getElementAt(j, i));
+                }
+            }
+            assertTrue(Utils.isSymmetric(symmetric));
+            assertToeplitz(symmetric);
+            assertPerturbationsDetected(symmetric);
+
+            // rectangular
+            final var wide = createToeplitz(size, 2 * size);
+            assertToeplitz(wide);
+            assertPerturbationsDetected(wide);
+            final var tall = createToeplitz(2 * size, size);
+            assertToeplitz(tall);
+            assertPerturbationsDetected(tall);
+
+            // any matrix with a single row or column is Toeplitz
+            assertToeplitz(Matrix.createWithUniformRandomValues(1, 1, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+            assertToeplitz(Matrix.createWithUniformRandomValues(1, size, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+            assertToeplitz(Matrix.createWithUniformRandomValues(size, 1, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+
+            // value inside an explicit threshold, exactly equal to it and outside of it
+            final var m1 = new Matrix(size, size);
+            m1.setElementAt(size - 1, size - 1, ABSOLUTE_ERROR / 2.0);
+            assertTrue(Utils.isToeplitz(m1, ABSOLUTE_ERROR));
+            assertFalse(Utils.isToeplitz(m1));
+            m1.setElementAt(size - 1, size - 1, -ABSOLUTE_ERROR / 2.0);
+            assertTrue(Utils.isToeplitz(m1, ABSOLUTE_ERROR));
+            m1.setElementAt(size - 1, size - 1, ABSOLUTE_ERROR);
+            assertTrue(Utils.isToeplitz(m1, ABSOLUTE_ERROR));
+            m1.setElementAt(size - 1, size - 1, ABSOLUTE_ERROR * 2.0);
+            assertFalse(Utils.isToeplitz(m1, ABSOLUTE_ERROR));
+            m1.setElementAt(size - 1, size - 1, -ABSOLUTE_ERROR * 2.0);
+            assertFalse(Utils.isToeplitz(m1, ABSOLUTE_ERROR));
+
+            // default threshold
+            final var m2 = new Matrix(size, size);
+            m2.setElementAt(size - 1, size - 1, Utils.DEFAULT_TOEPLITZ_THRESHOLD / 2.0);
+            assertTrue(Utils.isToeplitz(m2));
+            assertFalse(Utils.isToeplitz(m2, 0.0));
+            m2.setElementAt(size - 1, size - 1, Utils.DEFAULT_TOEPLITZ_THRESHOLD * 2.0);
+            assertFalse(Utils.isToeplitz(m2));
+        }
+
+        // neighbours in the diagonal differ less than the threshold, but the drift along it is larger
+        final var drift = new Matrix(DRIFT_SIZE, DRIFT_SIZE);
+        for (var i = 0; i < DRIFT_SIZE; i++) {
+            drift.setElementAt(i, i, i * DRIFT_FACTOR * ABSOLUTE_ERROR);
+        }
+        assertFalse(Utils.isToeplitz(drift, ABSOLUTE_ERROR));
+        assertTrue(Utils.isToeplitz(drift, DRIFT_SIZE * ABSOLUTE_ERROR));
+
+        // Force IllegalArgumentException (by setting negative threshold)
+        final var m3 = new Matrix(MIN_TOEPLITZ_SIZE, MIN_TOEPLITZ_SIZE);
+        assertThrows(IllegalArgumentException.class, () -> Utils.isToeplitz(m3, -ABSOLUTE_ERROR));
+        final var m4 = new Matrix(1, 1);
+        assertThrows(IllegalArgumentException.class, () -> Utils.isToeplitz(m4, -ABSOLUTE_ERROR));
+    }
+
     @Test
     void testDotProduct() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
@@ -1634,5 +1728,61 @@ class UtilsTest {
         assertThrows(IllegalArgumentException.class, () -> Utils.schurcAndReturnNew(wrong, pos));
         assertThrows(IllegalArgumentException.class, () -> Utils.schurcAndReturnNew(m, size));
         assertThrows(IllegalArgumentException.class, () -> Utils.schurcAndReturnNew(m, 0));
+    }
+
+    /**
+     * Creates a Toeplitz matrix having random values.
+     *
+     * @param rows    number of rows.
+     * @param columns number of columns.
+     * @return a new Toeplitz matrix.
+     * @throws WrongSizeException if provided size is not valid.
+     */
+    private static Matrix createToeplitz(final int rows, final int columns) throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var r = new double[rows + columns - 1];
+        randomizer.fill(r, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+
+        final var result = new Matrix(rows, columns);
+        for (var j = 0; j < columns; j++) {
+            for (var i = 0; i < rows; i++) {
+                result.setElementAt(i, j, r[columns - 1 + i - j]);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Asserts that provided matrix is exactly Toeplitz.
+     *
+     * @param m matrix to be checked.
+     */
+    private static void assertToeplitz(final Matrix m) {
+        assertTrue(Utils.isToeplitz(m));
+        assertTrue(Utils.isToeplitz(m, ABSOLUTE_ERROR));
+        assertTrue(Utils.isToeplitz(m, 0.0));
+    }
+
+    /**
+     * Asserts that a Toeplitz matrix is no longer detected as such when any of its elements is modified, except for
+     * the top-right and bottom-left corners, which are the only elements in their diagonals.
+     *
+     * @param m Toeplitz matrix having at least 2 rows and columns. Its contents are preserved.
+     */
+    private static void assertPerturbationsDetected(final Matrix m) {
+        final var rows = m.getRows();
+        final var columns = m.getColumns();
+        for (var j = 0; j < columns; j++) {
+            for (var i = 0; i < rows; i++) {
+                final var expected = (i == 0 && j == columns - 1) || (i == rows - 1 && j == 0);
+                final var value = m.getElementAt(i, j);
+
+                m.setElementAt(i, j, value + NON_ZERO_VALUE);
+                assertEquals(expected, Utils.isToeplitz(m));
+                assertEquals(expected, Utils.isToeplitz(m, ABSOLUTE_ERROR));
+
+                m.setElementAt(i, j, value);
+            }
+        }
     }
 }

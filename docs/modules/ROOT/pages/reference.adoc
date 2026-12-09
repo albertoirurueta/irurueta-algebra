@@ -60,6 +60,10 @@ listed below. The table maps each class to the section or page it is based on.
 |Numerical Recipes, 3rd Edition
 |2.6 "Singular Value Decomposition", pp. 65-75
 
+|xref:toeplitz-systems.adoc[`ToeplitzSolver`]
+|Numerical Recipes, 3rd Edition
+|2.8 "Vandermonde Matrices and Toeplitz Matrices", pp. 96-99
+
 |xref:cholesky-decomposition.adoc[`CholeskyDecomposer`]
 |Numerical Recipes, 3rd Edition
 |2.9 "Cholesky Decomposition", pp. 100-102

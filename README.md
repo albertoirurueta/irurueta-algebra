@@ -33,11 +33,12 @@ norms.
   `createWithUniformRandomValues`, `createWithGaussianRandomValues`).
 - Matrix decomposers: `LUDecomposer`, `QRDecomposer`, `EconomyQRDecomposer`, `RQDecomposer`,
   `CholeskyDecomposer` and `SingularValueDecomposer`, plus `GaussJordanElimination`.
+- `ToeplitzSolver`: solves general and symmetric Toeplitz systems of linear equations in `O(N²)` time.
 - Norm computers: `FrobeniusNormComputer`, `OneNormComputer` and `InfinityNormComputer`.
 - `RobustPredicates`: exact sign of small determinants (`n` up to 10) and exact `orientSign`/`inSphereSign`
   geometric predicates, with an allocation-free floating-point filter and an exact `BigDecimal` fallback.
 - `Utils`: static helpers for `trace`, `det`, `rank`, `cond`, `solve`, `inverse`,
-  `pseudoInverse`, norms, `isSymmetric`, `isOrthogonal`, `crossProduct` and `skewMatrix`.
+  `pseudoInverse`, norms, `isSymmetric`, `isToeplitz`, `isOrthogonal`, `crossProduct` and `skewMatrix`.
 - Most decomposition algorithms are based on _Numerical Recipes, 3rd Edition_, chapter 2.
 - Only runtime dependency: `com.irurueta:irurueta-statistics`.
 
@@ -54,6 +55,7 @@ graph LR
     NormComputer --> Frobenius["FrobeniusNormComputer"]
     NormComputer --> One["OneNormComputer"]
     NormComputer --> Infinity["InfinityNormComputer"]
+    Toeplitz["ToeplitzSolver (double arrays, no Matrix)"]
     Matrix --> Utils["Utils (solve, inverse, pseudoInverse, ...)"]
 ```
 
@@ -209,6 +211,7 @@ npx antora antora-playbook.yml
 | Class | Purpose |
 | --- | --- |
 | `GaussJordanElimination` | Solves linear systems and computes matrix inverses with full pivoting. |
+| `ToeplitzSolver` | Solves general and symmetric Toeplitz systems in `O(N²)` time with the Levinson recursion. |
 | `LUDecomposer` | `A = L·U` factorization with partial pivoting; solving, determinant, inversion. |
 | `CholeskyDecomposer` | `A = L·Lᵗ` factorization for symmetric positive-definite matrices. |
 | `QRDecomposer` | `A = Q·R` factorization via Gram-Schmidt orthogonalization. |

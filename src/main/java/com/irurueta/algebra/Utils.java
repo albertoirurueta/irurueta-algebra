@@ -43,6 +43,12 @@ public class Utils {
     public static final double DEFAULT_TRIANGULAR_THRESHOLD = 1e-12;
 
     /**
+     * Constant defining the default threshold to determine whether a matrix is
+     * Toeplitz (has constant diagonals).
+     */
+    public static final double DEFAULT_TOEPLITZ_THRESHOLD = 1e-12;
+
+    /**
      * Constant defining machine precision.
      */
     public static final double EPSILON = 1e-12;
@@ -1312,6 +1318,55 @@ public class Utils {
      */
     public static boolean isLowerTriangular(final Matrix m) {
         return isLowerTriangular(m, DEFAULT_TRIANGULAR_THRESHOLD);
+    }
+
+    /**
+     * Checks if the matrix is Toeplitz (all the elements in each diagonal parallel
+     * to the main one are equal or close to equal).
+     * Each element is compared with the first element of its diagonal (the one in
+     * the first row or column), so that small differences between neighbours that
+     * accumulate along a diagonal are also detected.
+     * Unlike other structure checks in this class, the matrix does not need to be
+     * square. Any matrix having a single row or a single column is Toeplitz. Notice
+     * that {@link ToeplitzSolver} only solves systems having a square matrix.
+     *
+     * @param m         Input matrix.
+     * @param threshold Threshold value to determine if the elements of a diagonal
+     *                  are equal. This value is typically zero or close to zero.
+     * @return True if matrix is Toeplitz, false otherwise.
+     * @throws IllegalArgumentException Raised if provided threshold is negative.
+     */
+    public static boolean isToeplitz(final Matrix m, final double threshold) {
+
+        if (threshold < MIN_THRESHOLD) {
+            throw new IllegalArgumentException();
+        }
+
+        final var rows = m.getRows();
+        final var columns = m.getColumns();
+
+        for (var j = 1; j < columns; j++) {
+            for (var i = 1; i < rows; i++) {
+                // distance to the first element of the diagonal
+                final var k = Math.min(i, j);
+                if (Math.abs(m.getElementAt(i, j) - m.getElementAt(i - k, j - k)) > threshold) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Checks if the matrix is Toeplitz (all the elements in each diagonal parallel
+     * to the main one are equal or close to equal). DEFAULT_TOEPLITZ_THRESHOLD is
+     * used as threshold. The matrix does not need to be square.
+     *
+     * @param m Input matrix.
+     * @return True if matrix is Toeplitz, false otherwise.
+     */
+    public static boolean isToeplitz(final Matrix m) {
+        return isToeplitz(m, DEFAULT_TOEPLITZ_THRESHOLD);
     }
 
     /**
