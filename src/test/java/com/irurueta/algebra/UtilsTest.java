@@ -18,6 +18,7 @@ package com.irurueta.algebra;
 import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -218,6 +219,117 @@ class UtilsTest {
      * Negative threshold, which is not a valid threshold.
      */
     private static final double NEGATIVE_THRESHOLD = -1.0;
+
+    /**
+     * Size of the smallest covariance matrices checked.
+     */
+    private static final int COV_SIZE_ONE = 1;
+
+    /**
+     * Size of small covariance matrices checked.
+     */
+    private static final int COV_SIZE_TWO = 2;
+
+    /**
+     * Size of medium covariance matrices checked.
+     */
+    private static final int COV_SIZE_THREE = 3;
+
+    /**
+     * Size of large covariance matrices checked.
+     */
+    private static final int COV_SIZE_LARGE = 10;
+
+    /**
+     * Rank of the rank-deficient 3x3 covariance matrix.
+     */
+    private static final int COV_RANK_SMALL = 2;
+
+    /**
+     * Rank of the rank-deficient large covariance matrix.
+     */
+    private static final int COV_RANK_LARGE = 4;
+
+    /**
+     * Explicit relative threshold used to check covariance matrices.
+     */
+    private static final double COV_THRESHOLD = 1e-6;
+
+    /**
+     * Large scale used to check that the covariance threshold is relative.
+     */
+    private static final double COV_LARGE_SCALE = 1e6;
+
+    /**
+     * Large diagonal element of matrices having diagonal elements of very different magnitude (for example m²).
+     */
+    private static final double COV_LARGE_DIAGONAL = 1e6;
+
+    /**
+     * Small diagonal element of matrices having diagonal elements of very different magnitude (for example rad²),
+     * whose ratio to the large one is far below any threshold.
+     */
+    private static final double COV_SMALL_DIAGONAL = 1e-8;
+
+    /**
+     * Large standard deviation used to scale a correlation matrix into a covariance with mixed units.
+     */
+    private static final double COV_LARGE_STD = 1e3;
+
+    /**
+     * Small standard deviation used to scale a correlation matrix into a covariance with mixed units.
+     */
+    private static final double COV_SMALL_STD = 1e-4;
+
+    /**
+     * Relative asymmetry between the small-variance components of a mixed-units covariance, far above the default
+     * threshold relative to their own variances but far below it relative to the largest variance.
+     */
+    private static final double COV_SMALL_ASYMMETRY = 1e-2;
+
+    /**
+     * Huge but finite magnitude used to check that the covariance checks do not overflow.
+     */
+    private static final double COV_HUGE_VALUE = 1e200;
+
+    /**
+     * Symmetric positive definite 3x3 correlation matrix.
+     */
+    private static final double[][] CORRELATION_3X3 = {{1.0, 0.5, 0.2}, {0.5, 1.0, 0.3}, {0.2, 0.3, 1.0}};
+
+    /**
+     * Values that are not finite.
+     */
+    private static final double[] NON_FINITE_VALUES = {Double.NaN, Double.POSITIVE_INFINITY,
+            Double.NEGATIVE_INFINITY};
+
+    /**
+     * Symmetric positive definite 2x2 matrix.
+     */
+    private static final double[][] POSITIVE_DEFINITE_2X2 = {{2.0, 0.5}, {0.5, 2.0}};
+
+    /**
+     * Symmetric indefinite matrix whose 2x2 principal minors are non-negative but whose determinant is negative.
+     */
+    private static final double[][] INDEFINITE_NON_NEGATIVE_MINORS = {{1.0, 1.0, 0.0}, {1.0, 1.0, 1.0},
+            {0.0, 1.0, 1.0}};
+
+    /**
+     * Matrix having a zero diagonal element and a non-zero off-diagonal element.
+     */
+    private static final double[][] ZERO_DIAGONAL_NON_ZERO_OFF_DIAGONAL = {{0.0, 1.0}, {1.0, 1.0}};
+
+    /**
+     * Symmetric 3x3 matrix whose upper left 2x2 block is a valid covariance but whose last variance is negative.
+     */
+    private static final double[][] NEGATIVE_LAST_VARIANCE = {{2.0, 0.5, 0.0}, {0.5, 2.0, 0.0},
+            {0.0, 0.0, -1.0}};
+
+    /**
+     * Symmetric 3x3 positive definite matrix used to build 3x4 matrices with a valid leading block.
+     */
+    private static final double[][] POSITIVE_DEFINITE_3X4 = {{2.0, 0.5, 0.0, 7.0}, {0.5, 2.0, 0.0, -3.0},
+            {0.0, 0.0, 1.0, 5.0}};
 
     /**
      * Checks that the trace of a random matrix is the sum of the elements of its diagonal.
@@ -3014,6 +3126,692 @@ class UtilsTest {
         final var nonSquare = new Matrix(VECTOR_SIZE, SHORT_SIZE);
 
         assertFalse(Utils.isSymmetric(nonSquare, ROUND_ERROR));
+    }
+
+    /**
+     * Verifies that isFinite returns true when all elements are finite.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isFinite_whenAllElementsAreFinite_returnsTrue() throws WrongSizeException {
+        final var m = Matrix.createWithUniformRandomValues(MAX_TOEPLITZ_SIZE, MAX_TOEPLITZ_SIZE, MIN_RANDOM_VALUE,
+                MAX_RANDOM_VALUE);
+
+        assertTrue(Utils.isFinite(m));
+    }
+
+    /**
+     * Verifies that isFinite returns false when an element is NaN.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isFinite_whenElementIsNaN_returnsFalse() throws WrongSizeException {
+        final var m = Matrix.identity(VECTOR_SIZE, VECTOR_SIZE);
+        m.setElementAt(1, 2, Double.NaN);
+
+        assertFalse(Utils.isFinite(m));
+    }
+
+    /**
+     * Verifies that isFinite returns false when an element is positive infinity.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isFinite_whenElementIsPositiveInfinity_returnsFalse() throws WrongSizeException {
+        final var m = Matrix.identity(VECTOR_SIZE, VECTOR_SIZE);
+        m.setElementAt(1, 2, Double.POSITIVE_INFINITY);
+
+        assertFalse(Utils.isFinite(m));
+    }
+
+    /**
+     * Verifies that isFinite returns false when an element is negative infinity.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isFinite_whenElementIsNegativeInfinity_returnsFalse() throws WrongSizeException {
+        final var m = Matrix.identity(VECTOR_SIZE, VECTOR_SIZE);
+        m.setElementAt(1, 2, Double.NEGATIVE_INFINITY);
+
+        assertFalse(Utils.isFinite(m));
+    }
+
+    /**
+     * Verifies that the covariance checks accept identity matrices of several sizes as positive definite.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isSymmetricPositiveDefinite_whenIdentity_returnsTrue() throws WrongSizeException {
+        for (final var size : new int[]{COV_SIZE_ONE, COV_SIZE_TWO, COV_SIZE_THREE, COV_SIZE_LARGE}) {
+            assertCovarianceChecks(Matrix.identity(size, size), true, true);
+        }
+    }
+
+    /**
+     * Verifies that the covariance checks accept a diagonal matrix with diagonal elements of very different scales.
+     */
+    @Test
+    void isSymmetricPositiveDefinite_whenDiagonalWithDifferentScales_returnsTrue() {
+        final var m = Matrix.diagonal(new double[]{COV_LARGE_DIAGONAL, 1.0, COV_SMALL_DIAGONAL});
+
+        assertCovarianceChecks(m, true, true);
+    }
+
+    /**
+     * Verifies that the covariance checks accept full positive definite matrices, in agreement with the Cholesky
+     * decomposer.
+     *
+     * @throws AlgebraException if a decomposition fails.
+     */
+    @Test
+    void isSymmetricPositiveDefinite_whenFullPositiveDefiniteMatrix_returnsTrue() throws AlgebraException {
+        for (final var size : new int[]{COV_SIZE_TWO, COV_SIZE_THREE, COV_SIZE_LARGE}) {
+            final var m = createRandomPositiveDefinite(size);
+
+            final var decomposer = new CholeskyDecomposer(m);
+            decomposer.decompose();
+            assertTrue(decomposer.isSPD());
+
+            assertCovarianceChecks(m, true, true);
+        }
+    }
+
+    /**
+     * Verifies that a diagonal matrix with a zero variance is semi-definite but not definite.
+     */
+    @Test
+    void isSymmetricPositiveSemiDefinite_whenZeroVariance_returnsTrueAndDefiniteFalse() {
+        final var m = Matrix.diagonal(new double[]{2.0, 0.0, 1.0});
+
+        assertCovarianceChecks(m, false, true);
+    }
+
+    /**
+     * Verifies that rank-deficient full matrices are semi-definite but not definite.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isSymmetricPositiveSemiDefinite_whenRankDeficientMatrix_returnsTrueAndDefiniteFalse()
+            throws WrongSizeException {
+        assertCovarianceChecks(createRandomRankDeficient(COV_SIZE_THREE, COV_RANK_SMALL), false, true);
+        assertCovarianceChecks(createRandomRankDeficient(COV_SIZE_LARGE, COV_RANK_LARGE), false, true);
+    }
+
+    /**
+     * Verifies that the zero matrix is semi-definite but not definite.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isSymmetricPositiveSemiDefinite_whenZeroMatrix_returnsTrueAndDefiniteFalse() throws WrongSizeException {
+        assertCovarianceChecks(new Matrix(COV_SIZE_THREE, COV_SIZE_THREE), false, true);
+    }
+
+    /**
+     * Verifies that an indefinite matrix whose 2x2 principal minors are non-negative is rejected.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isSymmetricPositiveSemiDefinite_whenIndefiniteWithNonNegativeMinors_returnsFalse()
+            throws WrongSizeException {
+        assertCovarianceChecks(fromRows(INDEFINITE_NON_NEGATIVE_MINORS), false, false);
+    }
+
+    /**
+     * Verifies that a matrix with a negative diagonal element is rejected.
+     */
+    @Test
+    void isSymmetricPositiveSemiDefinite_whenNegativeDiagonalElement_returnsFalse() {
+        assertCovarianceChecks(Matrix.diagonal(new double[]{2.0, -ABSOLUTE_ERROR, 1.0}), false, false);
+    }
+
+    /**
+     * Verifies that a matrix with a zero diagonal element and a non-zero off-diagonal element is rejected.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isSymmetricPositiveSemiDefinite_whenZeroDiagonalWithOffDiagonal_returnsFalse()
+            throws WrongSizeException {
+        assertCovarianceChecks(fromRows(ZERO_DIAGONAL_NON_ZERO_OFF_DIAGONAL), false, false);
+    }
+
+    /**
+     * Verifies that a 1x1 matrix with a negative value is rejected.
+     */
+    @Test
+    void isSymmetricPositiveSemiDefinite_whenNegativeOneByOne_returnsFalse() {
+        assertCovarianceChecks(Matrix.diagonal(new double[]{-1.0}), false, false);
+    }
+
+    /**
+     * Verifies that a 1x1 zero matrix is semi-definite but not definite.
+     */
+    @Test
+    void isSymmetricPositiveSemiDefinite_whenZeroOneByOne_returnsTrueAndDefiniteFalse() {
+        assertCovarianceChecks(Matrix.diagonal(new double[]{0.0}), false, true);
+    }
+
+    /**
+     * Verifies that a 1x1 matrix with a positive value is definite.
+     */
+    @Test
+    void isSymmetricPositiveDefinite_whenPositiveOneByOne_returnsTrue() {
+        assertCovarianceChecks(Matrix.diagonal(new double[]{2.0}), true, true);
+    }
+
+    /**
+     * Verifies that a positive definite covariance mixing components of very different units (standard deviations
+     * seven orders of magnitude apart) is accepted by all covariance checks.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isSymmetricPositiveDefinite_whenMixedUnitsCovariance_returnsTrue() throws WrongSizeException {
+        final var m = mixedUnitsCovariance();
+
+        assertCovarianceChecks(m, true, true);
+    }
+
+    /**
+     * Verifies that an asymmetry between the small-variance components of a mixed-units covariance is rejected,
+     * even if it is negligible with respect to the largest variance.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isValidCovariance_whenAsymmetryBetweenSmallVariances_returnsFalse() throws WrongSizeException {
+        final var m = mixedUnitsCovariance();
+        final var smallCovariance = COV_SMALL_STD * COV_SMALL_STD;
+        m.setElementAt(1, 2, m.getElementAt(1, 2) + COV_SMALL_ASYMMETRY * smallCovariance);
+
+        assertCovarianceChecks(m, false, false);
+    }
+
+    /**
+     * Verifies that a zero variance whose component is correlated with another one is rejected, because such a
+     * matrix is not positive semi-definite.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isValidCovariance_whenZeroVarianceWithCrossCovariance_returnsFalse() throws WrongSizeException {
+        final var m = Matrix.diagonal(new double[]{1.0, 0.0});
+        m.setElementAt(0, 1, COV_SMALL_DIAGONAL);
+        m.setElementAt(1, 0, COV_SMALL_DIAGONAL);
+
+        assertCovarianceChecks(m, false, false);
+    }
+
+    /**
+     * Verifies that a zero variance whose component has a cross-covariance only in the lower triangle is rejected.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isValidCovariance_whenZeroVarianceWithLowerCrossCovariance_returnsFalse() throws WrongSizeException {
+        final var m = Matrix.diagonal(new double[]{1.0, 0.0});
+        m.setElementAt(1, 0, COV_SMALL_DIAGONAL);
+
+        assertCovarianceChecks(m, false, false);
+    }
+
+    /**
+     * Verifies that a singular covariance with huge but finite elements is accepted as positive semi-definite,
+     * without overflowing.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isSymmetricPositiveSemiDefinite_whenHugeSingularMatrix_returnsTrueAndDefiniteFalse()
+            throws WrongSizeException {
+        final var m = new Matrix(COV_SIZE_TWO, COV_SIZE_TWO);
+        m.initialize(COV_HUGE_VALUE);
+
+        assertCovarianceChecks(m, false, true);
+    }
+
+    /**
+     * Verifies that a positive definite covariance with huge but finite elements is accepted, without overflowing.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isSymmetricPositiveDefinite_whenHugePositiveDefiniteMatrix_returnsTrue() throws WrongSizeException {
+        final var m = fromRows(POSITIVE_DEFINITE_2X2);
+        m.multiplyByScalar(COV_HUGE_VALUE);
+
+        assertCovarianceChecks(m, true, true);
+    }
+
+    /**
+     * Verifies that an asymmetry inside the default relative threshold is tolerated, and outside it is rejected,
+     * both for a matrix of unit scale and for a matrix scaled by a large factor.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isSymmetricPositiveDefinite_whenAsymmetryAroundDefaultThreshold_isRelativeToScale()
+            throws WrongSizeException {
+        for (final var scale : new double[]{1.0, COV_LARGE_SCALE}) {
+            final var inside = perturbedPositiveDefinite(scale, Utils.DEFAULT_COVARIANCE_THRESHOLD / INSIDE_DIVISOR);
+            final var outside = perturbedPositiveDefinite(scale, Utils.DEFAULT_COVARIANCE_THRESHOLD
+                    * OUTSIDE_MULTIPLIER);
+
+            assertTrue(Utils.isSymmetricPositiveDefinite(inside));
+            assertTrue(Utils.isSymmetricPositiveSemiDefinite(inside));
+            assertTrue(Utils.isValidCovariance(inside));
+            assertFalse(Utils.isSymmetricPositiveDefinite(outside));
+            assertFalse(Utils.isSymmetricPositiveSemiDefinite(outside));
+            assertFalse(Utils.isValidCovariance(outside));
+        }
+    }
+
+    /**
+     * Verifies that an asymmetry inside an explicit relative threshold is tolerated, and outside it is rejected,
+     * both for a matrix of unit scale and for a matrix scaled by a large factor.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isSymmetricPositiveDefinite_whenAsymmetryAroundExplicitThreshold_isRelativeToScale()
+            throws WrongSizeException {
+        for (final var scale : new double[]{1.0, COV_LARGE_SCALE}) {
+            final var inside = perturbedPositiveDefinite(scale, COV_THRESHOLD / INSIDE_DIVISOR);
+            final var outside = perturbedPositiveDefinite(scale, COV_THRESHOLD * OUTSIDE_MULTIPLIER);
+
+            assertTrue(Utils.isSymmetricPositiveDefinite(inside, COV_THRESHOLD));
+            assertTrue(Utils.isSymmetricPositiveSemiDefinite(inside, COV_THRESHOLD));
+            assertTrue(Utils.isValidCovariance(inside, COV_THRESHOLD));
+            assertFalse(Utils.isSymmetricPositiveDefinite(outside, COV_THRESHOLD));
+            assertFalse(Utils.isSymmetricPositiveSemiDefinite(outside, COV_THRESHOLD));
+            assertFalse(Utils.isValidCovariance(outside, COV_THRESHOLD));
+        }
+    }
+
+    /**
+     * Verifies that non-finite values on the diagonal are rejected without throwing exceptions.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isSymmetricPositiveSemiDefinite_whenNonFiniteDiagonal_returnsFalse() throws WrongSizeException {
+        for (final var value : NON_FINITE_VALUES) {
+            final var m = fromRows(POSITIVE_DEFINITE_2X2);
+            m.setElementAt(1, 1, value);
+
+            assertCovarianceChecks(m, false, false);
+        }
+    }
+
+    /**
+     * Verifies that non-finite values off the diagonal are rejected without throwing exceptions.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isSymmetricPositiveSemiDefinite_whenNonFiniteOffDiagonal_returnsFalse() throws WrongSizeException {
+        for (final var value : NON_FINITE_VALUES) {
+            final var m = fromRows(POSITIVE_DEFINITE_2X2);
+            m.setElementAt(0, 1, value);
+
+            assertCovarianceChecks(m, false, false);
+        }
+    }
+
+    /**
+     * Verifies that non-finite values in the lower triangle are rejected without throwing exceptions.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isSymmetricPositiveSemiDefinite_whenNonFiniteLowerTriangle_returnsFalse() throws WrongSizeException {
+        for (final var value : NON_FINITE_VALUES) {
+            final var m = fromRows(POSITIVE_DEFINITE_2X2);
+            m.setElementAt(1, 0, value);
+
+            assertCovarianceChecks(m, false, false);
+        }
+    }
+
+    /**
+     * Verifies that matrices having more rows than columns are rejected.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isSymmetricPositiveSemiDefinite_whenMoreRowsThanColumns_returnsFalse() throws WrongSizeException {
+        assertNonSquareRejected(new Matrix(COV_SIZE_THREE, COV_SIZE_TWO));
+    }
+
+    /**
+     * Verifies that matrices having more columns than rows are rejected.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isSymmetricPositiveSemiDefinite_whenMoreColumnsThanRows_returnsFalse() throws WrongSizeException {
+        assertNonSquareRejected(new Matrix(COV_SIZE_TWO, COV_SIZE_THREE));
+    }
+
+    /**
+     * Verifies that isSymmetricPositiveDefinite rejects invalid thresholds.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isSymmetricPositiveDefinite_whenInvalidThreshold_throwsIllegalArgumentException()
+            throws WrongSizeException {
+        final var m = Matrix.identity(COV_SIZE_THREE, COV_SIZE_THREE);
+        final var workspace = new double[COV_SIZE_THREE * COV_SIZE_THREE];
+
+        assertAll(
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> Utils.isSymmetricPositiveDefinite(m, NEGATIVE_THRESHOLD)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> Utils.isSymmetricPositiveDefinite(m, Double.NaN)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> Utils.isSymmetricPositiveDefinite(m, COV_SIZE_THREE, NEGATIVE_THRESHOLD, workspace)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> Utils.isSymmetricPositiveDefinite(m, COV_SIZE_THREE, Double.NaN, workspace)));
+    }
+
+    /**
+     * Verifies that isSymmetricPositiveSemiDefinite rejects invalid thresholds.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isSymmetricPositiveSemiDefinite_whenInvalidThreshold_throwsIllegalArgumentException()
+            throws WrongSizeException {
+        final var m = Matrix.identity(COV_SIZE_THREE, COV_SIZE_THREE);
+        final var workspace = new double[COV_SIZE_THREE * COV_SIZE_THREE];
+
+        assertAll(
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> Utils.isSymmetricPositiveSemiDefinite(m, NEGATIVE_THRESHOLD)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> Utils.isSymmetricPositiveSemiDefinite(m, Double.NaN)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> Utils.isSymmetricPositiveSemiDefinite(m, COV_SIZE_THREE, NEGATIVE_THRESHOLD,
+                                workspace)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> Utils.isSymmetricPositiveSemiDefinite(m, COV_SIZE_THREE, Double.NaN, workspace)));
+    }
+
+    /**
+     * Verifies that isValidCovariance rejects invalid thresholds.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isValidCovariance_whenInvalidThreshold_throwsIllegalArgumentException() throws WrongSizeException {
+        final var m = Matrix.identity(COV_SIZE_THREE, COV_SIZE_THREE);
+        final var workspace = new double[COV_SIZE_THREE * COV_SIZE_THREE];
+
+        assertAll(
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> Utils.isValidCovariance(m, NEGATIVE_THRESHOLD)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> Utils.isValidCovariance(m, Double.NaN)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> Utils.isValidCovariance(m, COV_SIZE_THREE, NEGATIVE_THRESHOLD, workspace)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> Utils.isValidCovariance(m, COV_SIZE_THREE, Double.NaN, workspace)));
+    }
+
+    /**
+     * Verifies that isSymmetricPositiveDefinite rejects invalid block sizes and workspaces.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isSymmetricPositiveDefinite_whenInvalidBlock_throwsIllegalArgumentException() throws WrongSizeException {
+        final var rowsMatrix = new Matrix(COV_SIZE_TWO, COV_SIZE_THREE);
+        final var columnsMatrix = new Matrix(COV_SIZE_THREE, COV_SIZE_TWO);
+        final var workspace = new double[COV_SIZE_THREE * COV_SIZE_THREE];
+        final var shortWorkspace = new double[COV_SIZE_TWO * COV_SIZE_TWO - 1];
+
+        assertAll(
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> Utils.isSymmetricPositiveDefinite(rowsMatrix, 0, COV_THRESHOLD, workspace)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> Utils.isSymmetricPositiveDefinite(rowsMatrix, COV_SIZE_THREE, COV_THRESHOLD,
+                                workspace)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> Utils.isSymmetricPositiveDefinite(columnsMatrix, COV_SIZE_THREE, COV_THRESHOLD,
+                                workspace)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> Utils.isSymmetricPositiveDefinite(rowsMatrix, COV_SIZE_TWO, COV_THRESHOLD,
+                                shortWorkspace)));
+    }
+
+    /**
+     * Verifies that isSymmetricPositiveSemiDefinite rejects invalid block sizes and workspaces.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isSymmetricPositiveSemiDefinite_whenInvalidBlock_throwsIllegalArgumentException()
+            throws WrongSizeException {
+        final var rowsMatrix = new Matrix(COV_SIZE_TWO, COV_SIZE_THREE);
+        final var columnsMatrix = new Matrix(COV_SIZE_THREE, COV_SIZE_TWO);
+        final var workspace = new double[COV_SIZE_THREE * COV_SIZE_THREE];
+        final var shortWorkspace = new double[COV_SIZE_TWO * COV_SIZE_TWO - 1];
+
+        assertAll(
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> Utils.isSymmetricPositiveSemiDefinite(rowsMatrix, 0, COV_THRESHOLD, workspace)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> Utils.isSymmetricPositiveSemiDefinite(rowsMatrix, COV_SIZE_THREE, COV_THRESHOLD,
+                                workspace)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> Utils.isSymmetricPositiveSemiDefinite(columnsMatrix, COV_SIZE_THREE, COV_THRESHOLD,
+                                workspace)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> Utils.isSymmetricPositiveSemiDefinite(rowsMatrix, COV_SIZE_TWO, COV_THRESHOLD,
+                                shortWorkspace)));
+    }
+
+    /**
+     * Verifies that isValidCovariance rejects invalid block sizes and workspaces.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isValidCovariance_whenInvalidBlock_throwsIllegalArgumentException() throws WrongSizeException {
+        final var rowsMatrix = new Matrix(COV_SIZE_TWO, COV_SIZE_THREE);
+        final var columnsMatrix = new Matrix(COV_SIZE_THREE, COV_SIZE_TWO);
+        final var workspace = new double[COV_SIZE_THREE * COV_SIZE_THREE];
+        final var shortWorkspace = new double[COV_SIZE_TWO * COV_SIZE_TWO - 1];
+
+        assertAll(
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> Utils.isValidCovariance(rowsMatrix, 0, COV_THRESHOLD, workspace)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> Utils.isValidCovariance(rowsMatrix, COV_SIZE_THREE, COV_THRESHOLD, workspace)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> Utils.isValidCovariance(columnsMatrix, COV_SIZE_THREE, COV_THRESHOLD, workspace)),
+                () -> assertThrows(IllegalArgumentException.class,
+                        () -> Utils.isValidCovariance(rowsMatrix, COV_SIZE_TWO, COV_THRESHOLD, shortWorkspace)));
+    }
+
+    /**
+     * Verifies that only the requested leading block is checked: the 2x2 block is a valid covariance, but the
+     * whole 3x3 matrix is not.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isValidCovariance_whenLeadingBlockIsValidButWholeMatrixIsNot_checksOnlyBlock() throws WrongSizeException {
+        final var m = fromRows(NEGATIVE_LAST_VARIANCE);
+        final var workspace = new double[COV_SIZE_THREE * COV_SIZE_THREE];
+
+        assertTrue(Utils.isValidCovariance(m, COV_SIZE_TWO, COV_THRESHOLD, workspace));
+        assertTrue(Utils.isSymmetricPositiveDefinite(m, COV_SIZE_TWO, COV_THRESHOLD, workspace));
+        assertTrue(Utils.isSymmetricPositiveSemiDefinite(m, COV_SIZE_TWO, COV_THRESHOLD, workspace));
+        assertFalse(Utils.isValidCovariance(m, COV_SIZE_THREE, COV_THRESHOLD, workspace));
+        assertFalse(Utils.isSymmetricPositiveDefinite(m, COV_SIZE_THREE, COV_THRESHOLD, workspace));
+        assertFalse(Utils.isSymmetricPositiveSemiDefinite(m, COV_SIZE_THREE, COV_THRESHOLD, workspace));
+    }
+
+    /**
+     * Verifies that a non-square matrix having a valid leading square block is accepted when that block is
+     * requested.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isValidCovariance_whenNonSquareMatrixWithValidLeadingBlock_returnsTrue() throws WrongSizeException {
+        final var m = fromRows(POSITIVE_DEFINITE_3X4);
+        final var workspace = new double[COV_SIZE_THREE * COV_SIZE_THREE];
+
+        assertTrue(Utils.isValidCovariance(m, COV_SIZE_THREE, COV_THRESHOLD, workspace));
+        assertTrue(Utils.isSymmetricPositiveDefinite(m, COV_SIZE_THREE, COV_THRESHOLD, workspace));
+        assertTrue(Utils.isSymmetricPositiveSemiDefinite(m, COV_SIZE_THREE, COV_THRESHOLD, workspace));
+    }
+
+    /**
+     * Verifies that reusing the same workspace in consecutive calls gives the same results.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isValidCovariance_whenWorkspaceIsReused_givesSameResults() throws WrongSizeException {
+        final var valid = fromRows(POSITIVE_DEFINITE_2X2);
+        final var invalid = fromRows(ZERO_DIAGONAL_NON_ZERO_OFF_DIAGONAL);
+        final var workspace = new double[COV_SIZE_TWO * COV_SIZE_TWO];
+
+        for (var i = 0; i < TIMES; i++) {
+            assertTrue(Utils.isValidCovariance(valid, COV_SIZE_TWO, COV_THRESHOLD, workspace));
+            assertFalse(Utils.isValidCovariance(invalid, COV_SIZE_TWO, COV_THRESHOLD, workspace));
+        }
+    }
+
+    /**
+     * Asserts the results of all covariance checks and of all their overloads for a square matrix.
+     *
+     * @param m                  matrix to be checked.
+     * @param expectedDefinite   expected result of the positive definite check.
+     * @param expectedSemiDefinite expected result of the positive semi-definite and covariance validity checks.
+     */
+    private static void assertCovarianceChecks(
+            final Matrix m, final boolean expectedDefinite, final boolean expectedSemiDefinite) {
+        final var size = m.getRows();
+        final var workspace = new double[size * size];
+
+        assertEquals(expectedDefinite, Utils.isSymmetricPositiveDefinite(m));
+        assertEquals(expectedDefinite, Utils.isSymmetricPositiveDefinite(m, COV_THRESHOLD));
+        assertEquals(expectedDefinite, Utils.isSymmetricPositiveDefinite(m, size, COV_THRESHOLD, workspace));
+
+        assertEquals(expectedSemiDefinite, Utils.isSymmetricPositiveSemiDefinite(m));
+        assertEquals(expectedSemiDefinite, Utils.isSymmetricPositiveSemiDefinite(m, COV_THRESHOLD));
+        assertEquals(expectedSemiDefinite, Utils.isSymmetricPositiveSemiDefinite(m, size, COV_THRESHOLD, workspace));
+
+        assertEquals(expectedSemiDefinite, Utils.isValidCovariance(m));
+        assertEquals(expectedSemiDefinite, Utils.isValidCovariance(m, COV_THRESHOLD));
+        assertEquals(expectedSemiDefinite, Utils.isValidCovariance(m, size, COV_THRESHOLD, workspace));
+    }
+
+    /**
+     * Asserts that all covariance checks reject a non-square matrix.
+     *
+     * @param m non-square matrix.
+     */
+    private static void assertNonSquareRejected(final Matrix m) {
+        assertFalse(Utils.isSymmetricPositiveDefinite(m));
+        assertFalse(Utils.isSymmetricPositiveDefinite(m, COV_THRESHOLD));
+        assertFalse(Utils.isSymmetricPositiveSemiDefinite(m));
+        assertFalse(Utils.isSymmetricPositiveSemiDefinite(m, COV_THRESHOLD));
+        assertFalse(Utils.isValidCovariance(m));
+        assertFalse(Utils.isValidCovariance(m, COV_THRESHOLD));
+    }
+
+    /**
+     * Creates a matrix from its rows.
+     *
+     * @param rows values of the matrix, one array per row.
+     * @return a new matrix.
+     * @throws WrongSizeException if the matrix cannot be created.
+     */
+    private static Matrix fromRows(final double[][] rows) throws WrongSizeException {
+        final var result = new Matrix(rows.length, rows[0].length);
+        for (var i = 0; i < rows.length; i++) {
+            for (var j = 0; j < rows[i].length; j++) {
+                result.setElementAt(i, j, rows[i][j]);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Creates a random symmetric positive definite matrix as A * A' + I.
+     *
+     * @param size number of rows and columns.
+     * @return a new matrix.
+     * @throws WrongSizeException if the matrix cannot be created.
+     */
+    private static Matrix createRandomPositiveDefinite(final int size) throws WrongSizeException {
+        final var a = Matrix.createWithUniformRandomValues(size, size, -1.0, 1.0);
+        final var result = a.multiplyAndReturnNew(a.transposeAndReturnNew());
+        result.add(Matrix.identity(size, size));
+        return result;
+    }
+
+    /**
+     * Creates a random symmetric positive semi-definite matrix of the given rank as B * B'.
+     *
+     * @param size number of rows and columns.
+     * @param rank rank of the matrix, lower than size.
+     * @return a new matrix.
+     * @throws WrongSizeException if the matrix cannot be created.
+     */
+    private static Matrix createRandomRankDeficient(final int size, final int rank) throws WrongSizeException {
+        final var b = Matrix.createWithUniformRandomValues(size, rank, -1.0, 1.0);
+        return b.multiplyAndReturnNew(b.transposeAndReturnNew());
+    }
+
+    /**
+     * Creates a positive definite 3x3 covariance mixing units, by scaling a correlation matrix with standard
+     * deviations of very different magnitude.
+     *
+     * @return a new matrix.
+     * @throws WrongSizeException if the matrix cannot be created.
+     */
+    private static Matrix mixedUnitsCovariance() throws WrongSizeException {
+        final var std = new double[]{COV_LARGE_STD, COV_SMALL_STD, COV_SMALL_STD};
+        final var result = fromRows(CORRELATION_3X3);
+        for (var i = 0; i < std.length; i++) {
+            for (var j = 0; j < std.length; j++) {
+                result.setElementAt(i, j, result.getElementAt(i, j) * std[i] * std[j]);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Creates a symmetric positive definite 2x2 matrix scaled by a factor, whose element (0, 1) is perturbed by a
+     * relative amount of {@code sqrt(a_00 * a_11)} (equal to both diagonal elements).
+     *
+     * @param scale    scale factor of the matrix.
+     * @param relative perturbation relative to {@code sqrt(a_00 * a_11)}.
+     * @return a new matrix.
+     * @throws WrongSizeException if the matrix cannot be created.
+     */
+    private static Matrix perturbedPositiveDefinite(final double scale, final double relative)
+            throws WrongSizeException {
+        final var m = fromRows(POSITIVE_DEFINITE_2X2);
+        m.multiplyByScalar(scale);
+        final var largestDiagonal = m.getElementAt(0, 0);
+        m.setElementAt(0, 1, m.getElementAt(0, 1) + relative * largestDiagonal);
+        return m;
     }
 
     /**
