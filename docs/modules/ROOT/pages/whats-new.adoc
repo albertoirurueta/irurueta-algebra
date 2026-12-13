@@ -3,6 +3,16 @@
 
 NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
 
+== 1.7.0
+
+* ✨ Added covariance validity checks to `Utils`: `isFinite`, `isSymmetricPositiveDefinite`,
+  `isSymmetricPositiveSemiDefinite` and `isValidCovariance`, with a configurable threshold (default `1e-9`).
+* ♻️ `ArrayUtils`, `Utils` and `GaussJordanElimination` are now `final`.
+* ♻️ Unreachable internal exception paths now throw `IllegalStateException` instead of being ignored.
+* ♻️ `Matrix.diagonal(double[])` and `Matrix.newFromArray(...)` now throw `IllegalArgumentException` for an empty
+  array instead of returning `null`.
+* ⬆️ Updated the `irurueta-statistics` dependency to 1.4.2.
+
 == 1.6.0
 
 * ✨ Added `InPlaceLU`, an allocation-free determinant (`detInPlace`, `signOfDeterminant`) and linear solve
