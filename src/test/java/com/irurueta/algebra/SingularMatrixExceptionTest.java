@@ -17,22 +17,63 @@ package com.irurueta.algebra;
 
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
+/**
+ * Unit tests for {@link SingularMatrixException}.
+ */
 class SingularMatrixExceptionTest {
 
+    /**
+     * Message used to build exceptions.
+     */
+    private static final String MESSAGE = "message";
+
+    /**
+     * Verifies that the default constructor creates an exception without message or cause.
+     */
     @Test
-    void testConstructor() {
-        var ex = new SingularMatrixException();
-        assertNotNull(ex);
+    void constructor_whenNoArguments_createsInstance() {
+        final var ex = new SingularMatrixException();
 
-        ex = new SingularMatrixException("message");
-        assertNotNull(ex);
+        assertNull(ex.getMessage());
+        assertNull(ex.getCause());
+    }
 
-        ex = new SingularMatrixException(new Exception());
-        assertNotNull(ex);
+    /**
+     * Verifies that the constructor with a message keeps the message and has no cause.
+     */
+    @Test
+    void constructor_whenMessage_keepsMessage() {
+        final var ex = new SingularMatrixException(MESSAGE);
 
-        ex = new SingularMatrixException("message", new Exception());
-        assertNotNull(ex);
+        assertEquals(MESSAGE, ex.getMessage());
+        assertNull(ex.getCause());
+    }
+
+    /**
+     * Verifies that the constructor with a cause keeps the cause.
+     */
+    @Test
+    void constructor_whenCause_keepsCause() {
+        final var cause = new Exception();
+        final var ex = new SingularMatrixException(cause);
+
+        assertSame(cause, ex.getCause());
+        assertEquals(cause.toString(), ex.getMessage());
+    }
+
+    /**
+     * Verifies that the constructor with message and cause keeps both.
+     */
+    @Test
+    void constructor_whenMessageAndCause_keepsBoth() {
+        final var cause = new Exception();
+        final var ex = new SingularMatrixException(MESSAGE, cause);
+
+        assertEquals(MESSAGE, ex.getMessage());
+        assertSame(cause, ex.getCause());
     }
 }

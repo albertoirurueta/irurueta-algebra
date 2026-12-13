@@ -20,26 +20,56 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * Tests for {@link GaussJordanElimination}.
+ */
 class GaussJordanEliminationTest {
 
-    public static final double MIN_RANDOM_VALUE = 0.0;
-    public static final double MAX_RANDOM_VALUE = 50.0;
+    /**
+     * Minimum value of random matrices and vectors.
+     */
+    private static final double MIN_RANDOM_VALUE = 0.0;
 
-    public static final int MIN_COLUMNS = 1;
-    public static final int MAX_COLUMNS = 50;
+    /**
+     * Maximum value of random matrices and vectors.
+     */
+    private static final double MAX_RANDOM_VALUE = 50.0;
 
-    public static final double ABSOLUTE_ERROR = 1e-6;
+    /**
+     * Minimum number of columns of random matrices.
+     */
+    private static final int MIN_COLUMNS = 1;
 
+    /**
+     * Maximum number of columns of random matrices.
+     */
+    private static final int MAX_COLUMNS = 50;
+
+    /**
+     * Offset added to the bounds of the number of rows of random matrices.
+     */
+    private static final int ROWS_OFFSET = 5;
+
+    /**
+     * Maximum difference allowed between expected and actual values.
+     */
+    private static final double ABSOLUTE_ERROR = 1e-6;
+
+    /**
+     * A square system is solved, storing the inverse of the matrix and the solution in the provided matrices.
+     *
+     * @throws AlgebraException if an unexpected error occurs.
+     */
     @Test
-    void testProcessMatrix() throws WrongSizeException, SingularMatrixException, RankDeficientMatrixException,
-            DecomposerException {
+    void process_whenMatrixRightHandSide_computesInverseAndSolution() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
-        final var rows = randomizer.nextInt(MIN_COLUMNS + 5, MAX_COLUMNS + 5);
+        final var rows = randomizer.nextInt(MIN_COLUMNS + ROWS_OFFSET, MAX_COLUMNS + ROWS_OFFSET);
         final var colsB = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
 
-        // Test for non-singular square matrix
         final var a = DecomposerHelper.getNonSingularMatrixInstance(rows, rows);
         final var b = Matrix.createWithUniformRandomValues(rows, colsB, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
@@ -48,14 +78,23 @@ class GaussJordanEliminationTest {
 
         GaussJordanElimination.process(a2, b2);
 
-        // check correctness
         final var invA = Utils.inverse(a);
         final var x = Utils.solve(a, b);
 
-        assertTrue(a2.equals(invA, ABSOLUTE_ERROR));
-        assertTrue(b2.equals(x, ABSOLUTE_ERROR));
+        assertTrue(a2.equals(invA, ABSOLUTE_ERROR), "inverse does not match");
+        assertTrue(b2.equals(x, ABSOLUTE_ERROR), "solution does not match");
+    }
 
-        // Force WrongSizeException
+    /**
+     * Non-square matrices and right-hand sides with a different number of rows are rejected.
+     *
+     * @throws WrongSizeException if an unexpected error occurs.
+     */
+    @Test
+    void process_whenWrongSizeMatrices_throwsWrongSizeException() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_COLUMNS + ROWS_OFFSET, MAX_COLUMNS + ROWS_OFFSET);
+        final var colsB = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
 
         // non square matrix a
         final var a3 = new Matrix(rows, rows + 1);
@@ -66,22 +105,36 @@ class GaussJordanEliminationTest {
         final var a4 = new Matrix(rows, rows);
         final var b4 = new Matrix(rows + 1, colsB);
         assertThrows(WrongSizeException.class, () -> GaussJordanElimination.process(a4, b4));
+    }
 
-        // Force SingularMatrixException
+    /**
+     * A singular matrix is rejected.
+     *
+     * @throws WrongSizeException if an unexpected error occurs.
+     */
+    @Test
+    void process_whenSingularMatrix_throwsSingularMatrixException() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_COLUMNS + ROWS_OFFSET, MAX_COLUMNS + ROWS_OFFSET);
+        final var colsB = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
+
         final var a5 = new Matrix(rows, rows);
         final var b5 = Matrix.createWithUniformRandomValues(rows, colsB, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         assertThrows(SingularMatrixException.class, () -> GaussJordanElimination.process(a5, b5));
     }
 
+    /**
+     * A square system is solved, storing the inverse of the matrix and the solution in the provided matrix and array.
+     *
+     * @throws AlgebraException if an unexpected error occurs.
+     */
     @Test
-    void testProcessArray() throws WrongSizeException, SingularMatrixException, RankDeficientMatrixException,
-            DecomposerException {
+    void process_whenArrayRightHandSide_computesInverseAndSolution() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
-        final var rows = randomizer.nextInt(MIN_COLUMNS + 5, MAX_COLUMNS + 5);
+        final var rows = randomizer.nextInt(MIN_COLUMNS + ROWS_OFFSET, MAX_COLUMNS + ROWS_OFFSET);
 
-        // Test for non-singular square matrix
-        var a = DecomposerHelper.getNonSingularMatrixInstance(rows, rows);
-        var b = new double[rows];
+        final var a = DecomposerHelper.getNonSingularMatrixInstance(rows, rows);
+        final var b = new double[rows];
         randomizer.fill(b, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
         final var a2 = new Matrix(a);
@@ -89,14 +142,22 @@ class GaussJordanEliminationTest {
 
         GaussJordanElimination.process(a2, b2);
 
-        // check correctness
         final var invA = Utils.inverse(a);
         final var x = Utils.solve(a, b);
 
-        assertTrue(a2.equals(invA, ABSOLUTE_ERROR));
+        assertTrue(a2.equals(invA, ABSOLUTE_ERROR), "inverse does not match");
         assertArrayEquals(x, b2, ABSOLUTE_ERROR);
+    }
 
-        // Force WrongSizeException
+    /**
+     * Non-square matrices and right-hand sides with a different length are rejected.
+     *
+     * @throws WrongSizeException if an unexpected error occurs.
+     */
+    @Test
+    void process_whenWrongSizeArray_throwsWrongSizeException() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_COLUMNS + ROWS_OFFSET, MAX_COLUMNS + ROWS_OFFSET);
 
         // non square matrix a
         final var a3 = new Matrix(rows, rows + 1);
@@ -107,38 +168,68 @@ class GaussJordanEliminationTest {
         final var a4 = new Matrix(rows, rows);
         final var b4 = new double[rows + 1];
         assertThrows(WrongSizeException.class, () -> GaussJordanElimination.process(a4, b4));
+    }
 
-        // Force SingularMatrixException
+    /**
+     * A singular matrix is rejected when the right-hand side is an array.
+     *
+     * @throws WrongSizeException if an unexpected error occurs.
+     */
+    @Test
+    void process_whenSingularMatrixAndArray_throwsSingularMatrixException() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_COLUMNS + ROWS_OFFSET, MAX_COLUMNS + ROWS_OFFSET);
+
         final var a5 = new Matrix(rows, rows);
         final var b5 = new double[rows];
         assertThrows(SingularMatrixException.class, () -> GaussJordanElimination.process(a5, b5));
     }
 
+    /**
+     * The inverse of a non-singular square matrix is stored in the provided matrix.
+     *
+     * @throws AlgebraException if an unexpected error occurs.
+     */
     @Test
-    void testInverse() throws WrongSizeException, SingularMatrixException, RankDeficientMatrixException,
-            DecomposerException {
+    void inverse_whenNonSingularMatrix_computesInverse() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
-        final var rows = randomizer.nextInt(MIN_COLUMNS + 5, MAX_COLUMNS + 5);
+        final var rows = randomizer.nextInt(MIN_COLUMNS + ROWS_OFFSET, MAX_COLUMNS + ROWS_OFFSET);
 
-        // Test for non-singular square matrix
         final var a = DecomposerHelper.getNonSingularMatrixInstance(rows, rows);
 
         final var a2 = new Matrix(a);
 
         GaussJordanElimination.inverse(a2);
 
-        // check correctness
         final var invA = Utils.inverse(a);
 
-        assertTrue(a2.equals(invA, ABSOLUTE_ERROR));
+        assertTrue(a2.equals(invA, ABSOLUTE_ERROR), "inverse does not match");
+    }
 
-        // Force WrongSizeException
+    /**
+     * A non-square matrix is rejected.
+     *
+     * @throws WrongSizeException if an unexpected error occurs.
+     */
+    @Test
+    void inverse_whenNonSquareMatrix_throwsWrongSizeException() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_COLUMNS + ROWS_OFFSET, MAX_COLUMNS + ROWS_OFFSET);
 
-        // non square matrix a
         final var a3 = new Matrix(rows, rows + 1);
         assertThrows(WrongSizeException.class, () -> GaussJordanElimination.inverse(a3));
+    }
 
-        // Force SingularMatrixException
+    /**
+     * A singular matrix is rejected.
+     *
+     * @throws WrongSizeException if an unexpected error occurs.
+     */
+    @Test
+    void inverse_whenSingularMatrix_throwsSingularMatrixException() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_COLUMNS + ROWS_OFFSET, MAX_COLUMNS + ROWS_OFFSET);
+
         final var a4 = new Matrix(rows, rows);
         assertThrows(SingularMatrixException.class, () -> GaussJordanElimination.inverse(a4));
     }

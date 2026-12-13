@@ -73,8 +73,8 @@ public class Complex implements Serializable, Cloneable {
      * @param initValue Initial value to be copied.
      */
     public Complex(final Complex initValue) {
-        this.real = initValue.real;
-        this.imaginary = initValue.imaginary;
+        real = initValue.real;
+        imaginary = initValue.imaginary;
     }
 
     /**
@@ -120,8 +120,8 @@ public class Complex implements Serializable, Cloneable {
      * @param imaginaryPart Imaginary part.
      */
     public void setRealAndImaginary(final double realPart, final double imaginaryPart) {
-        this.real = realPart;
-        this.imaginary = imaginaryPart;
+        real = realPart;
+        imaginary = imaginaryPart;
     }
 
     /**
@@ -170,6 +170,13 @@ public class Complex implements Serializable, Cloneable {
     }
 
     /**
+     * Changes this instance into its complex conjugate.
+     */
+    public void conjugate() {
+        conjugate(this);
+    }
+
+    /**
      * Computes the complex conjugate of this instance and returns the
      * result as a new instance.
      *
@@ -182,13 +189,6 @@ public class Complex implements Serializable, Cloneable {
     }
 
     /**
-     * Changes this instance into its complex conjugate.
-     */
-    public void conjugate() {
-        conjugate(this);
-    }
-
-    /**
      * Adds this instance with provided complex value and stores the result
      * in provided instance.
      *
@@ -198,6 +198,15 @@ public class Complex implements Serializable, Cloneable {
     public void add(final Complex other, final Complex result) {
         result.real = real + other.real;
         result.imaginary = imaginary + other.imaginary;
+    }
+
+    /**
+     * Adds provided complex into this instance.
+     *
+     * @param other Complex to be added to current instance.
+     */
+    public void add(final Complex other) {
+        add(other, this);
     }
 
     /**
@@ -214,15 +223,6 @@ public class Complex implements Serializable, Cloneable {
     }
 
     /**
-     * Adds provided complex into this instance.
-     *
-     * @param other Complex to be added to current instance.
-     */
-    public void add(final Complex other) {
-        add(other, this);
-    }
-
-    /**
      * Subtracts provided instance from this instance and stores the result
      * in provided instance.
      *
@@ -232,6 +232,15 @@ public class Complex implements Serializable, Cloneable {
     public void subtract(final Complex other, final Complex result) {
         result.real = real - other.real;
         result.imaginary = imaginary - other.imaginary;
+    }
+
+    /**
+     * Subtracts provided complex from this instance.
+     *
+     * @param other Complex to be subtracted from current instance.
+     */
+    public void subtract(final Complex other) {
+        subtract(other, this);
     }
 
     /**
@@ -245,15 +254,6 @@ public class Complex implements Serializable, Cloneable {
         final var result = new Complex();
         subtract(other, result);
         return result;
-    }
-
-    /**
-     * Subtracts provided complex from this instance.
-     *
-     * @param other Complex to be subtracted from current instance.
-     */
-    public void subtract(final Complex other) {
-        subtract(other, this);
     }
 
     /**
@@ -272,6 +272,15 @@ public class Complex implements Serializable, Cloneable {
     }
 
     /**
+     * Multiplies provided complex with this instance.
+     *
+     * @param other Complex to be multiplied to this instance.
+     */
+    public void multiply(final Complex other) {
+        multiply(other, this);
+    }
+
+    /**
      * Multiplies provided instance with this instance and returns the result
      * as a new instance.
      *
@@ -282,15 +291,6 @@ public class Complex implements Serializable, Cloneable {
         final var result = new Complex();
         multiply(other, result);
         return result;
-    }
-
-    /**
-     * Multiplies provided complex with this instance.
-     *
-     * @param other Complex to be multiplied to this instance.
-     */
-    public void multiply(final Complex other) {
-        multiply(other, this);
     }
 
     /**
@@ -311,6 +311,15 @@ public class Complex implements Serializable, Cloneable {
     }
 
     /**
+     * Divides this instance by provided complex.
+     *
+     * @param other Complex to divide this instance by.
+     */
+    public void divide(final Complex other) {
+        divide(other, this);
+    }
+
+    /**
      * Divides this instance by provided instance and returns the result as
      * a new instance.
      *
@@ -324,15 +333,6 @@ public class Complex implements Serializable, Cloneable {
     }
 
     /**
-     * Divides this instance by provided complex.
-     *
-     * @param other Complex to divide this instance by.
-     */
-    public void divide(final Complex other) {
-        divide(other, this);
-    }
-
-    /**
      * Multiplies this instance by provided scalar value (multiplying both
      * real and imaginary parts by provided value) and stores the result in
      * provided complex instance.
@@ -343,6 +343,15 @@ public class Complex implements Serializable, Cloneable {
     public void multiplyByScalar(final double scalar, final Complex result) {
         result.real = scalar * real;
         result.imaginary = scalar * imaginary;
+    }
+
+    /**
+     * Multiplies this instance by provided scalar.
+     *
+     * @param scalar Value to multiply this instance by.
+     */
+    public void multiplyByScalar(final double scalar) {
+        multiplyByScalar(scalar, this);
     }
 
     /**
@@ -360,15 +369,6 @@ public class Complex implements Serializable, Cloneable {
     }
 
     /**
-     * Multiplies this instance by provided scalar.
-     *
-     * @param scalar Value to multiply this instance by.
-     */
-    public void multiplyByScalar(final double scalar) {
-        multiplyByScalar(scalar, this);
-    }
-
-    /**
      * Computes the power of this instance by provided exponent and stores
      * the result in provided instance.
      *
@@ -377,6 +377,15 @@ public class Complex implements Serializable, Cloneable {
      */
     public void pow(final double exponent, final Complex result) {
         result.setModulusAndPhase(Math.pow(getModulus(), exponent), getPhase() * exponent);
+    }
+
+    /**
+     * Computes the power of this instance by provided exponent.
+     *
+     * @param exponent Exponent to power this instance by.
+     */
+    public void pow(final double exponent) {
+        pow(exponent, this);
     }
 
     /**
@@ -393,15 +402,6 @@ public class Complex implements Serializable, Cloneable {
     }
 
     /**
-     * Computes the power of this instance by provided exponent.
-     *
-     * @param exponent Exponent to power this instance by.
-     */
-    public void pow(final double exponent) {
-        pow(exponent, this);
-    }
-
-    /**
      * Computes the squared root of this instance and returns the result as
      * a new instance.
      *
@@ -409,6 +409,13 @@ public class Complex implements Serializable, Cloneable {
      */
     public void sqrt(final Complex result) {
         pow(SQRT_EXPONENT, result);
+    }
+
+    /**
+     * Computes the squared root of this instance.
+     */
+    public void sqrt() {
+        sqrt(this);
     }
 
     /**
@@ -421,13 +428,6 @@ public class Complex implements Serializable, Cloneable {
         final var result = new Complex();
         sqrt(result);
         return result;
-    }
-
-    /**
-     * Computes the squared root of this instance.
-     */
-    public void sqrt() {
-        sqrt(this);
     }
 
     /**
@@ -454,16 +454,6 @@ public class Complex implements Serializable, Cloneable {
     }
 
     /**
-     * Computes the hashcode of this instance.
-     *
-     * @return Hashcode
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hash(real, imaginary);
-    }
-
-    /**
      * Determines whether two Complex objects are equal or not up to a certain
      * level of tolerance in both their real and imaginary parts. When the
      * difference in both their real and imaginary parts is below the tolerance
@@ -479,6 +469,16 @@ public class Complex implements Serializable, Cloneable {
             return false;
         }
         return Math.abs(imaginary - other.imaginary) <= tolerance;
+    }
+
+    /**
+     * Computes the hashcode of this instance.
+     *
+     * @return Hashcode
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(real, imaginary);
     }
 
     /**
@@ -500,7 +500,7 @@ public class Complex implements Serializable, Cloneable {
      * @param value Value to copy from.
      */
     public void copyFrom(final Complex value) {
-        this.real = value.real;
-        this.imaginary = value.imaginary;
+        real = value.real;
+        imaginary = value.imaginary;
     }
 }

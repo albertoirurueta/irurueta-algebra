@@ -22,7 +22,7 @@ package com.irurueta.algebra;
  * to use methods implemented in Decomposer subclasses.
  */
 @SuppressWarnings("DuplicatedCode")
-public class Utils {
+public final class Utils {
 
     /**
      * Constant defining the default threshold to compare the different content
@@ -499,8 +499,8 @@ public class Utils {
      */
     public static void inverse(final Matrix m, final Matrix result)
             throws WrongSizeException, RankDeficientMatrixException, DecomposerException {
-        final int rows = m.getRows();
-        final int columns = m.getColumns();
+        final var rows = m.getRows();
+        final var columns = m.getColumns();
         if (result.getRows() != columns || result.getColumns() != rows) {
             // resize result matrix
             result.resize(columns, rows);
@@ -611,9 +611,8 @@ public class Utils {
             final var threshold = EPSILON * Math.max(rows, cols) * s[0];
             final var invW = new Matrix(cols, cols);
             invW.initialize(0.0);
-            double value;
             for (var n = 0; n < cols; n++) {
-                value = s[n];
+                final var value = s[n];
                 if (value > threshold) {
                     invW.setElementAt(n, n, 1.0 / value);
                 }
@@ -752,33 +751,6 @@ public class Utils {
     }
 
     /**
-     * Internal method to compute skew matrix.
-     *
-     * @param m          Matrix of size 3x1 or 1x3 that will be used to compute the
-     *                   skew-symmetric matrix.
-     * @param result     Matrix where skew matrix is stored
-     * @param columnwise boolean indicating whether m is column-wise
-     * @throws WrongSizeException Exception thrown if provided m matrix doesn't
-     *                            have proper size
-     */
-    private static void internalSkewMatrix(
-            final Matrix m, final Matrix result, final boolean columnwise) throws WrongSizeException {
-        if (result.getRows() != VECTOR_LENGTH || result.getColumns() != VECTOR_LENGTH) {
-            // resize result
-            result.resize(VECTOR_LENGTH, VECTOR_LENGTH);
-        }
-
-        result.initialize(0.0);
-
-        result.setElementAt(0, 1, -m.getElementAtIndex(2, columnwise));
-        result.setElementAt(0, 2, m.getElementAtIndex(1, columnwise));
-        result.setElementAt(1, 0, m.getElementAtIndex(2, columnwise));
-        result.setElementAt(1, 2, -m.getElementAtIndex(0, columnwise));
-        result.setElementAt(2, 0, -m.getElementAtIndex(1, columnwise));
-        result.setElementAt(2, 1, m.getElementAtIndex(0, columnwise));
-    }
-
-    /**
      * Computes the skew-symmetric matrix of provided matrix of size 3x1 or
      * 13.
      * Skew-symmetric matrices are specially useful if several cross-products
@@ -805,7 +777,7 @@ public class Utils {
      *                            or 1x3.
      */
     public static void skewMatrix(final Matrix m, final Matrix result) throws WrongSizeException {
-        boolean columnwise;
+        final boolean columnwise;
         if (m.getRows() == VECTOR_LENGTH && m.getColumns() == 1) {
             columnwise = false;
         } else if (m.getRows() == 1 && m.getColumns() == VECTOR_LENGTH) {
@@ -878,7 +850,7 @@ public class Utils {
      *                            have length equal to 3.
      */
     public static Matrix skewMatrix(final Matrix m) throws WrongSizeException {
-        boolean columnwise;
+        final boolean columnwise;
         if (m.getRows() == VECTOR_LENGTH && m.getColumns() == 1) {
             columnwise = false;
         } else if (m.getRows() == 1 && m.getColumns() == VECTOR_LENGTH) {
@@ -1376,38 +1348,6 @@ public class Utils {
     }
 
     /**
-     * Checks that provided jacobian, if any, has the expected size for skew matrix computation.
-     *
-     * @param jacobian jacobian to be checked, can be null.
-     * @throws WrongSizeException if jacobian is not 9x3.
-     */
-    private static void checkSkewJacobianSize(final Matrix jacobian) throws WrongSizeException {
-        if (jacobian != null
-                && (jacobian.getRows() != SKEW_JACOBIAN_ROWS || jacobian.getColumns() != SKEW_JACOBIAN_COLUMNS)) {
-            throw new WrongSizeException(JACOBIAN_9X3_MESSAGE);
-        }
-    }
-
-    /**
-     * Fills the jacobian of the skew matrix, if provided.
-     *
-     * @param jacobian jacobian to be filled, can be null.
-     */
-    private static void fillSkewJacobian(final Matrix jacobian) {
-        if (jacobian != null) {
-            jacobian.initialize(0.0);
-            jacobian.setElementAt(IDX_5, 0, 1.0);
-            jacobian.setElementAt(IDX_7, 0, -1.0);
-
-            jacobian.setElementAt(2, 1, -1.0);
-            jacobian.setElementAt(IDX_6, 1, 1.0);
-
-            jacobian.setElementAt(1, 2, 1.0);
-            jacobian.setElementAt(IDX_3, 2, -1.0);
-        }
-    }
-
-    /**
      * Checks if the matrix is orthonormal (it is orthogonal and its Frobenius
      * norm is one).
      *
@@ -1520,7 +1460,6 @@ public class Utils {
 
         return dotProduct(firstOperand.getBuffer(), secondOperand.getBuffer(), jacobianFirst, jacobianSecond);
     }
-
 
     /**
      * Computes the Schur complement of a symmetric matrix.
@@ -1649,8 +1588,9 @@ public class Utils {
         } catch (final DecomposerException | RankDeficientMatrixException e) {
             // if matrix is numerically unstable or singular
             throw e;
-        } catch (final AlgebraException ignored) {
+        } catch (final AlgebraException e) {
             // Cholesky will not raise any other exception
+            throw new IllegalStateException(e);
         }
     }
 
@@ -1711,6 +1651,83 @@ public class Utils {
      * @param sqrt      true to return the square root of the Schur complement, which
      *                  is an upper triangular matrix, false to return the full Schur complement,
      *                  which is S'*S.
+     * @param result    instance where the Schur complement will be stored. If
+     *                  needed this instance will be resized.
+     * @throws IllegalArgumentException if m is not square, pos is greater or
+     *                                  equal than matrix size, or pos is zero.
+     * @throws DecomposerException      if m is numerically unstable.
+     * @see #schurc(com.irurueta.algebra.Matrix, int, boolean, boolean, com.irurueta.algebra.Matrix, com.irurueta.algebra.Matrix)
+     * @see <a href="http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices">http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices</a>
+     */
+    public static void schurc(final Matrix m, final int pos, final boolean fromStart, final boolean sqrt,
+                              final Matrix result) throws DecomposerException {
+        try {
+            schurc(m, pos, fromStart, sqrt, result, null);
+        } catch (final RankDeficientMatrixException e) {
+            // if no iA is provided, this exception is never raised.
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Computes the Schur complement of a symmetric matrix, returning always the
+     * full Schur complement.
+     *
+     * @param m         matrix to compute the Schur complement from
+     * @param pos       position to delimit the Schur complement.
+     * @param fromStart true to compute Schur complement of A, false to compute
+     *                  Schur complement of C.
+     * @param result    instance where the Schur complement will be stored. If
+     *                  needed this instance will be resized.
+     * @throws IllegalArgumentException if m is not square, pos is greater or
+     *                                  equal than matrix size, or pos is zero.
+     * @throws DecomposerException      if m is numerically unstable.
+     * @see #schurc(com.irurueta.algebra.Matrix, int, boolean, boolean, com.irurueta.algebra.Matrix, com.irurueta.algebra.Matrix)
+     * @see <a href="http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices">http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices</a>
+     */
+    public static void schurc(
+            final Matrix m, final int pos, final boolean fromStart, final Matrix result) throws DecomposerException {
+        try {
+            schurc(m, pos, fromStart, result, null);
+        } catch (final RankDeficientMatrixException e) {
+            // if no iA is provided, this exception is never raised.
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Computes the Schur complement of the sub-matrix A within a symmetric
+     * matrix, returning always the full Schur complement.
+     *
+     * @param m      matrix to compute the Schur complement from
+     * @param pos    position to delimit the Schur complement.
+     * @param result instance where the Schur complement will be stored. If
+     *               needed this instance will be resized.
+     * @throws IllegalArgumentException if m is not square, pos is greater or
+     *                                  equal than matrix size, or pos is zero.
+     * @throws DecomposerException      if m is numerically unstable.
+     * @see #schurc(com.irurueta.algebra.Matrix, int, boolean, boolean, com.irurueta.algebra.Matrix, com.irurueta.algebra.Matrix)
+     * @see <a href="http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices">http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices</a>
+     */
+    public static void schurc(final Matrix m, final int pos, final Matrix result) throws DecomposerException {
+        try {
+            schurc(m, pos, result, null);
+        } catch (final RankDeficientMatrixException e) {
+            // if no iA is provided, this exception is never raised.
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Computes the Schur complement of a symmetric matrix.
+     *
+     * @param m         matrix to compute the Schur complement from.
+     * @param pos       position to delimit the Schur complement.
+     * @param fromStart true to compute Schur complement of A, false to compute
+     *                  Schur complement of C.
+     * @param sqrt      true to return the square root of the Schur complement, which
+     *                  is an upper triangular matrix, false to return the full Schur complement,
+     *                  which is S'*S.
      * @param iA        instance where the inverse block will be stored, if provided.
      * @return a new matrix containing the Schur complement.
      * @throws IllegalArgumentException     if m is not square, pos is greater or
@@ -1737,15 +1754,13 @@ public class Utils {
         }
 
         final var size = fromStart ? pos : rows - pos;
-        Matrix result = null;
         try {
-            result = new Matrix(size, size);
-        } catch (final WrongSizeException ignored) {
-            // never happens
+            final var result = new Matrix(size, size);
+            schurc(m, pos, fromStart, sqrt, result, iA);
+            return result;
+        } catch (final WrongSizeException e) {
+            throw new IllegalStateException(e);
         }
-
-        schurc(m, pos, fromStart, sqrt, result, iA);
-        return result;
     }
 
     /**
@@ -1803,80 +1818,6 @@ public class Utils {
      * @param sqrt      true to return the square root of the Schur complement, which
      *                  is an upper triangular matrix, false to return the full Schur complement,
      *                  which is S'*S.
-     * @param result    instance where the Schur complement will be stored. If
-     *                  needed this instance will be resized.
-     * @throws IllegalArgumentException if m is not square, pos is greater or
-     *                                  equal than matrix size, or pos is zero.
-     * @throws DecomposerException      if m is numerically unstable.
-     * @see #schurc(com.irurueta.algebra.Matrix, int, boolean, boolean, com.irurueta.algebra.Matrix, com.irurueta.algebra.Matrix)
-     * @see <a href="http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices">http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices</a>
-     */
-    public static void schurc(final Matrix m, final int pos, final boolean fromStart, final boolean sqrt,
-                              final Matrix result) throws DecomposerException {
-        try {
-            schurc(m, pos, fromStart, sqrt, result, null);
-        } catch (final RankDeficientMatrixException ignored) {
-            // if no iA is provided, this exception is never raised.
-        }
-    }
-
-    /**
-     * Computes the Schur complement of a symmetric matrix, returning always the
-     * full Schur complement.
-     *
-     * @param m         matrix to compute the Schur complement from
-     * @param pos       position to delimit the Schur complement.
-     * @param fromStart true to compute Schur complement of A, false to compute
-     *                  Schur complement of C.
-     * @param result    instance where the Schur complement will be stored. If
-     *                  needed this instance will be resized.
-     * @throws IllegalArgumentException if m is not square, pos is greater or
-     *                                  equal than matrix size, or pos is zero.
-     * @throws DecomposerException      if m is numerically unstable.
-     * @see #schurc(com.irurueta.algebra.Matrix, int, boolean, boolean, com.irurueta.algebra.Matrix, com.irurueta.algebra.Matrix)
-     * @see <a href="http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices">http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices</a>
-     */
-    public static void schurc(
-            final Matrix m, final int pos, final boolean fromStart, final Matrix result) throws DecomposerException {
-        try {
-            schurc(m, pos, fromStart, result, null);
-        } catch (final RankDeficientMatrixException ignored) {
-            // if no iA is provided, this exception is never raised.
-        }
-    }
-
-    /**
-     * Computes the Schur complement of the sub-matrix A within a symmetric
-     * matrix, returning always the full Schur complement.
-     *
-     * @param m      matrix to compute the Schur complement from
-     * @param pos    position to delimit the Schur complement.
-     * @param result instance where the Schur complement will be stored. If
-     *               needed this instance will be resized.
-     * @throws IllegalArgumentException if m is not square, pos is greater or
-     *                                  equal than matrix size, or pos is zero.
-     * @throws DecomposerException      if m is numerically unstable.
-     * @see #schurc(com.irurueta.algebra.Matrix, int, boolean, boolean, com.irurueta.algebra.Matrix, com.irurueta.algebra.Matrix)
-     * @see <a href="http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices">http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices</a>
-     */
-    public static void schurc(final Matrix m, final int pos, final Matrix result) throws DecomposerException {
-        try {
-            schurc(m, pos, result, null);
-        } catch (final RankDeficientMatrixException ignored) {
-            // if no iA is provided, this exception is never raised.
-        }
-    }
-
-    /**
-     * Computes the Schur complement of a symmetric matrix.
-     *
-     * @param m         matrix to compute the Schur complement from.
-     * @param pos       position to delimit the Schur complement.
-     * @param fromStart true to compute Schur complement of A, false to compute
-     *                  Schur complement of C.
-     * @param sqrt      true to return the square root of the Schur complement, which
-     *                  is an upper triangular matrix, false to return the full Schur complement,
-     *                  which is S'*S.
      * @return a new matrix containing the Schur complement.
      * @throws IllegalArgumentException if m is not square, pos is greater or
      *                                  equal than matrix size, or pos is zero.
@@ -1886,14 +1827,12 @@ public class Utils {
      */
     public static Matrix schurcAndReturnNew(
             final Matrix m, final int pos, final boolean fromStart, final boolean sqrt) throws DecomposerException {
-        Matrix result = null;
         try {
-            result = schurcAndReturnNew(m, pos, fromStart, sqrt, null);
-        } catch (final RankDeficientMatrixException ignored) {
+            return schurcAndReturnNew(m, pos, fromStart, sqrt, null);
+        } catch (final RankDeficientMatrixException e) {
             // if no iA is provided, this exception is never raised.
+            throw new IllegalStateException(e);
         }
-
-        return result;
     }
 
     /**
@@ -1913,14 +1852,12 @@ public class Utils {
      */
     public static Matrix schurcAndReturnNew(
             final Matrix m, final int pos, final boolean fromStart) throws DecomposerException {
-        Matrix result = null;
         try {
-            result = schurcAndReturnNew(m, pos, fromStart, null);
-        } catch (final RankDeficientMatrixException ignored) {
+            return schurcAndReturnNew(m, pos, fromStart, null);
+        } catch (final RankDeficientMatrixException e) {
             // if no iA is provided, this exception is never raised.
+            throw new IllegalStateException(e);
         }
-
-        return result;
     }
 
     /**
@@ -1937,13 +1874,70 @@ public class Utils {
      * @see <a href="http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices">http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices</a>
      */
     public static Matrix schurcAndReturnNew(final Matrix m, final int pos) throws DecomposerException {
-        Matrix result = null;
         try {
-            result = schurcAndReturnNew(m, pos, null);
-        } catch (final RankDeficientMatrixException ignored) {
+            return schurcAndReturnNew(m, pos, null);
+        } catch (final RankDeficientMatrixException e) {
             // if no iA is provided, this exception is never raised.
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Internal method to compute skew matrix.
+     *
+     * @param m          Matrix of size 3x1 or 1x3 that will be used to compute the
+     *                   skew-symmetric matrix.
+     * @param result     Matrix where skew matrix is stored
+     * @param columnwise boolean indicating whether m is column-wise
+     * @throws WrongSizeException Exception thrown if provided m matrix doesn't
+     *                            have proper size
+     */
+    private static void internalSkewMatrix(
+            final Matrix m, final Matrix result, final boolean columnwise) throws WrongSizeException {
+        if (result.getRows() != VECTOR_LENGTH || result.getColumns() != VECTOR_LENGTH) {
+            // resize result
+            result.resize(VECTOR_LENGTH, VECTOR_LENGTH);
         }
 
-        return result;
+        result.initialize(0.0);
+
+        result.setElementAt(0, 1, -m.getElementAtIndex(2, columnwise));
+        result.setElementAt(0, 2, m.getElementAtIndex(1, columnwise));
+        result.setElementAt(1, 0, m.getElementAtIndex(2, columnwise));
+        result.setElementAt(1, 2, -m.getElementAtIndex(0, columnwise));
+        result.setElementAt(2, 0, -m.getElementAtIndex(1, columnwise));
+        result.setElementAt(2, 1, m.getElementAtIndex(0, columnwise));
+    }
+
+    /**
+     * Checks that provided jacobian, if any, has the expected size for skew matrix computation.
+     *
+     * @param jacobian jacobian to be checked, can be null.
+     * @throws WrongSizeException if jacobian is not 9x3.
+     */
+    private static void checkSkewJacobianSize(final Matrix jacobian) throws WrongSizeException {
+        if (jacobian != null
+                && (jacobian.getRows() != SKEW_JACOBIAN_ROWS || jacobian.getColumns() != SKEW_JACOBIAN_COLUMNS)) {
+            throw new WrongSizeException(JACOBIAN_9X3_MESSAGE);
+        }
+    }
+
+    /**
+     * Fills the jacobian of the skew matrix, if provided.
+     *
+     * @param jacobian jacobian to be filled, can be null.
+     */
+    private static void fillSkewJacobian(final Matrix jacobian) {
+        if (jacobian != null) {
+            jacobian.initialize(0.0);
+            jacobian.setElementAt(IDX_5, 0, 1.0);
+            jacobian.setElementAt(IDX_7, 0, -1.0);
+
+            jacobian.setElementAt(2, 1, -1.0);
+            jacobian.setElementAt(IDX_6, 1, 1.0);
+
+            jacobian.setElementAt(1, 2, 1.0);
+            jacobian.setElementAt(IDX_3, 2, -1.0);
+        }
     }
 }

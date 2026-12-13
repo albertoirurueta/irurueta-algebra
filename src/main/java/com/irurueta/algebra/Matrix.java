@@ -40,6 +40,12 @@ public class Matrix implements Serializable, Cloneable {
     private static final double HALF = 0.5;
 
     /**
+     * Message of the exception raised when a factory method receives an empty
+     * array, since a matrix must have at least one row and one column.
+     */
+    private static final String EMPTY_ARRAY_MESSAGE = "array must not be empty";
+
+    /**
      * Number of matrix rows.
      */
     private int rows;
@@ -84,8 +90,8 @@ public class Matrix implements Serializable, Cloneable {
     public Matrix(final Matrix m) {
         try {
             internalResize(m.getRows(), m.getColumns());
-        } catch (final WrongSizeException ignored) {
-            // never happens
+        } catch (final WrongSizeException e) {
+            throw new IllegalStateException(e);
         }
 
         System.arraycopy(m.getBuffer(), 0, buffer, 0, buffer.length);
@@ -247,7 +253,7 @@ public class Matrix implements Serializable, Cloneable {
      */
     @Override
     public Matrix clone() throws CloneNotSupportedException {
-        var out = (Matrix) super.clone();
+        final var out = (Matrix) super.clone();
         out.copyFrom(this);
         return out;
     }
@@ -267,8 +273,8 @@ public class Matrix implements Serializable, Cloneable {
             // resets size and column index
             try {
                 output.resize(rows, columns);
-            } catch (final WrongSizeException ignored) {
-                // never happens
+            } catch (final WrongSizeException e) {
+                throw new IllegalStateException(e);
             }
         }
         // copies content
@@ -289,8 +295,8 @@ public class Matrix implements Serializable, Cloneable {
             // resets size and column index
             try {
                 resize(input.getRows(), input.getColumns());
-            } catch (final WrongSizeException ignored) {
-                // never happens
+            } catch (final WrongSizeException e) {
+                throw new IllegalStateException(e);
             }
         }
         // copies content
@@ -323,6 +329,22 @@ public class Matrix implements Serializable, Cloneable {
     }
 
     /**
+     * Adds provided matrix to this instance.
+     *
+     * @param other Matrix to be added.
+     * @throws WrongSizeException   Exception raised if provided matrix does
+     *                              not have the same size as this matrix.
+     * @throws NullPointerException Exception raised if provided matrix is null.
+     */
+    public void add(final Matrix other) throws WrongSizeException {
+        if (other.getRows() != rows || other.getColumns() != columns) {
+            throw new WrongSizeException();
+        }
+
+        internalAdd(other, this);
+    }
+
+    /**
      * Adds provided matrix to this instance and returns the result as a new
      * matrix instance.
      *
@@ -341,22 +363,6 @@ public class Matrix implements Serializable, Cloneable {
         final var out = new Matrix(rows, columns);
         internalAdd(other, out);
         return out;
-    }
-
-    /**
-     * Adds provided matrix to this instance.
-     *
-     * @param other Matrix to be added.
-     * @throws WrongSizeException   Exception raised if provided matrix does
-     *                              not have the same size as this matrix.
-     * @throws NullPointerException Exception raised if provided matrix is null.
-     */
-    public void add(final Matrix other) throws WrongSizeException {
-        if (other.getRows() != rows || other.getColumns() != columns) {
-            throw new WrongSizeException();
-        }
-
-        internalAdd(other, this);
     }
 
     /**
@@ -385,6 +391,22 @@ public class Matrix implements Serializable, Cloneable {
     }
 
     /**
+     * Subtracts provided matrix from this instance.
+     *
+     * @param other Matrix to be subtracted from.
+     * @throws WrongSizeException   Exception raised if provided matrix does
+     *                              not have the same size as this matrix.
+     * @throws NullPointerException Exception raised if provided matrix is null.
+     */
+    public void subtract(final Matrix other) throws WrongSizeException {
+        if (other.getRows() != rows || other.getColumns() != columns) {
+            throw new WrongSizeException();
+        }
+
+        internalSubtract(other, this);
+    }
+
+    /**
      * Subtracts provided matrix from this instance and returns the result as a
      * new matrix instance.
      *
@@ -403,22 +425,6 @@ public class Matrix implements Serializable, Cloneable {
         final var out = new Matrix(rows, columns);
         internalSubtract(other, out);
         return out;
-    }
-
-    /**
-     * Subtracts provided matrix from this instance.
-     *
-     * @param other Matrix to be subtracted from.
-     * @throws WrongSizeException   Exception raised if provided matrix does
-     *                              not have the same size as this matrix.
-     * @throws NullPointerException Exception raised if provided matrix is null.
-     */
-    public void subtract(final Matrix other) throws WrongSizeException {
-        if (other.getRows() != rows || other.getColumns() != columns) {
-            throw new WrongSizeException();
-        }
-
-        internalSubtract(other, this);
     }
 
     /**
@@ -447,6 +453,40 @@ public class Matrix implements Serializable, Cloneable {
     }
 
     /**
+     * Multiplies this matrix with provided matrix.
+     * If this matrix m1 has size m x n and provided matrix m2 has size p x q,
+     * then n must be equal to p so that product m1 * m2 can be correctly
+     * computed resizing this matrix to a new one having size m x q, otherwise
+     * an IllegalArgumentException will be raised.
+     *
+     * @param other Right operand of matrix product
+     * @throws WrongSizeException   Exception thrown when current and
+     *                              provided matrices have incompatible sizes for product computation.
+     * @throws NullPointerException Exception thrown if provided matrix is null
+     */
+    public void multiply(final Matrix other) throws WrongSizeException {
+
+        if (columns != other.rows) {
+            throw new WrongSizeException();
+        }
+
+        // instantiate new buffer and column index
+        final var resultBuffer = new double[rows * other.columns];
+        final var resultColumnIndex = new int[other.columns];
+        var counter = 0;
+        for (var i = 0; i < other.columns; i++) {
+            resultColumnIndex[i] = counter;
+            counter += rows;
+        }
+
+        internalMultiply(other, resultBuffer, resultColumnIndex);
+        // update matrix data
+        columns = other.columns;
+        columnIndex = resultColumnIndex;
+        buffer = resultBuffer;
+    }
+
+    /**
      * Multiplies this matrix with provided matrix and returns the result as
      * a new instance.
      * If this matrix m1 has size m x n and provided matrix m2 has size p x q,
@@ -472,40 +512,6 @@ public class Matrix implements Serializable, Cloneable {
     }
 
     /**
-     * Multiplies this matrix with provided matrix.
-     * If this matrix m1 has size m x n and provided matrix m2 has size p x q,
-     * then n must be equal to p so that product m1 * m2 can be correctly
-     * computed resizing this matrix to a new one having size m x q, otherwise
-     * an IllegalArgumentException will be raised.
-     *
-     * @param other Right operand of matrix product
-     * @throws WrongSizeException   Exception thrown when current and
-     *                              provided matrices have incompatible sizes for product computation.
-     * @throws NullPointerException Exception thrown if provided matrix is null
-     */
-    public void multiply(final Matrix other) throws WrongSizeException {
-
-        if (columns != other.rows) {
-            throw new WrongSizeException();
-        }
-
-        // instantiate new buffer and column index
-        final var resultBuffer = new double[rows * other.columns];
-        final var resultColumnIndex = new int[other.columns];
-        var counter = 0;
-        for (int i = 0; i < other.columns; i++) {
-            resultColumnIndex[i] = counter;
-            counter += rows;
-        }
-
-        internalMultiply(other, resultBuffer, resultColumnIndex);
-        // update matrix data
-        columns = other.columns;
-        columnIndex = resultColumnIndex;
-        buffer = resultBuffer;
-    }
-
-    /**
      * Computes the Kronecker product with provided matrix and stores the
      * result in provided result matrix. If provided result matrix doesn't
      * have proper size, it will be resized.
@@ -520,32 +526,12 @@ public class Matrix implements Serializable, Cloneable {
         if (result.rows != resultRows || result.columns != resultCols) {
             try {
                 result.resize(resultRows, resultCols);
-            } catch (final WrongSizeException ignored) {
-                // never thrown
+            } catch (final WrongSizeException e) {
+                throw new IllegalStateException(e);
             }
         }
 
         internalMultiplyKronecker(other, result);
-    }
-
-    /**
-     * Computes the Kronecker product with provided matrix and returns the
-     * result as a new instance.
-     * If this matrix m1 has size mxn and provided matrix m2 has size pxq,
-     * the resulting matrix will be m*pxn*q.
-     *
-     * @param other other matrix to be Kronecker multiplied to current matrix.
-     * @return matrix containing result of Kronecker multiplication.
-     */
-    public Matrix multiplyKroneckerAndReturnNew(final Matrix other) {
-        Matrix out = null;
-        try {
-            out = new Matrix(rows * other.rows, columns * other.columns);
-            internalMultiplyKronecker(other, out);
-        } catch (final WrongSizeException ignored) {
-            // never thrown
-        }
-        return out;
     }
 
     /**
@@ -564,7 +550,7 @@ public class Matrix implements Serializable, Cloneable {
         final var resultBuffer = new double[resultRows * resultCols];
         final var resultColumnIndex = new int[resultCols];
         var counter = 0;
-        for (int i = 0; i < resultCols; i++) {
+        for (var i = 0; i < resultCols; i++) {
             resultColumnIndex[i] = counter;
             counter += resultRows;
         }
@@ -578,19 +564,32 @@ public class Matrix implements Serializable, Cloneable {
     }
 
     /**
+     * Computes the Kronecker product with provided matrix and returns the
+     * result as a new instance.
+     * If this matrix m1 has size mxn and provided matrix m2 has size pxq,
+     * the resulting matrix will be m*pxn*q.
+     *
+     * @param other other matrix to be Kronecker multiplied to current matrix.
+     * @return matrix containing result of Kronecker multiplication.
+     */
+    public Matrix multiplyKroneckerAndReturnNew(final Matrix other) {
+        try {
+            final var out = new Matrix(rows * other.rows, columns * other.columns);
+            internalMultiplyKronecker(other, out);
+            return out;
+        } catch (final WrongSizeException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
      * Computes product by scalar of this instance multiplying all its elements
-     * by provided scalar value and storing the results in provided result
-     * matrix. If provided result matrix doesn't have proper size, it will be
-     * automatically resized.
+     * by provided scalar value and returning the result as a new instance.
      *
      * @param scalar Scalar amount that current matrix will be multiplied by.
-     * @param result Matrix where result of operation is stored.
      */
-    private void multiplyByScalar(final double scalar, final Matrix result) {
-        final var length = rows * columns;
-        for (int i = 0; i < length; i++) {
-            result.buffer[i] = scalar * buffer[i];
-        }
+    public void multiplyByScalar(final double scalar) {
+        internalMultiplyByScalar(scalar, this);
     }
 
     /**
@@ -602,24 +601,13 @@ public class Matrix implements Serializable, Cloneable {
      * scalar.
      */
     public Matrix multiplyByScalarAndReturnNew(final double scalar) {
-        Matrix out = null;
         try {
-            out = new Matrix(rows, columns);
-            multiplyByScalar(scalar, out);
-        } catch (final WrongSizeException ignored) {
-            // never happens
+            final var out = new Matrix(rows, columns);
+            internalMultiplyByScalar(scalar, out);
+            return out;
+        } catch (final WrongSizeException e) {
+            throw new IllegalStateException(e);
         }
-        return out;
-    }
-
-    /**
-     * Computes product by scalar of this instance multiplying all its elements
-     * by provided scalar value and returning the result as a new instance.
-     *
-     * @param scalar Scalar amount that current matrix will be multiplied by.
-     */
-    public void multiplyByScalar(final double scalar) {
-        multiplyByScalar(scalar, this);
     }
 
     /**
@@ -642,18 +630,6 @@ public class Matrix implements Serializable, Cloneable {
         }
 
         return equals(other);
-    }
-
-    /**
-     * Computes and returns hash code for this instance. Hash codes are almost
-     * unique values that are useful for fast classification and storage of
-     * objects in collections.
-     *
-     * @return Hash code
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hash(this.rows, this.columns, Arrays.hashCode(this.buffer), Arrays.hashCode(this.columnIndex));
     }
 
     /**
@@ -692,12 +668,24 @@ public class Matrix implements Serializable, Cloneable {
 
         // check contents
         final var length = rows * columns;
-        for (int i = 0; i < length; i++) {
+        for (var i = 0; i < length; i++) {
             if (Math.abs(buffer[i] - other.buffer[i]) > threshold) {
                 return false;
             }
         }
         return true;
+    }
+
+    /**
+     * Computes and returns hash code for this instance. Hash codes are almost
+     * unique values that are useful for fast classification and storage of
+     * objects in collections.
+     *
+     * @return Hash code
+     */
+    @Override
+    public int hashCode() {
+        return Objects.hash(rows, columns, Arrays.hashCode(buffer), Arrays.hashCode(columnIndex));
     }
 
     /**
@@ -723,6 +711,36 @@ public class Matrix implements Serializable, Cloneable {
         }
 
         internalElementByElementProduct(other, result);
+    }
+
+    /**
+     * Computes element by element product (i.e. Hadamard product) between
+     * current and provided instances.
+     * Example:
+     * Having matrices
+     * [1, 2, 3]   [10, 11, 12]
+     * m1 = [4, 5, 6] m2 = [13, 14, 15]
+     * [7, 8, 9]   [16, 17, 18]
+     * Then their element by element product will be
+     * [10,  22,  36 ]
+     * m3 =    [52,  70,  90 ]
+     * [112, 136, 162]
+     * <p>
+     * Note: Attempting to perform element product on matrices of different size
+     * will raise an IllegalArgumentException
+     *
+     * @param other Instance that will be used for element by element product
+     *              with current instance.
+     * @throws WrongSizeException   Exception raised if attempting to
+     *                              perform element by element product on matrices of different size.
+     * @throws NullPointerException Exception raised if provided matrix is null
+     */
+    public void elementByElementProduct(final Matrix other) throws WrongSizeException {
+        if (other.getRows() != rows || other.getColumns() != columns) {
+            throw new WrongSizeException();
+        }
+
+        internalElementByElementProduct(other, this);
     }
 
     /**
@@ -759,36 +777,6 @@ public class Matrix implements Serializable, Cloneable {
     }
 
     /**
-     * Computes element by element product (i.e. Hadamard product) between
-     * current and provided instances.
-     * Example:
-     * Having matrices
-     * [1, 2, 3]   [10, 11, 12]
-     * m1 = [4, 5, 6] m2 = [13, 14, 15]
-     * [7, 8, 9]   [16, 17, 18]
-     * Then their element by element product will be
-     * [10,  22,  36 ]
-     * m3 =    [52,  70,  90 ]
-     * [112, 136, 162]
-     * <p>
-     * Note: Attempting to perform element product on matrices of different size
-     * will raise an IllegalArgumentException
-     *
-     * @param other Instance that will be used for element by element product
-     *              with current instance.
-     * @throws WrongSizeException   Exception raised if attempting to
-     *                              perform element by element product on matrices of different size.
-     * @throws NullPointerException Exception raised if provided matrix is null
-     */
-    public void elementByElementProduct(final Matrix other) throws WrongSizeException {
-        if (other.getRows() != rows || other.getColumns() != columns) {
-            throw new WrongSizeException();
-        }
-
-        internalElementByElementProduct(other, this);
-    }
-
-    /**
      * Transposes current matrix and stores result in provided matrix. If
      * provided matrix doesn't have proper size, it will be resized.
      *
@@ -799,31 +787,11 @@ public class Matrix implements Serializable, Cloneable {
         if (result.getRows() != columns || result.getColumns() != rows) {
             try {
                 result.resize(columns, rows);
-            } catch (final WrongSizeException ignored) {
-                // never happens
+            } catch (final WrongSizeException e) {
+                throw new IllegalStateException(e);
             }
         }
         internalTranspose(result);
-    }
-
-    /**
-     * Transposes current matrix and returns result as a new instance.
-     * Transposition of a matrix is done by exchanging rows and columns, in
-     * Layman terms, given a matrix m1 with elements located at m1(i,j), where i
-     * is the row index and j is the column index, then it follows that its
-     * transposed matrix m2 has the following property m2(i,j) = m1(j, i).
-     *
-     * @return A new Matrix instance containing transposed matrix.
-     */
-    public Matrix transposeAndReturnNew() {
-        Matrix out = null;
-        try {
-            out = new Matrix(columns, rows);
-            internalTranspose(out);
-        } catch (final WrongSizeException ignored) {
-            // never happens
-        }
-        return out;
     }
 
     /**
@@ -853,6 +821,25 @@ public class Matrix implements Serializable, Cloneable {
 
         columnIndex = newColumnIndex;
         buffer = newBuffer;
+    }
+
+    /**
+     * Transposes current matrix and returns result as a new instance.
+     * Transposition of a matrix is done by exchanging rows and columns, in
+     * Layman terms, given a matrix m1 with elements located at m1(i,j), where i
+     * is the row index and j is the column index, then it follows that its
+     * transposed matrix m2 has the following property m2(i,j) = m1(j, i).
+     *
+     * @return A new Matrix instance containing transposed matrix.
+     */
+    public Matrix transposeAndReturnNew() {
+        try {
+            final var out = new Matrix(columns, rows);
+            internalTranspose(out);
+            return out;
+        } catch (final WrongSizeException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /**
@@ -1014,8 +1001,8 @@ public class Matrix implements Serializable, Cloneable {
             // resize result
             try {
                 result.resize(subRows, subCols);
-            } catch (final WrongSizeException ignored) {
-                // never happens
+            } catch (final WrongSizeException e) {
+                throw new IllegalStateException(e);
             }
         }
         internalGetSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, result);
@@ -1043,14 +1030,13 @@ public class Matrix implements Serializable, Cloneable {
             throw new IllegalArgumentException();
         }
 
-        Matrix out;
         try {
-            out = new Matrix(bottomRightRow - topLeftRow + 1, bottomRightColumn - topLeftColumn + 1);
+            final var out = new Matrix(bottomRightRow - topLeftRow + 1, bottomRightColumn - topLeftColumn + 1);
+            internalGetSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, out);
+            return out;
         } catch (final WrongSizeException e) {
             throw new IllegalArgumentException(e);
         }
-        internalGetSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, out);
-        return out;
     }
 
     /**
@@ -1486,7 +1472,7 @@ public class Matrix implements Serializable, Cloneable {
 
         final var length = result.rows * result.columns;
 
-        for (int i = 0; i < length; i++) {
+        for (var i = 0; i < length; i++) {
             result.buffer[i] = randomizer.nextDouble(minValue, maxValue);
         }
     }
@@ -1664,19 +1650,17 @@ public class Matrix implements Serializable, Cloneable {
      *
      * @param diagonal Array containing the elements to be set on the diagonal
      * @return A diagonal matrix
-     * @throws NullPointerException Raised if provided diagonal array is null
+     * @throws NullPointerException     Raised if provided diagonal array is null
+     * @throws IllegalArgumentException Raised if provided diagonal array is empty
      */
     public static Matrix diagonal(final double[] diagonal) {
-
-        Matrix out = null;
         try {
-            out = new Matrix(diagonal.length, diagonal.length);
+            final var out = new Matrix(diagonal.length, diagonal.length);
             diagonal(diagonal, out);
-        } catch (final WrongSizeException ignored) {
-            // never happens
+            return out;
+        } catch (final WrongSizeException e) {
+            throw new IllegalArgumentException(EMPTY_ARRAY_MESSAGE, e);
         }
-
-        return out;
     }
 
     /**
@@ -1684,6 +1668,7 @@ public class Matrix implements Serializable, Cloneable {
      *
      * @param array Array used as source to copy values from
      * @return Returns matrix created from array
+     * @throws IllegalArgumentException if provided array is empty
      */
     public static Matrix newFromArray(final double[] array) {
         return newFromArray(array, DEFAULT_USE_COLUMN_ORDER);
@@ -1695,21 +1680,22 @@ public class Matrix implements Serializable, Cloneable {
      * @param array         Array used as source to copy values from
      * @param isColumnOrder True if column order must be used, false otherwise
      * @return Returns matrix created from array
+     * @throws IllegalArgumentException if provided array is empty
      */
     public static Matrix newFromArray(final double[] array, final boolean isColumnOrder) {
-        Matrix m = null;
         try {
             if (isColumnOrder) {
-                m = new Matrix(array.length, 1);
+                final var m = new Matrix(array.length, 1);
                 m.setSubmatrix(0, 0, array.length - 1, 0, array);
+                return m;
             } else {
-                m = new Matrix(1, array.length);
+                final var m = new Matrix(1, array.length);
                 m.setSubmatrix(0, 0, 0, array.length - 1, array);
+                return m;
             }
-        } catch (final WrongSizeException ignored) {
-            // never happens
+        } catch (final WrongSizeException e) {
+            throw new IllegalArgumentException(EMPTY_ARRAY_MESSAGE, e);
         }
-        return m;
     }
 
     /**
@@ -1791,6 +1777,17 @@ public class Matrix implements Serializable, Cloneable {
     }
 
     /**
+     * Symmetrizes this instance and updates it with computed value.
+     * Symmetrization is done by averaging this instance with its transpose
+     * (i.e. S = (M+M')/2
+     *
+     * @throws WrongSizeException if this instance is not square.
+     */
+    public void symmetrize() throws WrongSizeException {
+        symmetrize(this);
+    }
+
+    /**
      * Symmetrizes this instance and returns the result as a new matrix
      * instance.
      * Symmetrization is done by averaging this instance with its transpose
@@ -1803,17 +1800,6 @@ public class Matrix implements Serializable, Cloneable {
         final var m = new Matrix(rows, columns);
         symmetrize(m);
         return m;
-    }
-
-    /**
-     * Symmetrizes this instance and updates it with computed value.
-     * Symmetrization is done by averaging this instance with its transpose
-     * (i.e. S = (M+M')/2
-     *
-     * @throws WrongSizeException if this instance is not square.
-     */
-    public void symmetrize() throws WrongSizeException {
-        symmetrize(this);
     }
 
     /**
@@ -1839,6 +1825,22 @@ public class Matrix implements Serializable, Cloneable {
         final var length = rows * columns;
         for (var i = 0; i < length; i++) {
             result.buffer[i] = buffer[i] - other.buffer[i];
+        }
+    }
+
+    /**
+     * Computes product by scalar of this instance multiplying all its elements
+     * by provided scalar value and storing the results in provided result
+     * matrix. If provided result matrix doesn't have proper size, it will be
+     * automatically resized.
+     *
+     * @param scalar Scalar amount that current matrix will be multiplied by.
+     * @param result Matrix where result of operation is stored.
+     */
+    private void internalMultiplyByScalar(final double scalar, final Matrix result) {
+        final var length = rows * columns;
+        for (var i = 0; i < length; i++) {
+            result.buffer[i] = scalar * buffer[i];
         }
     }
 
@@ -1969,8 +1971,8 @@ public class Matrix implements Serializable, Cloneable {
             throw new WrongSizeException();
         }
 
-        this.rows = numRows;
-        this.columns = numColumns;
+        rows = numRows;
+        columns = numColumns;
 
         // instantiate buffers of data
         buffer = new double[numRows * numColumns];

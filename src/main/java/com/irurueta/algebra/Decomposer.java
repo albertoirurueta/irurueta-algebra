@@ -33,7 +33,7 @@ public abstract class Decomposer {
      * Constructor of this class.
      */
     protected Decomposer() {
-        this.inputMatrix = null;
+        inputMatrix = null;
         locked = false;
     }
 

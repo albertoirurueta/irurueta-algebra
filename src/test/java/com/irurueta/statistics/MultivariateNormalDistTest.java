@@ -26,74 +26,215 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
+/**
+ * Unit tests for {@link MultivariateNormalDist}.
+ */
 class MultivariateNormalDistTest {
 
+    /**
+     * Minimum value of randomly generated values.
+     */
     private static final double MIN_RANDOM_VALUE = -100.0;
+
+    /**
+     * Maximum value of randomly generated values.
+     */
     private static final double MAX_RANDOM_VALUE = 100.0;
 
+    /**
+     * Absolute error tolerated in comparisons.
+     */
     private static final double ABSOLUTE_ERROR = 1e-6;
+
+    /**
+     * Larger absolute error tolerated when comparing against tabulated values.
+     */
     private static final double LARGE_ABSOLUTE_ERROR = 1e-3;
 
+    /**
+     * Number of samples used in Monte Carlo propagation checks.
+     */
     private static final int N_SAMPLES = 1000000;
+
+    /**
+     * Relative error tolerated in Monte Carlo checks.
+     */
     private static final double RELATIVE_ERROR = 0.05;
 
-    @Test
-    void testConstructor() throws AlgebraException, InvalidCovarianceMatrixException {
-        // empty constructor
-        MultivariateNormalDist dist = new MultivariateNormalDist();
+    /**
+     * Number of dimensions of the generated distributions.
+     */
+    private static final int DIMS = 2;
 
-        // check correctness
+    /**
+     * Length of an array that is shorter than the number of dimensions.
+     */
+    private static final int SHORT_LENGTH = 1;
+
+    /**
+     * Length of an array that is longer than the number of dimensions.
+     */
+    private static final int LONG_LENGTH = 3;
+
+    /**
+     * Number of columns of a non-square matrix.
+     */
+    private static final int WRONG_COLUMNS = 3;
+
+    /**
+     * Factor applied to the covariance to keep it small when propagating.
+     */
+    private static final double SMALL_COVARIANCE_FACTOR = 1e-4;
+
+    /**
+     * Coefficient of the linear term of the propagated function.
+     */
+    private static final double LINEAR_COEFFICIENT = 5.0;
+
+    /**
+     * Probability of a quadrant for a 2D distribution evaluated at its mean.
+     */
+    private static final double QUADRANT_PROBABILITY = 0.25;
+
+    /**
+     * Probability of the standard normal distribution at its mean, used as a factor.
+     */
+    private static final double HALF = 0.5;
+
+    /**
+     * Exponent factor of the p.d.f. of a multivariate normal distribution.
+     */
+    private static final double MINUS_HALF = -0.5;
+
+    /**
+     * Standard deviation offsets from the mean at which the c.d.f. is checked.
+     */
+    private static final double[] STD_OFFSETS = {-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0};
+
+    /**
+     * Tabulated standard normal c.d.f. values at {@link #STD_OFFSETS}.
+     */
+    private static final double[] STD_CDF = {0.00135, 0.02275, 0.15866, 0.5, 0.84134, 0.97725, 0.99865};
+
+    /**
+     * Verifies that the default constructor creates a one dimensional standard distribution.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void constructor_whenNoArguments_createsStandardOneDimensionalDistribution() throws WrongSizeException {
+        final var dist = new MultivariateNormalDist();
+
         assertArrayEquals(new double[1], dist.getMean(), 0.0);
         assertEquals(Matrix.identity(1, 1), dist.getCovariance());
         assertTrue(dist.isReady());
         assertNull(dist.getCovarianceBasis());
         assertNull(dist.getVariances());
+    }
 
-        // constructor with dimensions
-        dist = new MultivariateNormalDist(2);
+    /**
+     * Verifies that the constructor with dimensions creates a standard distribution of that size.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void constructor_whenDimensions_createsStandardDistribution() throws WrongSizeException {
+        final var dist = new MultivariateNormalDist(DIMS);
 
-        // check correctness
-        assertArrayEquals(new double[2], dist.getMean(), 0.0);
-        assertEquals(Matrix.identity(2, 2), dist.getCovariance());
+        assertArrayEquals(new double[DIMS], dist.getMean(), 0.0);
+        assertEquals(Matrix.identity(DIMS, DIMS), dist.getCovariance());
         assertTrue(dist.isReady());
         assertNull(dist.getCovarianceBasis());
         assertNull(dist.getVariances());
+    }
 
-        // Force IllegalArgumentException
+    /**
+     * Verifies that a non positive number of dimensions is rejected.
+     */
+    @Test
+    void constructor_whenZeroDimensions_throwsIllegalArgumentException() {
         assertThrows(IllegalArgumentException.class, () -> new MultivariateNormalDist(0));
+    }
 
-        // constructor with mean and covariance
-        final var randomizer = new UniformRandomizer();
-        final var mean = new double[2];
-        randomizer.fill(mean, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-        final var cov = DecomposerHelper.getSymmetricPositiveDefiniteMatrixInstance(
-                DecomposerHelper.getLeftLowerTriangulatorFactor(2));
+    /**
+     * Verifies that the constructor with mean and covariance keeps both values.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void constructor_whenMeanAndCovariance_keepsMeanAndCovariance()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var mean = createMean();
+        final var cov = createCovariance();
 
-        dist = new MultivariateNormalDist(mean, cov);
+        final var dist = new MultivariateNormalDist(mean, cov);
 
-        // check correctness
         assertArrayEquals(mean, dist.getMean(), 0.0);
         assertEquals(cov, dist.getCovariance());
         assertTrue(dist.isReady());
         assertNull(dist.getCovarianceBasis());
         assertNull(dist.getVariances());
+    }
 
-        // Force IllegalArgumentException
+    /**
+     * Verifies that a mean whose length does not match the covariance is rejected.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     */
+    @Test
+    void constructor_whenMeanLengthDoesNotMatchCovariance_throwsIllegalArgumentException()
+            throws AlgebraException {
+        final var cov = createCovariance();
+
         assertThrows(IllegalArgumentException.class, () -> new MultivariateNormalDist(new double[0], cov));
-        assertThrows(IllegalArgumentException.class, () -> new MultivariateNormalDist(new double[3], cov));
+        assertThrows(IllegalArgumentException.class, () -> new MultivariateNormalDist(new double[LONG_LENGTH], cov));
+    }
 
-        final var wrong = DecomposerHelper.getLeftLowerTriangulatorFactor(2);
-        final var wrong2 = DecomposerHelper.getSingularMatrixInstance(2, 2);
-        final var wrong3 = new Matrix(2, 3);
+    /**
+     * Verifies that a covariance that is not symmetric positive definite or not square is rejected.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     */
+    @Test
+    void constructor_whenInvalidCovariance_throwsInvalidCovarianceMatrixException() throws AlgebraException {
+        final var mean = createMean();
+        final var wrong = DecomposerHelper.getLeftLowerTriangulatorFactor(DIMS);
+        final var wrong2 = DecomposerHelper.getSingularMatrixInstance(DIMS, DIMS);
+        final var wrong3 = new Matrix(DIMS, WRONG_COLUMNS);
+
         assertThrows(InvalidCovarianceMatrixException.class, () -> new MultivariateNormalDist(mean, wrong));
         assertThrows(InvalidCovarianceMatrixException.class, () -> new MultivariateNormalDist(mean, wrong2));
         assertThrows(InvalidCovarianceMatrixException.class, () -> new MultivariateNormalDist(mean, wrong3));
+    }
 
-        dist = new MultivariateNormalDist(mean, cov, false);
+    /**
+     * Verifies that the constructor can skip the covariance validation.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void constructor_whenValidationDisabled_keepsMeanAndCovariance()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var mean = createMean();
+        final var cov = createCovariance();
 
-        // check correctness
+        final var dist = new MultivariateNormalDist(mean, cov, false);
+
         assertArrayEquals(mean, dist.getMean(), 0.0);
         assertEquals(cov, dist.getCovariance());
         assertTrue(dist.isReady());
@@ -101,308 +242,406 @@ class MultivariateNormalDistTest {
         assertNull(dist.getVariances());
     }
 
+    /**
+     * Verifies that the default mean is a zero vector.
+     */
     @Test
-    void testGetSetMean() {
+    void getMean_whenDefaultConstructor_returnsZeroVector() {
         final var dist = new MultivariateNormalDist();
 
-        // check default value
         assertArrayEquals(new double[1], dist.getMean(), 0.0);
+    }
 
-        // set new value
-        final var mean = new double[2];
-        final var randomizer = new UniformRandomizer();
-        randomizer.fill(mean, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+    /**
+     * Verifies that a new mean replaces the current one.
+     */
+    @Test
+    void setMean_whenValidArray_updatesMean() {
+        final var dist = new MultivariateNormalDist();
+        final var mean = createMean();
 
         dist.setMean(mean);
 
-        // check correctness
         assertArrayEquals(mean, dist.getMean(), 0.0);
+    }
 
-        // Force IllegalArgumentException
+    /**
+     * Verifies that an empty mean is rejected.
+     */
+    @Test
+    void setMean_whenEmptyArray_throwsIllegalArgumentException() {
+        final var dist = new MultivariateNormalDist();
+
         assertThrows(IllegalArgumentException.class, () -> dist.setMean(new double[0]));
     }
 
+    /**
+     * Verifies that the default covariance is the identity.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
     @Test
-    void testGetSetCovariance() throws AlgebraException, InvalidCovarianceMatrixException {
+    void getCovariance_whenDefaultConstructor_returnsIdentity() throws WrongSizeException {
         final var dist = new MultivariateNormalDist();
 
-        // check default value
         assertEquals(dist.getCovariance(), Matrix.identity(1, 1));
+    }
 
-        // set new value
-        final var cov = DecomposerHelper.getSymmetricPositiveDefiniteMatrixInstance(
-                DecomposerHelper.getLeftLowerTriangulatorFactor(2));
+    /**
+     * Verifies that a valid covariance replaces the current one and can be copied into a result matrix.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void setCovariance_whenValidMatrix_updatesCovariance() throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist();
+        final var cov = createCovariance();
 
         dist.setCovariance(cov);
 
-        // check correctness
         assertEquals(cov, dist.getCovariance());
-
-        final var cov2 = new Matrix(2, 2);
+        final var cov2 = new Matrix(DIMS, DIMS);
         dist.getCovariance(cov2);
         assertEquals(cov, cov2);
+    }
+
+    /**
+     * Verifies that a valid covariance can be set without validation.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void setCovariance_whenValidationDisabled_updatesCovariance()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist();
+        final var cov = createCovariance();
 
         dist.setCovariance(cov, false);
 
-        // check correctness
         assertEquals(cov, dist.getCovariance());
+    }
 
-        // Force InvalidCovarianceMatrixException
-        final var wrong = DecomposerHelper.getLeftLowerTriangulatorFactor(2);
-        final var wrong2 = DecomposerHelper.getSingularMatrixInstance(2, 2);
-        final var wrong3 = new Matrix(3, 2);
+    /**
+     * Verifies that invalid covariance matrices are rejected.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     */
+    @Test
+    void setCovariance_whenInvalidMatrix_throwsInvalidCovarianceMatrixException() throws AlgebraException {
+        final var dist = new MultivariateNormalDist();
+        final var wrong = DecomposerHelper.getLeftLowerTriangulatorFactor(DIMS);
+        final var wrong2 = DecomposerHelper.getSingularMatrixInstance(DIMS, DIMS);
+        final var wrong3 = new Matrix(WRONG_COLUMNS, DIMS);
+
         assertThrows(InvalidCovarianceMatrixException.class, () -> dist.setCovariance(wrong));
         assertThrows(InvalidCovarianceMatrixException.class, () -> dist.setCovariance(wrong2));
         assertThrows(InvalidCovarianceMatrixException.class, () -> dist.setCovariance(wrong3));
     }
 
+    /**
+     * Verifies that the default mean and covariance are standard values before setting new ones.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
     @Test
-    void testSetMeanAndCovariance() throws AlgebraException, InvalidCovarianceMatrixException {
+    void setMeanAndCovariance_whenDefaultConstructor_hasDefaultValuesBeforeSetting() throws WrongSizeException {
         final var dist = new MultivariateNormalDist();
 
-        // check default values
         assertArrayEquals(new double[1], dist.getMean(), 0.0);
         assertEquals(dist.getCovariance(), Matrix.identity(1, 1));
+    }
 
-        // set new values
-        final var randomizer = new UniformRandomizer();
-        final var mean = new double[2];
-        randomizer.fill(mean, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-        final var cov = DecomposerHelper.getSymmetricPositiveDefiniteMatrixInstance(
-                DecomposerHelper.getLeftLowerTriangulatorFactor(2));
+    /**
+     * Verifies that valid mean and covariance replace the current ones, with and without validation.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void setMeanAndCovariance_whenValidValues_updatesMeanAndCovariance()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist();
+        final var mean = createMean();
+        final var cov = createCovariance();
 
         dist.setMeanAndCovariance(mean, cov);
 
-        // check correctness
         assertArrayEquals(mean, dist.getMean(), 0.0);
         assertEquals(cov, dist.getCovariance());
 
         dist.setMeanAndCovariance(mean, cov, false);
 
-        // check correctness
         assertArrayEquals(mean, dist.getMean(), 0.0);
         assertEquals(cov, dist.getCovariance());
+    }
 
-        // Force IllegalArgumentException
+    /**
+     * Verifies that a mean whose length does not match the covariance is rejected.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     */
+    @Test
+    void setMeanAndCovariance_whenMeanLengthDoesNotMatch_throwsIllegalArgumentException()
+            throws AlgebraException {
+        final var dist = new MultivariateNormalDist();
+        final var cov = createCovariance();
+
         assertThrows(IllegalArgumentException.class, () -> dist.setMeanAndCovariance(new double[0], cov));
-        assertThrows(IllegalArgumentException.class, () -> dist.setMeanAndCovariance(new double[3], cov));
+        assertThrows(IllegalArgumentException.class,
+                () -> dist.setMeanAndCovariance(new double[LONG_LENGTH], cov));
+    }
 
-        final var wrong = DecomposerHelper.getLeftLowerTriangulatorFactor(2);
-        final var wrong2 = DecomposerHelper.getSingularMatrixInstance(2, 2);
-        final var wrong3 = new Matrix(2, 3);
+    /**
+     * Verifies that invalid covariance matrices are rejected.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     */
+    @Test
+    void setMeanAndCovariance_whenInvalidCovariance_throwsInvalidCovarianceMatrixException()
+            throws AlgebraException {
+        final var dist = new MultivariateNormalDist();
+        final var mean = createMean();
+        final var wrong = DecomposerHelper.getLeftLowerTriangulatorFactor(DIMS);
+        final var wrong2 = DecomposerHelper.getSingularMatrixInstance(DIMS, DIMS);
+        final var wrong3 = new Matrix(DIMS, WRONG_COLUMNS);
+
         assertThrows(InvalidCovarianceMatrixException.class, () -> dist.setMeanAndCovariance(mean, wrong));
         assertThrows(InvalidCovarianceMatrixException.class, () -> dist.setMeanAndCovariance(mean, wrong2));
         assertThrows(InvalidCovarianceMatrixException.class, () -> dist.setMeanAndCovariance(mean, wrong3));
     }
 
+    /**
+     * Verifies that a symmetric positive definite matrix is a valid covariance.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     */
     @Test
-    void testIsValidCovariance() throws AlgebraException {
-        final var cov = DecomposerHelper.getSymmetricPositiveDefiniteMatrixInstance(
-                DecomposerHelper.getLeftLowerTriangulatorFactor(2));
+    void isValidCovariance_whenSymmetricPositiveDefinite_returnsTrue() throws AlgebraException {
+        assertTrue(MultivariateNormalDist.isValidCovariance(createCovariance()));
+    }
 
-        final var wrong = DecomposerHelper.getLeftLowerTriangulatorFactor(2);
-        final var wrong2 = DecomposerHelper.getSingularMatrixInstance(2, 2);
-        final var wrong3 = new Matrix(2, 3);
+    /**
+     * Verifies that non symmetric, singular and non square matrices are not valid covariances.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     */
+    @Test
+    void isValidCovariance_whenInvalidMatrix_returnsFalse() throws AlgebraException {
+        final var wrong = DecomposerHelper.getLeftLowerTriangulatorFactor(DIMS);
+        final var wrong2 = DecomposerHelper.getSingularMatrixInstance(DIMS, DIMS);
+        final var wrong3 = new Matrix(DIMS, WRONG_COLUMNS);
 
-        assertTrue(MultivariateNormalDist.isValidCovariance(cov));
         assertFalse(MultivariateNormalDist.isValidCovariance(wrong));
         assertFalse(MultivariateNormalDist.isValidCovariance(wrong2));
         assertFalse(MultivariateNormalDist.isValidCovariance(wrong3));
     }
 
+    /**
+     * Verifies that a default distribution is ready.
+     */
     @Test
-    void testIsReady() {
+    void isReady_whenDefaultConstructor_returnsTrue() {
         final var dist = new MultivariateNormalDist();
 
-        // check initial value
         assertTrue(dist.isReady());
+    }
 
-        // force not ready
-        dist.setMean(new double[2]);
+    /**
+     * Verifies that a distribution whose mean does not match its covariance is not ready.
+     */
+    @Test
+    void isReady_whenMeanDoesNotMatchCovariance_returnsFalse() {
+        final var dist = new MultivariateNormalDist();
+
+        dist.setMean(new double[DIMS]);
+
         assertFalse(dist.isReady());
     }
 
+    /**
+     * Verifies that the p.d.f. matches its analytic expression.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
     @Test
-    void testP() throws AlgebraException, InvalidCovarianceMatrixException {
-        final var randomizer = new UniformRandomizer();
-        final var mean = new double[2];
-        randomizer.fill(mean, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-        final var x = new double[2];
-        randomizer.fill(x, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-        final var cov = DecomposerHelper.getSymmetricPositiveDefiniteMatrixInstance(
-                DecomposerHelper.getLeftLowerTriangulatorFactor(2));
+    void p_whenValidPoint_returnsProbabilityDensity() throws AlgebraException, InvalidCovarianceMatrixException {
+        final var mean = createMean();
+        final var x = createMean();
+        final var cov = createCovariance();
 
         final var dist = new MultivariateNormalDist(mean, cov);
 
-        assertEquals( 1.0 / (Math.sqrt(Math.pow(2.0 * Math.PI, 2.0) * Utils.det(cov)))
-                        * Math.exp(-0.5 * ((Matrix.newFromArray(x).subtractAndReturnNew(Matrix.newFromArray(mean)))
-                        .transposeAndReturnNew().multiplyAndReturnNew(Utils.inverse(cov)).multiplyAndReturnNew(
-                                Matrix.newFromArray(x).subtractAndReturnNew(Matrix.newFromArray(mean))))
-                        .getElementAtIndex(0)), dist.p(x), ABSOLUTE_ERROR);
+        assertEquals(1.0 / (Math.sqrt(Math.pow(2.0 * Math.PI, DIMS) * Utils.det(cov)))
+                * Math.exp(MINUS_HALF * ((Matrix.newFromArray(x).subtractAndReturnNew(Matrix.newFromArray(mean)))
+                .transposeAndReturnNew().multiplyAndReturnNew(Utils.inverse(cov)).multiplyAndReturnNew(
+                        Matrix.newFromArray(x).subtractAndReturnNew(Matrix.newFromArray(mean))))
+                .getElementAtIndex(0)), dist.p(x), ABSOLUTE_ERROR);
+    }
 
-        // Force IllegalArgumentException
-        assertThrows(IllegalArgumentException.class, () -> dist.p(new double[1]));
+    /**
+     * Verifies that a point of the wrong length is rejected.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void p_whenWrongPointLength_throwsIllegalArgumentException()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(createMean(), createCovariance());
 
-        // Force NotReadyException
-        dist.setMean(new double[1]);
+        assertThrows(IllegalArgumentException.class, () -> dist.p(new double[SHORT_LENGTH]));
+    }
+
+    /**
+     * Verifies that a distribution that is not ready cannot evaluate the p.d.f.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void p_whenNotReady_throwsNotReadyException() throws AlgebraException, InvalidCovarianceMatrixException {
+        final var x = createMean();
+        final var dist = new MultivariateNormalDist(createMean(), createCovariance());
+        dist.setMean(new double[SHORT_LENGTH]);
+
         assertThrows(NotReadyException.class, () -> dist.p(x));
     }
 
+    /**
+     * Verifies that the c.d.f. at the mean of a 2D distribution is a quarter, with and without basis.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
     @Test
-    void testCdf() throws AlgebraException, InvalidCovarianceMatrixException {
-        final var randomizer = new UniformRandomizer();
-        final var mean = new double[2];
-        randomizer.fill(mean, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-        final var cov = DecomposerHelper.getSymmetricPositiveDefiniteMatrixInstance(
-                DecomposerHelper.getLeftLowerTriangulatorFactor(2));
+    void cdf_whenPointIsMean_returnsQuarter() throws AlgebraException, InvalidCovarianceMatrixException {
+        final var mean = createMean();
+        final var dist = new MultivariateNormalDist(mean, createCovariance());
 
-        final var dist = new MultivariateNormalDist(mean, cov);
+        assertEquals(QUADRANT_PROBABILITY, dist.cdf(mean), ABSOLUTE_ERROR);
 
-        // check that for 2 dimensions
-        assertEquals(0.25, dist.cdf(mean), ABSOLUTE_ERROR);
-
-        // Force IllegalArgumentException
-        assertThrows(IllegalArgumentException.class, () -> dist.cdf(new double[1]));
-
-        final var basis = new Matrix(2, 2);
-        assertEquals(0.25, dist.cdf(mean, basis), ABSOLUTE_ERROR);
+        final var basis = new Matrix(DIMS, DIMS);
+        assertEquals(QUADRANT_PROBABILITY, dist.cdf(mean, basis), ABSOLUTE_ERROR);
         assertEquals(basis, dist.getCovarianceBasis());
-
-        // Force IllegalArgumentException
-        assertThrows(IllegalArgumentException.class, () -> dist.cdf(new double[3], basis));
-
-        final var variances = dist.getVariances();
-        assertNotNull(variances);
-
-        final var v1 = basis.getSubmatrixAsArray(0, 0, 1, 0);
-        final var v2 = basis.getSubmatrixAsArray(0, 1, 1, 1);
-
-        // check in basis v1
-
-        // -3 std away from mean on basis v1
-        var x = ArrayUtils.sumAndReturnNew(mean, ArrayUtils.multiplyByScalarAndReturnNew(v1,
-                -3.0 * Math.sqrt(variances[0])));
-        assertEquals(0.00135 * 0.5, dist.cdf(x), LARGE_ABSOLUTE_ERROR);
-
-        // -2 std away from mean on basis v1
-        x = ArrayUtils.sumAndReturnNew(mean, ArrayUtils.multiplyByScalarAndReturnNew(v1,
-                -2.0 * Math.sqrt(variances[0])));
-        assertEquals(0.02275 * 0.5, dist.cdf(x), LARGE_ABSOLUTE_ERROR);
-
-        // -1 std away from mean on basis v1
-        x = ArrayUtils.sumAndReturnNew(mean, ArrayUtils.multiplyByScalarAndReturnNew(v1, -Math.sqrt(variances[0])));
-        assertEquals(0.15866 * 0.5, dist.cdf(x), LARGE_ABSOLUTE_ERROR);
-
-        // on mean value
-        x = mean;
-        assertEquals(0.5 * 0.5, dist.cdf(x), LARGE_ABSOLUTE_ERROR);
-
-        // +1 std away from mean on basis v1
-        x = ArrayUtils.sumAndReturnNew(mean, ArrayUtils.multiplyByScalarAndReturnNew(v1, Math.sqrt(variances[0])));
-        assertEquals(0.84134 * 0.5, dist.cdf(x), LARGE_ABSOLUTE_ERROR);
-
-        // +2 std away from mean on basis v1
-        x = ArrayUtils.sumAndReturnNew(mean, ArrayUtils.multiplyByScalarAndReturnNew(v1,
-                2.0 * Math.sqrt(variances[0])));
-        assertEquals(0.97725 * 0.5, dist.cdf(x), LARGE_ABSOLUTE_ERROR);
-
-        // +3 std away from mean on basis v1
-        x = ArrayUtils.sumAndReturnNew(mean, ArrayUtils.multiplyByScalarAndReturnNew(v1,
-                3.0 * Math.sqrt(variances[0])));
-        assertEquals(0.99865 * 0.5, dist.cdf(x), LARGE_ABSOLUTE_ERROR);
-
-
-        // check in basis v2
-
-        // -3 std away from mean on basis v2
-        x = ArrayUtils.sumAndReturnNew(mean, ArrayUtils.multiplyByScalarAndReturnNew(v2,
-                -3.0 * Math.sqrt(variances[1])));
-        assertEquals(0.5 * 0.00135, dist.cdf(x), LARGE_ABSOLUTE_ERROR);
-
-        // -2 std away from mean on basis v2
-        x = ArrayUtils.sumAndReturnNew(mean, ArrayUtils.multiplyByScalarAndReturnNew(v2,
-                -2.0 * Math.sqrt(variances[1])));
-        assertEquals(0.5 * 0.02275, dist.cdf(x), LARGE_ABSOLUTE_ERROR);
-
-        // -1 std away from mean on basis v2
-        x = ArrayUtils.sumAndReturnNew(mean, ArrayUtils.multiplyByScalarAndReturnNew(v2, -Math.sqrt(variances[1])));
-        assertEquals(0.5 * 0.15866, dist.cdf(x), LARGE_ABSOLUTE_ERROR);
-
-        // on mean value
-        x = mean;
-        assertEquals(0.5 * 0.5, dist.cdf(x), LARGE_ABSOLUTE_ERROR);
-
-        // +1 std away from mean on basis v2
-        x = ArrayUtils.sumAndReturnNew(mean, ArrayUtils.multiplyByScalarAndReturnNew(v2, Math.sqrt(variances[1])));
-        assertEquals(0.5 * 0.84134, dist.cdf(x), LARGE_ABSOLUTE_ERROR);
-
-        // +2 std away from mean on basis v2
-        x = ArrayUtils.sumAndReturnNew(mean, ArrayUtils.multiplyByScalarAndReturnNew(v2,
-                2.0 * Math.sqrt(variances[1])));
-        assertEquals(0.5 * 0.97725, dist.cdf(x), LARGE_ABSOLUTE_ERROR);
-
-        // +3 std away from mean on basis v2
-        x = ArrayUtils.sumAndReturnNew(mean, ArrayUtils.multiplyByScalarAndReturnNew(v2,
-                3.0 * Math.sqrt(variances[1])));
-        assertEquals(0.5 * 0.99865, dist.cdf(x), LARGE_ABSOLUTE_ERROR);
-
-
-        // check in both basis
-
-        // -3 std away from mean on basis v1 and v2
-        x = ArrayUtils.sumAndReturnNew(ArrayUtils.sumAndReturnNew(mean, ArrayUtils.multiplyByScalarAndReturnNew(v1,
-                        -3.0 * Math.sqrt(variances[0]))), ArrayUtils.multiplyByScalarAndReturnNew(v2,
-                -3.0 * Math.sqrt(variances[1])));
-        assertEquals(0.00135 * 0.00135, dist.cdf(x), LARGE_ABSOLUTE_ERROR);
-
-        // -2 std away from mean on basis v1 and v2
-        x = ArrayUtils.sumAndReturnNew(ArrayUtils.sumAndReturnNew(mean, ArrayUtils.multiplyByScalarAndReturnNew(v1,
-                        -2.0 * Math.sqrt(variances[0]))), ArrayUtils.multiplyByScalarAndReturnNew(v2,
-                -2.0 * Math.sqrt(variances[1])));
-        assertEquals(0.02275 * 0.02275, dist.cdf(x), LARGE_ABSOLUTE_ERROR);
-
-        // -1 std away from mean on basis v1 and v2
-        x = ArrayUtils.sumAndReturnNew(ArrayUtils.sumAndReturnNew(mean, ArrayUtils.multiplyByScalarAndReturnNew(v1,
-                        -Math.sqrt(variances[0]))), ArrayUtils.multiplyByScalarAndReturnNew(v2,
-                -Math.sqrt(variances[1])));
-        assertEquals(0.15866 * 0.15866, dist.cdf(x), LARGE_ABSOLUTE_ERROR);
-
-        // on mean value
-        x = mean;
-        assertEquals(0.5 * 0.5, dist.cdf(x), LARGE_ABSOLUTE_ERROR);
-
-        // +1 std away from mean on basis v1 and v2
-        x = ArrayUtils.sumAndReturnNew(ArrayUtils.sumAndReturnNew(mean, ArrayUtils.multiplyByScalarAndReturnNew(v1,
-                        Math.sqrt(variances[0]))), ArrayUtils.multiplyByScalarAndReturnNew(v2,
-                Math.sqrt(variances[1])));
-        assertEquals(0.84134 * 0.84134, dist.cdf(x), LARGE_ABSOLUTE_ERROR);
-
-        // +2 std away from mean on basis v1 and v2
-        x = ArrayUtils.sumAndReturnNew(ArrayUtils.sumAndReturnNew(mean, ArrayUtils.multiplyByScalarAndReturnNew(v1,
-                        2.0 * Math.sqrt(variances[0]))), ArrayUtils.multiplyByScalarAndReturnNew(v2,
-                2.0 * Math.sqrt(variances[1])));
-        assertEquals(0.97725 * 0.97725, dist.cdf(x), LARGE_ABSOLUTE_ERROR);
-
-        // +3 std away from mean on basis v1 and v2
-        x = ArrayUtils.sumAndReturnNew(ArrayUtils.sumAndReturnNew(mean, ArrayUtils.multiplyByScalarAndReturnNew(v1,
-                        3.0 * Math.sqrt(variances[0]))), ArrayUtils.multiplyByScalarAndReturnNew(v2,
-                3.0 * Math.sqrt(variances[1])));
-        assertEquals(0.99865 * 0.99865, dist.cdf(x), LARGE_ABSOLUTE_ERROR);
-
-
-        // Force NotReadyException
-        final var x2 = ArrayUtils.sumAndReturnNew(ArrayUtils.sumAndReturnNew(mean,
-                ArrayUtils.multiplyByScalarAndReturnNew(v1, 3.0 * Math.sqrt(variances[0]))),
-                ArrayUtils.multiplyByScalarAndReturnNew(v2, 3.0 * Math.sqrt(variances[1])));
-        dist.setMean(new double[1]);
-        assertThrows(NotReadyException.class, () -> dist.cdf(x2));
-        assertThrows(NotReadyException.class, () -> dist.cdf(x2, basis));
     }
 
+    /**
+     * Verifies that a point of the wrong length is rejected.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
     @Test
-    void testJointProbability() {
+    void cdf_whenWrongPointLength_throwsIllegalArgumentException()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(createMean(), createCovariance());
+        final var basis = new Matrix(DIMS, DIMS);
+
+        assertThrows(IllegalArgumentException.class, () -> dist.cdf(new double[SHORT_LENGTH]));
+        assertThrows(IllegalArgumentException.class, () -> dist.cdf(new double[LONG_LENGTH], basis));
+    }
+
+    /**
+     * Verifies the c.d.f. for points displaced along the first basis vector of the covariance.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void cdf_whenPointsAlongFirstBasis_matchesStandardNormal()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var mean = createMean();
+        final var dist = new MultivariateNormalDist(mean, createCovariance());
+        dist.processCovariance();
+        final var basis = dist.getCovarianceBasis();
+        final var variances = dist.getVariances();
+        assertNotNull(variances);
+        final var v1 = basis.getSubmatrixAsArray(0, 0, DIMS - 1, 0);
+
+        for (var i = 0; i < STD_OFFSETS.length; i++) {
+            final var x = ArrayUtils.sumAndReturnNew(mean, ArrayUtils.multiplyByScalarAndReturnNew(v1,
+                    STD_OFFSETS[i] * Math.sqrt(variances[0])));
+            assertEquals(STD_CDF[i] * HALF, dist.cdf(x), LARGE_ABSOLUTE_ERROR);
+        }
+    }
+
+    /**
+     * Verifies the c.d.f. for points displaced along the second basis vector of the covariance.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void cdf_whenPointsAlongSecondBasis_matchesStandardNormal()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var mean = createMean();
+        final var dist = new MultivariateNormalDist(mean, createCovariance());
+        dist.processCovariance();
+        final var basis = dist.getCovarianceBasis();
+        final var variances = dist.getVariances();
+        assertNotNull(variances);
+        final var v2 = basis.getSubmatrixAsArray(0, 1, DIMS - 1, 1);
+
+        for (var i = 0; i < STD_OFFSETS.length; i++) {
+            final var x = ArrayUtils.sumAndReturnNew(mean, ArrayUtils.multiplyByScalarAndReturnNew(v2,
+                    STD_OFFSETS[i] * Math.sqrt(variances[1])));
+            assertEquals(HALF * STD_CDF[i], dist.cdf(x), LARGE_ABSOLUTE_ERROR);
+        }
+    }
+
+    /**
+     * Verifies the c.d.f. for points displaced along both basis vectors of the covariance.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void cdf_whenPointsAlongBothBasis_matchesProductOfStandardNormals()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var mean = createMean();
+        final var dist = new MultivariateNormalDist(mean, createCovariance());
+        dist.processCovariance();
+        final var basis = dist.getCovarianceBasis();
+        final var variances = dist.getVariances();
+        assertNotNull(variances);
+        final var v1 = basis.getSubmatrixAsArray(0, 0, DIMS - 1, 0);
+        final var v2 = basis.getSubmatrixAsArray(0, 1, DIMS - 1, 1);
+
+        for (var i = 0; i < STD_OFFSETS.length; i++) {
+            final var x = ArrayUtils.sumAndReturnNew(ArrayUtils.sumAndReturnNew(mean,
+                    ArrayUtils.multiplyByScalarAndReturnNew(v1, STD_OFFSETS[i] * Math.sqrt(variances[0]))),
+                    ArrayUtils.multiplyByScalarAndReturnNew(v2, STD_OFFSETS[i] * Math.sqrt(variances[1])));
+            assertEquals(STD_CDF[i] * STD_CDF[i], dist.cdf(x), LARGE_ABSOLUTE_ERROR);
+        }
+    }
+
+    /**
+     * Verifies that a distribution that is not ready cannot evaluate the c.d.f.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void cdf_whenNotReady_throwsNotReadyException() throws AlgebraException, InvalidCovarianceMatrixException {
+        final var mean = createMean();
+        final var dist = new MultivariateNormalDist(mean, createCovariance());
+        final var basis = new Matrix(DIMS, DIMS);
+        dist.setMean(new double[SHORT_LENGTH]);
+
+        assertThrows(NotReadyException.class, () -> dist.cdf(mean));
+        assertThrows(NotReadyException.class, () -> dist.cdf(mean, basis));
+    }
+
+    /**
+     * Verifies that the joint probability is the product of the probabilities.
+     */
+    @Test
+    void jointProbability_whenProbabilities_returnsProduct() {
         final var randomizer = new UniformRandomizer();
-        final var p = new double[2];
+        final var p = new double[DIMS];
         randomizer.fill(p);
 
         final var jointProbability = MultivariateNormalDist.jointProbability(p);
@@ -411,122 +650,249 @@ class MultivariateNormalDistTest {
         assertEquals(p[0] * p[1], jointProbability, 0.0);
     }
 
+    /**
+     * Verifies that the inverse c.d.f. of an array of probabilities is consistent with the c.d.f.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
     @Test
-    void testInvcdf() throws AlgebraException, InvalidCovarianceMatrixException {
-        final var randomizer = new UniformRandomizer();
-        final var mean = new double[2];
-        randomizer.fill(mean, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-        final var cov = DecomposerHelper.getSymmetricPositiveDefiniteMatrixInstance(
-                DecomposerHelper.getLeftLowerTriangulatorFactor(2));
-
-        final var p = new double[2];
-        randomizer.fill(p); //values between 0.0 and 1.0
-
-        final var dist = new MultivariateNormalDist(mean, cov);
+    void invcdf_whenProbabilityArray_returnsPointWithThatCdf()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(createMean(), createCovariance());
+        final var p = createProbabilities();
 
         assertEquals(dist.cdf(dist.invcdf(p)), MultivariateNormalDist.jointProbability(p), ABSOLUTE_ERROR);
+    }
 
-        // Force IllegalArgumentException
-        assertThrows(IllegalArgumentException.class, () -> dist.invcdf(new double[1]));
+    /**
+     * Verifies that the inverse c.d.f. of an array of probabilities provides the covariance basis.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void invcdf_whenProbabilityArrayAndBasis_returnsPointAndBasis()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(createMean(), createCovariance());
+        final var p = createProbabilities();
+        final var basis = new Matrix(DIMS, DIMS);
 
-        final var basis = new Matrix(2, 2);
         assertEquals(dist.cdf(dist.invcdf(p, basis)), MultivariateNormalDist.jointProbability(p), ABSOLUTE_ERROR);
         assertEquals(dist.getCovarianceBasis(), basis);
+    }
 
-        // Force IllegalArgumentException
-        assertThrows(IllegalArgumentException.class, () -> dist.invcdf(new double[1], basis));
+    /**
+     * Verifies that the inverse c.d.f. of an array of probabilities can be stored in a result array.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void invcdf_whenProbabilityArrayAndResult_storesPointInResult()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(createMean(), createCovariance());
+        final var p = createProbabilities();
+        final var result = new double[DIMS];
 
-        final var result = new double[2];
         dist.invcdf(p, result);
-        assertEquals(dist.cdf(result), MultivariateNormalDist.jointProbability(p), ABSOLUTE_ERROR);
-        assertEquals(dist.getCovarianceBasis(), basis);
 
-        // Force IllegalArgumentException
-        assertThrows(IllegalArgumentException.class, () -> dist.invcdf(new double[1], result));
-        assertThrows(IllegalArgumentException.class, () -> dist.invcdf(p, new double[1]));
+        assertEquals(dist.cdf(result), MultivariateNormalDist.jointProbability(p), ABSOLUTE_ERROR);
+    }
+
+    /**
+     * Verifies that the inverse c.d.f. of an array of probabilities can be stored in a result array together
+     * with the covariance basis.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void invcdf_whenProbabilityArrayResultAndBasis_storesPointAndBasis()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(createMean(), createCovariance());
+        final var p = createProbabilities();
+        final var result = new double[DIMS];
+        final var basis = new Matrix(DIMS, DIMS);
 
         dist.invcdf(p, result, basis);
+
         assertEquals(dist.cdf(result), MultivariateNormalDist.jointProbability(p), ABSOLUTE_ERROR);
         assertEquals(dist.getCovarianceBasis(), basis);
+    }
 
-        // Force IllegalArgumentException
-        assertThrows(IllegalArgumentException.class, () -> dist.invcdf(new double[1], result, basis));
-        assertThrows(IllegalArgumentException.class, () -> dist.invcdf(p, new double[1], basis));
+    /**
+     * Verifies that arrays of the wrong length are rejected by the array based inverse c.d.f. methods.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void invcdf_whenWrongArrayLengths_throwsIllegalArgumentException()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(createMean(), createCovariance());
+        final var p = createProbabilities();
+        final var result = new double[DIMS];
+        final var basis = new Matrix(DIMS, DIMS);
 
-        // Force NotReadyException
-        dist.setMean(new double[1]);
+        assertThrows(IllegalArgumentException.class, () -> dist.invcdf(new double[SHORT_LENGTH]));
+        assertThrows(IllegalArgumentException.class, () -> dist.invcdf(new double[SHORT_LENGTH], basis));
+        assertThrows(IllegalArgumentException.class, () -> dist.invcdf(new double[SHORT_LENGTH], result));
+        assertThrows(IllegalArgumentException.class, () -> dist.invcdf(p, new double[SHORT_LENGTH]));
+        assertThrows(IllegalArgumentException.class, () -> dist.invcdf(new double[SHORT_LENGTH], result, basis));
+        assertThrows(IllegalArgumentException.class, () -> dist.invcdf(p, new double[SHORT_LENGTH], basis));
+    }
+
+    /**
+     * Verifies that a distribution that is not ready cannot evaluate the array based inverse c.d.f.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void invcdf_whenProbabilityArrayAndNotReady_throwsNotReadyException()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(createMean(), createCovariance());
+        final var p = createProbabilities();
+        final var result = new double[DIMS];
+        final var basis = new Matrix(DIMS, DIMS);
+        dist.setMean(new double[SHORT_LENGTH]);
+
         assertThrows(NotReadyException.class, () -> dist.invcdf(p));
         assertThrows(NotReadyException.class, () -> dist.invcdf(p, basis));
         assertThrows(NotReadyException.class, () -> dist.invcdf(p, result));
         assertThrows(NotReadyException.class, () -> dist.invcdf(p, result, basis));
     }
 
+    /**
+     * Verifies that the inverse c.d.f. of a single probability is consistent with the c.d.f.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
     @Test
-    void testInvcdfJointProbability() throws AlgebraException, InvalidCovarianceMatrixException {
-        final var randomizer = new UniformRandomizer();
-        final var mean = new double[2];
-        randomizer.fill(mean, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-        final var cov = DecomposerHelper.getSymmetricPositiveDefiniteMatrixInstance(
-                DecomposerHelper.getLeftLowerTriangulatorFactor(2));
-
-        final var jointP = randomizer.nextDouble();
-        final var singleP = Math.sqrt(jointP);
-        final var p = new double[]{singleP, singleP};
-
-        final var dist = new MultivariateNormalDist(mean, cov);
-
-        final var x = dist.invcdf(p);
+    void invcdf_whenSingleProbability_returnsPointWithThatCdf()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(createMean(), createCovariance());
+        final var x = dist.invcdf(createJointProbabilities());
 
         assertArrayEquals(x, dist.invcdf(dist.cdf(x)), ABSOLUTE_ERROR);
+    }
 
-        // Force IllegalArgumentException
-        assertThrows(IllegalArgumentException.class, () -> dist.invcdf(0.0));
-        assertThrows(IllegalArgumentException.class, () -> dist.invcdf(1.0));
+    /**
+     * Verifies that the inverse c.d.f. of a single probability provides the covariance basis.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void invcdf_whenSingleProbabilityAndBasis_returnsPointAndBasis()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(createMean(), createCovariance());
+        final var x = dist.invcdf(createJointProbabilities());
+        final var basis = new Matrix(DIMS, DIMS);
 
-        final var basis = new Matrix(2, 2);
         assertArrayEquals(x, dist.invcdf(dist.cdf(x), basis), ABSOLUTE_ERROR);
         assertEquals(dist.getCovarianceBasis(), basis);
+    }
 
-        // Force IllegalArgumentException
-        assertThrows(IllegalArgumentException.class, () -> dist.invcdf(0.0, basis));
-        assertThrows(IllegalArgumentException.class, () -> dist.invcdf(1.0, basis));
+    /**
+     * Verifies that the inverse c.d.f. of a single probability can be stored in a result array.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void invcdf_whenSingleProbabilityAndResult_storesPointInResult()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(createMean(), createCovariance());
+        final var x = dist.invcdf(createJointProbabilities());
+        final var result = new double[DIMS];
 
-        final var result = new double[2];
         dist.invcdf(dist.cdf(x), result);
-        assertArrayEquals(x, result, ABSOLUTE_ERROR);
-        assertEquals(dist.getCovarianceBasis(), basis);
 
-        // Force IllegalArgumentException
-        assertThrows(IllegalArgumentException.class, () -> dist.invcdf(dist.cdf(x), new double[1]));
+        assertArrayEquals(x, result, ABSOLUTE_ERROR);
+    }
+
+    /**
+     * Verifies that the inverse c.d.f. of a single probability can be stored in a result array together with
+     * the covariance basis.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void invcdf_whenSingleProbabilityResultAndBasis_storesPointAndBasis()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(createMean(), createCovariance());
+        final var x = dist.invcdf(createJointProbabilities());
+        final var result = new double[DIMS];
+        final var basis = new Matrix(DIMS, DIMS);
 
         final var cdf = dist.cdf(x);
         dist.invcdf(cdf, result, basis);
+
         assertArrayEquals(x, result, ABSOLUTE_ERROR);
         assertEquals(dist.getCovarianceBasis(), basis);
+    }
 
-        // Force IllegalArgumentException
-        assertThrows(IllegalArgumentException.class, () -> dist.invcdf(dist.cdf(x), new double[1], basis));
+    /**
+     * Verifies that probabilities outside of the open interval (0, 1) and results of the wrong length are rejected.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void invcdf_whenInvalidSingleProbabilityOrResultLength_throwsIllegalArgumentException()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(createMean(), createCovariance());
+        final var x = dist.invcdf(createJointProbabilities());
+        final var basis = new Matrix(DIMS, DIMS);
 
-        // Force NotReadyException
-        dist.setMean(new double[1]);
+        assertThrows(IllegalArgumentException.class, () -> dist.invcdf(0.0));
+        assertThrows(IllegalArgumentException.class, () -> dist.invcdf(1.0));
+        assertThrows(IllegalArgumentException.class, () -> dist.invcdf(0.0, basis));
+        assertThrows(IllegalArgumentException.class, () -> dist.invcdf(1.0, basis));
+        assertThrows(IllegalArgumentException.class, () -> dist.invcdf(dist.cdf(x), new double[SHORT_LENGTH]));
+        assertThrows(IllegalArgumentException.class,
+                () -> dist.invcdf(dist.cdf(x), new double[SHORT_LENGTH], basis));
+    }
+
+    /**
+     * Verifies that a distribution that is not ready cannot evaluate the single probability inverse c.d.f.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void invcdf_whenSingleProbabilityAndNotReady_throwsNotReadyException()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(createMean(), createCovariance());
+        final var cdf = dist.cdf(dist.invcdf(createJointProbabilities()));
+        final var result = new double[DIMS];
+        final var basis = new Matrix(DIMS, DIMS);
+        dist.setMean(new double[SHORT_LENGTH]);
+
         assertThrows(NotReadyException.class, () -> dist.invcdf(cdf));
         assertThrows(NotReadyException.class, () -> dist.invcdf(cdf, basis));
         assertThrows(NotReadyException.class, () -> dist.invcdf(cdf, result));
         assertThrows(NotReadyException.class, () -> dist.invcdf(cdf, result, basis));
     }
 
+    /**
+     * Verifies the Mahalanobis distances of a 2D distribution.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
     @Test
-    void testMahalanobisDistance() throws AlgebraException, InvalidCovarianceMatrixException {
-        // check for 2 dimensions
-        final var randomizer = new UniformRandomizer();
-        var mean = new double[2];
-        randomizer.fill(mean, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-        var x = new double[2];
-        randomizer.fill(x, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-        var cov = DecomposerHelper.getSymmetricPositiveDefiniteMatrixInstance(
-                DecomposerHelper.getLeftLowerTriangulatorFactor(2));
+    void mahalanobisDistance_whenTwoDimensions_matchesAnalyticValue()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var mean = createMean();
+        final var x = createMean();
+        final var cov = createCovariance();
 
-        var dist = new MultivariateNormalDist(mean, cov);
+        final var dist = new MultivariateNormalDist(mean, cov);
 
         final var meanMatrix = Matrix.newFromArray(mean);
         final var xMatrix = Matrix.newFromArray(x);
@@ -540,15 +906,25 @@ class MultivariateNormalDistTest {
 
         assertEquals(value.getElementAtIndex(0), dist.squaredMahalanobisDistance(x), ABSOLUTE_ERROR);
         assertEquals(Math.sqrt(value.getElementAt(0, 0)), dist.mahalanobisDistance(x), ABSOLUTE_ERROR);
+    }
 
-        // check for 1 dimension
-        mean = new double[1];
+    /**
+     * Verifies that the Mahalanobis distance of a 1D distribution matches the one of a normal distribution.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void mahalanobisDistance_whenOneDimension_matchesNormalDistribution()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var randomizer = new UniformRandomizer();
+        final var mean = new double[1];
         randomizer.fill(mean, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-        x = new double[1];
+        final var x = new double[1];
         randomizer.fill(x, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-        cov = DecomposerHelper.getSymmetricMatrix(1);
+        final var cov = DecomposerHelper.getSymmetricMatrix(1);
 
-        dist = new MultivariateNormalDist(mean, cov);
+        final var dist = new MultivariateNormalDist(mean, cov);
 
         assertEquals(dist.squaredMahalanobisDistance(x), Math.pow(NormalDist.mahalanobisDistance(x[0], mean[0],
                 Math.sqrt(cov.getElementAtIndex(0))), 2.0), ABSOLUTE_ERROR);
@@ -556,139 +932,227 @@ class MultivariateNormalDistTest {
                 Math.sqrt(cov.getElementAtIndex(0))), ABSOLUTE_ERROR);
     }
 
+    /**
+     * Verifies that the covariance basis and variances are not available before processing the covariance.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
     @Test
-    void testProcessCovariance() throws AlgebraException, InvalidCovarianceMatrixException {
-        final var randomizer = new UniformRandomizer();
-        final var mean = new double[2];
-        randomizer.fill(mean, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-        final var x = new double[2];
-        randomizer.fill(x, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-        final var cov = DecomposerHelper.getSymmetricPositiveDefiniteMatrixInstance(
-                DecomposerHelper.getLeftLowerTriangulatorFactor(2));
+    void getCovarianceBasis_whenCovarianceNotProcessed_returnsNull()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(createMean(), createCovariance());
 
-        final var dist = new MultivariateNormalDist(mean, cov);
-
-        // check default values
         assertNull(dist.getCovarianceBasis());
         assertNull(dist.getVariances());
+    }
 
-        // process
+    /**
+     * Verifies that processing the covariance makes the basis and variances available.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void processCovariance_whenCalled_makesBasisAndVariancesAvailable()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(createMean(), createCovariance());
+
         dist.processCovariance();
 
-        // check correctness
         assertNotNull(dist.getCovarianceBasis());
         assertNotNull(dist.getVariances());
+    }
 
-        // check that basis is orthonormal (its transpose is its inverse)
+    /**
+     * Verifies that the processed basis is orthonormal (its transpose is its inverse).
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void processCovariance_whenCalled_producesOrthonormalBasis()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(createMean(), createCovariance());
+
+        dist.processCovariance();
+
         final var basis = dist.getCovarianceBasis();
-        assertTrue(Matrix.identity(2, 2).equals(basis.multiplyAndReturnNew(basis.transposeAndReturnNew()),
-                ABSOLUTE_ERROR));
+        assertTrue(Matrix.identity(DIMS, DIMS).equals(basis.multiplyAndReturnNew(basis.transposeAndReturnNew()),
+                ABSOLUTE_ERROR), "basis is not orthonormal");
+    }
 
-        // check that covariance can be expressed as: basis * variances * basis'
+    /**
+     * Verifies that the covariance can be expressed as basis * variances * basis'.
+     *
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void processCovariance_whenCalled_basisAndVariancesReconstructCovariance()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var cov = createCovariance();
+        final var dist = new MultivariateNormalDist(createMean(), cov);
+
+        dist.processCovariance();
+
+        final var basis = dist.getCovarianceBasis();
         final var variances = dist.getVariances();
-        final var cov2 = new Matrix(2, 2);
+        final var cov2 = new Matrix(DIMS, DIMS);
         cov2.copyFrom(basis);
         cov2.multiply(Matrix.diagonal(variances));
         cov2.multiply(basis.transposeAndReturnNew());
 
-        assertTrue(cov.equals(cov2, ABSOLUTE_ERROR));
+        assertTrue(cov.equals(cov2, ABSOLUTE_ERROR), "covariance was not reconstructed");
     }
 
+    /**
+     * Verifies that the static propagation with mean, covariance and result stores the propagated distribution.
+     *
+     * @throws WrongSizeException               if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
     @Test
-    void testPropagate() throws WrongSizeException, InvalidCovarianceMatrixException {
-        final var randomizer = new UniformRandomizer();
-        final var mean = new double[2];
-        randomizer.fill(mean, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-        final var cov = DecomposerHelper.getSymmetricPositiveDefiniteMatrixInstance(
-                DecomposerHelper.getLeftLowerTriangulatorFactor(2));
-        cov.multiplyByScalar(1e-4);
+    void propagate_whenMeanCovarianceAndResult_storesPropagatedDistribution()
+            throws WrongSizeException, InvalidCovarianceMatrixException {
+        final var mean = createMean();
+        final var cov = createSmallCovariance();
+        final var evaluator = createEvaluator();
+        final var result = new MultivariateNormalDist();
 
-        final var dist = new MultivariateNormalDist(mean, cov);
-        final var evaluator = new MultivariateNormalDist.JacobianEvaluator() {
-                    @Override
-                    public void evaluate(final double[] x, final double[] y, final Matrix jacobian) {
-                        y[0] = x[0] * x[0] * x[1];
-                        y[1] = 5 * x[0] + Math.sin(x[1]);
-
-                        jacobian.setElementAt(0, 0, 2 * x[0] * x[1]);
-                        jacobian.setElementAt(0, 1, x[0] * x[0]);
-
-                        jacobian.setElementAt(1, 0, 5.0);
-                        jacobian.setElementAt(1, 1, Math.cos(x[1]));
-                    }
-
-                    @Override
-                    public int getNumberOfVariables() {
-                        return 2;
-                    }
-                };
-
-        var result = new MultivariateNormalDist();
         MultivariateNormalDist.propagate(evaluator, mean, cov, result);
 
-        // check correctness
-        final var evaluation = new double[2];
-        var jacobian = new Matrix(2, 2);
-        evaluator.evaluate(mean, evaluation, jacobian);
-        assertArrayEquals(evaluation, result.getMean(), ABSOLUTE_ERROR);
-        assertTrue(result.getCovariance().equals(jacobian.multiplyAndReturnNew(cov).multiplyAndReturnNew(
-                jacobian.transposeAndReturnNew()), ABSOLUTE_ERROR));
+        assertPropagated(evaluator, mean, cov, result);
+    }
 
-        result = MultivariateNormalDist.propagate(evaluator, mean, cov);
+    /**
+     * Verifies that the static propagation with mean and covariance returns the propagated distribution.
+     *
+     * @throws WrongSizeException               if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void propagate_whenMeanAndCovariance_returnsPropagatedDistribution()
+            throws WrongSizeException, InvalidCovarianceMatrixException {
+        final var mean = createMean();
+        final var cov = createSmallCovariance();
+        final var evaluator = createEvaluator();
 
-        // check correctness
-        assertArrayEquals(evaluation, result.getMean(), ABSOLUTE_ERROR);
-        assertTrue(result.getCovariance().equals(jacobian.multiplyAndReturnNew(cov).multiplyAndReturnNew(
-                jacobian.transposeAndReturnNew()), ABSOLUTE_ERROR));
+        final var result = MultivariateNormalDist.propagate(evaluator, mean, cov);
 
-        result = new MultivariateNormalDist();
+        assertPropagated(evaluator, mean, cov, result);
+    }
+
+    /**
+     * Verifies that the static propagation of a distribution stores the propagated distribution in a result.
+     *
+     * @throws WrongSizeException               if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void propagate_whenDistributionAndResult_storesPropagatedDistribution()
+            throws WrongSizeException, InvalidCovarianceMatrixException {
+        final var mean = createMean();
+        final var cov = createSmallCovariance();
+        final var dist = new MultivariateNormalDist(mean, cov);
+        final var evaluator = createEvaluator();
+        final var result = new MultivariateNormalDist();
+
         MultivariateNormalDist.propagate(evaluator, dist, result);
 
-        // check correctness
-        assertArrayEquals(evaluation, result.getMean(), ABSOLUTE_ERROR);
-        assertTrue(result.getCovariance().equals(jacobian.multiplyAndReturnNew(cov).multiplyAndReturnNew(
-                jacobian.transposeAndReturnNew()), ABSOLUTE_ERROR));
+        assertPropagated(evaluator, mean, cov, result);
+    }
 
-        result = MultivariateNormalDist.propagate(evaluator, dist);
+    /**
+     * Verifies that the static propagation of a distribution returns the propagated distribution.
+     *
+     * @throws WrongSizeException               if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void propagate_whenDistribution_returnsPropagatedDistribution()
+            throws WrongSizeException, InvalidCovarianceMatrixException {
+        final var mean = createMean();
+        final var cov = createSmallCovariance();
+        final var dist = new MultivariateNormalDist(mean, cov);
+        final var evaluator = createEvaluator();
 
-        // check correctness
-        assertArrayEquals(evaluation, result.getMean(), ABSOLUTE_ERROR);
-        assertTrue(result.getCovariance().equals(jacobian.multiplyAndReturnNew(cov).multiplyAndReturnNew(
-                jacobian.transposeAndReturnNew()), ABSOLUTE_ERROR));
+        final var result = MultivariateNormalDist.propagate(evaluator, dist);
 
-        result = new MultivariateNormalDist();
+        assertPropagated(evaluator, mean, cov, result);
+    }
+
+    /**
+     * Verifies that propagating this distribution stores the propagated distribution in a result.
+     *
+     * @throws WrongSizeException               if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void propagateThisDistribution_whenResult_storesPropagatedDistribution()
+            throws WrongSizeException, InvalidCovarianceMatrixException {
+        final var mean = createMean();
+        final var cov = createSmallCovariance();
+        final var dist = new MultivariateNormalDist(mean, cov);
+        final var evaluator = createEvaluator();
+        final var result = new MultivariateNormalDist();
+
         dist.propagateThisDistribution(evaluator, result);
 
-        // check correctness
-        assertArrayEquals(evaluation, result.getMean(), ABSOLUTE_ERROR);
-        assertTrue(result.getCovariance().equals(jacobian.multiplyAndReturnNew(cov).multiplyAndReturnNew(
-                jacobian.transposeAndReturnNew()), ABSOLUTE_ERROR));
+        assertPropagated(evaluator, mean, cov, result);
+    }
 
-        result = dist.propagateThisDistribution(evaluator);
+    /**
+     * Verifies that propagating this distribution returns the propagated distribution.
+     *
+     * @throws WrongSizeException               if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void propagateThisDistribution_whenNoResult_returnsPropagatedDistribution()
+            throws WrongSizeException, InvalidCovarianceMatrixException {
+        final var mean = createMean();
+        final var cov = createSmallCovariance();
+        final var dist = new MultivariateNormalDist(mean, cov);
+        final var evaluator = createEvaluator();
 
-        // check correctness
-        assertArrayEquals(evaluation, result.getMean(), ABSOLUTE_ERROR);
-        assertTrue(result.getCovariance().equals(jacobian.multiplyAndReturnNew(cov).multiplyAndReturnNew(
-                jacobian.transposeAndReturnNew()), ABSOLUTE_ERROR));
+        final var result = dist.propagateThisDistribution(evaluator);
+
+        assertPropagated(evaluator, mean, cov, result);
+    }
+
+    /**
+     * Verifies that the propagated distribution matches the statistics of many randomly generated samples
+     * propagated through the function.
+     *
+     * @throws WrongSizeException               if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void propagate_whenManyRandomSamples_matchesMonteCarloEstimation()
+            throws WrongSizeException, InvalidCovarianceMatrixException {
+        final var mean = createMean();
+        final var cov = createSmallCovariance();
+        final var evaluator = createEvaluator();
+        final var result = MultivariateNormalDist.propagate(evaluator, mean, cov);
 
         // generate a large number of Gaussian random samples and propagate
         // through function.
         final var multiRandomizer = new MultivariateGaussianRandomizer(mean, cov);
-        final var x = new double[2];
-        final var y = new double[2];
-        jacobian = new Matrix(2, 2);
+        final var x = new double[DIMS];
+        final var y = new double[DIMS];
+        final var jacobian = new Matrix(DIMS, DIMS);
 
-        final var resultMean = new double[2];
-        final var row = new Matrix(1, 2);
-        final var col = new Matrix(2, 1);
-        final var sqr = new Matrix(2, 2);
-        final var sqrSum = new Matrix(2, 2);
-        double[] tmp;
+        final var resultMean = new double[DIMS];
+        final var row = new Matrix(1, DIMS);
+        final var col = new Matrix(DIMS, 1);
+        final var sqr = new Matrix(DIMS, DIMS);
+        final var sqrSum = new Matrix(DIMS, DIMS);
         for (var i = 0; i < N_SAMPLES; i++) {
             multiRandomizer.next(x);
             evaluator.evaluate(x, y, jacobian);
 
-            tmp = Arrays.copyOf(y, 2);
+            final var tmp = Arrays.copyOf(y, DIMS);
             ArrayUtils.multiplyByScalar(tmp, 1.0 / (double) N_SAMPLES, tmp);
             ArrayUtils.sum(resultMean, tmp, resultMean);
 
@@ -711,6 +1175,113 @@ class MultivariateNormalDistTest {
 
         final var maxCov = Math.max(ArrayUtils.max(result.getCovariance().getBuffer()),
                 Math.abs(ArrayUtils.min(result.getCovariance().getBuffer())));
-        assertTrue(resultCov.equals(result.getCovariance(), RELATIVE_ERROR * maxCov));
+        assertTrue(resultCov.equals(result.getCovariance(), RELATIVE_ERROR * maxCov),
+                "propagated covariance does not match Monte Carlo estimation");
+    }
+
+    /**
+     * Asserts that a distribution is the result of propagating the provided mean and covariance through the
+     * provided evaluator.
+     *
+     * @param evaluator evaluator of the propagated function.
+     * @param mean      mean of the original distribution.
+     * @param cov       covariance of the original distribution.
+     * @param result    propagated distribution to check.
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    private static void assertPropagated(
+            final MultivariateNormalDist.JacobianEvaluator evaluator, final double[] mean, final Matrix cov,
+            final MultivariateNormalDist result) throws WrongSizeException {
+        final var evaluation = new double[DIMS];
+        final var jacobian = new Matrix(DIMS, DIMS);
+        evaluator.evaluate(mean, evaluation, jacobian);
+
+        assertArrayEquals(evaluation, result.getMean(), ABSOLUTE_ERROR);
+        assertTrue(result.getCovariance().equals(jacobian.multiplyAndReturnNew(cov).multiplyAndReturnNew(
+                jacobian.transposeAndReturnNew()), ABSOLUTE_ERROR), "propagated covariance does not match");
+    }
+
+    /**
+     * Creates a mocked evaluator of the function y = (x0^2 * x1, 5 * x0 + sin(x1)) and its Jacobian.
+     *
+     * @return a new evaluator.
+     */
+    private static MultivariateNormalDist.JacobianEvaluator createEvaluator() {
+        final var evaluator = mock(MultivariateNormalDist.JacobianEvaluator.class, withSettings().stubOnly());
+        doAnswer(invocation -> {
+            final double[] x = invocation.getArgument(0);
+            final double[] y = invocation.getArgument(1);
+            final Matrix jacobian = invocation.getArgument(2);
+
+            y[0] = x[0] * x[0] * x[1];
+            y[1] = LINEAR_COEFFICIENT * x[0] + Math.sin(x[1]);
+
+            jacobian.setElementAt(0, 0, 2 * x[0] * x[1]);
+            jacobian.setElementAt(0, 1, x[0] * x[0]);
+
+            jacobian.setElementAt(1, 0, LINEAR_COEFFICIENT);
+            jacobian.setElementAt(1, 1, Math.cos(x[1]));
+            return null;
+        }).when(evaluator).evaluate(any(), any(), any());
+        when(evaluator.getNumberOfVariables()).thenReturn(DIMS);
+        return evaluator;
+    }
+
+    /**
+     * Creates a random mean array.
+     *
+     * @return a new mean array.
+     */
+    private static double[] createMean() {
+        final var randomizer = new UniformRandomizer();
+        final var mean = new double[DIMS];
+        randomizer.fill(mean, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        return mean;
+    }
+
+    /**
+     * Creates an array of random probabilities between 0.0 and 1.0.
+     *
+     * @return a new array of probabilities.
+     */
+    private static double[] createProbabilities() {
+        final var randomizer = new UniformRandomizer();
+        final var p = new double[DIMS];
+        randomizer.fill(p);
+        return p;
+    }
+
+    /**
+     * Creates an array of equal probabilities whose product is a random joint probability.
+     *
+     * @return a new array of probabilities.
+     */
+    private static double[] createJointProbabilities() {
+        final var randomizer = new UniformRandomizer();
+        final var singleP = Math.sqrt(randomizer.nextDouble());
+        return new double[]{singleP, singleP};
+    }
+
+    /**
+     * Creates a random symmetric positive definite covariance matrix.
+     *
+     * @return a new covariance matrix.
+     * @throws WrongSizeException if the matrix cannot be created.
+     */
+    private static Matrix createCovariance() throws WrongSizeException {
+        return DecomposerHelper.getSymmetricPositiveDefiniteMatrixInstance(
+                DecomposerHelper.getLeftLowerTriangulatorFactor(DIMS));
+    }
+
+    /**
+     * Creates a random symmetric positive definite covariance matrix with small values.
+     *
+     * @return a new covariance matrix.
+     * @throws WrongSizeException if the matrix cannot be created.
+     */
+    private static Matrix createSmallCovariance() throws WrongSizeException {
+        final var cov = createCovariance();
+        cov.multiplyByScalar(SMALL_COVARIANCE_FACTOR);
+        return cov;
     }
 }
