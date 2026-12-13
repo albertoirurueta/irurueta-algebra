@@ -1,0 +1,874 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ArrayUtils.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-algebra</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.algebra</a> &gt; <span class="el_source">ArrayUtils.java</span></div><h1>ArrayUtils.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2012 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.algebra;
+
+import java.util.Arrays;
+
+/**
+ * Class containing utility methods for common operations with arrays of values.
+ */
+@SuppressWarnings(&quot;DuplicatedCode&quot;)
+public final class ArrayUtils {
+
+    /**
+     * Constructor.
+     */
+    private ArrayUtils() {
+    }
+
+    /**
+     * Multiplies values in provided input array by provided scalar value
+     * and stores the result in provided result array.
+     *
+     * @param inputArray Array to be multiplied.
+     * @param scalar     Scalar used for multiplication.
+     * @param result     Array where result is stored.
+     * @throws IllegalArgumentException Thrown if inputArray length and result
+     *                                  array length are not equal.
+     */
+    public static void multiplyByScalar(final double[] inputArray, final double scalar, final double[] result) {
+<span class="fc bfc" id="L43" title="All 2 branches covered.">        if (inputArray.length != result.length) {</span>
+<span class="fc" id="L44">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L46">        internalMultiplyByScalar(inputArray, scalar, result);</span>
+<span class="fc" id="L47">    }</span>
+
+    /**
+     * Multiplies values in provided input array by provided scalar value
+     * and stores the result in provided result array.
+     *
+     * @param inputArray Array to be multiplied.
+     * @param scalar     Scalar used for multiplication.
+     * @param result     Array where result is stored.
+     * @throws IllegalArgumentException Thrown if inputArray length and result
+     *                                  array length are not equal.
+     */
+    public static void multiplyByScalar(final Complex[] inputArray, final double scalar, final Complex[] result) {
+<span class="fc bfc" id="L60" title="All 2 branches covered.">        if (inputArray.length != result.length) {</span>
+<span class="fc" id="L61">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L63">        internalMultiplyByScalar(inputArray, scalar, result);</span>
+<span class="fc" id="L64">    }</span>
+
+    /**
+     * Multiplies values in provided array by provided scalar value and returns
+     * the result in a new array.
+     *
+     * @param inputArray Array to be multiplied.
+     * @param scalar     Scalar used for multiplication.
+     * @return Result obtained after multiplying input array by provided scalar
+     * value.
+     */
+    public static double[] multiplyByScalarAndReturnNew(final double[] inputArray, final double scalar) {
+<span class="fc" id="L76">        final var result = new double[inputArray.length];</span>
+<span class="fc" id="L77">        internalMultiplyByScalar(inputArray, scalar, result);</span>
+<span class="fc" id="L78">        return result;</span>
+    }
+
+    /**
+     * Multiplies values in provided array by provided scalar value and returns
+     * the result in a new array.
+     *
+     * @param inputArray Array to be multiplied.
+     * @param scalar     Scalar used for multiplication.
+     * @return Result obtained after multiplying input array by provided scalar
+     * value.
+     */
+    public static Complex[] multiplyByScalarAndReturnNew(final Complex[] inputArray, final double scalar) {
+<span class="fc" id="L91">        final var result = new Complex[inputArray.length];</span>
+        // instantiate Complex instances in result array containing values of
+        // provided array multiplied by scalar value
+<span class="fc bfc" id="L94" title="All 2 branches covered.">        for (var i = 0; i &lt; inputArray.length; i++) {</span>
+<span class="fc" id="L95">            result[i] = new Complex(inputArray[i].getReal() * scalar,</span>
+<span class="fc" id="L96">                    inputArray[i].getImaginary() * scalar);</span>
+        }
+<span class="fc" id="L98">        return result;</span>
+    }
+
+    /**
+     * Sums provided operands arrays and stores the result in provided result
+     * array (i.e. result = firstOperand + secondOperand). Summation is done
+     * in an element by element basis.
+     * Provided array result must be initialized.
+     * All arrays must have the same length.
+     *
+     * @param firstOperand  First operand.
+     * @param secondOperand Second operand.
+     * @param result        Result of summation.
+     * @throws IllegalArgumentException Raised if not all arrays have the same
+     *                                  length.
+     */
+    public static void sum(final double[] firstOperand, final double[] secondOperand, final double[] result) {
+<span class="pc bpc" id="L115" title="1 of 4 branches missed.">        if (firstOperand.length != secondOperand.length || firstOperand.length != result.length) {</span>
+<span class="fc" id="L116">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L118">        internalSum(firstOperand, secondOperand, result);</span>
+<span class="fc" id="L119">    }</span>
+
+    /**
+     * Sums provided operands arrays and stores the result in provided result
+     * array (i.e. result = firstOperand + secondOperand). Summation is done
+     * in an element by element basis.
+     * Provided array result must be initialized.
+     * All arrays must have the same length.
+     *
+     * @param firstOperand  First operand.
+     * @param secondOperand Second operand.
+     * @param result        Result of summation.
+     * @throws IllegalArgumentException Raised if not all arrays have the same
+     *                                  length.
+     */
+    public static void sum(
+            final Complex[] firstOperand, final Complex[] secondOperand, final Complex[] result) {
+<span class="pc bpc" id="L136" title="1 of 4 branches missed.">        if (firstOperand.length != secondOperand.length || firstOperand.length != result.length) {</span>
+<span class="fc" id="L137">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L139">        internalSum(firstOperand, secondOperand, result);</span>
+<span class="fc" id="L140">    }</span>
+
+    /**
+     * Sums provided operands and returns the result as a new array instance.
+     * Summation is done in an element by element basis.
+     *
+     * @param firstOperand  First operand.
+     * @param secondOperand Second operand.
+     * @return Sum of first and second operands.
+     * @throws IllegalArgumentException Raised if first and second operands
+     *                                  arrays don't have the same length.
+     */
+    public static double[] sumAndReturnNew(final double[] firstOperand, final double[] secondOperand) {
+<span class="fc bfc" id="L153" title="All 2 branches covered.">        if (firstOperand.length != secondOperand.length) {</span>
+<span class="fc" id="L154">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L157">        final var result = new double[firstOperand.length];</span>
+<span class="fc" id="L158">        internalSum(firstOperand, secondOperand, result);</span>
+<span class="fc" id="L159">        return result;</span>
+    }
+
+    /**
+     * Sums provided operands and returns the result as a new array instance.
+     * Summation is done in an element by element basis
+     *
+     * @param firstOperand  First operand
+     * @param secondOperand Second operand
+     * @return Sum of first and second operands
+     * @throws IllegalArgumentException Raised if first and second operands
+     *                                  arrays don't have the same length
+     */
+    public static Complex[] sumAndReturnNew(final Complex[] firstOperand, final Complex[] secondOperand) {
+<span class="fc bfc" id="L173" title="All 2 branches covered.">        if (firstOperand.length != secondOperand.length) {</span>
+<span class="fc" id="L174">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L177">        final var result = new Complex[firstOperand.length];</span>
+        // initialize each element of result matrix
+<span class="fc bfc" id="L179" title="All 2 branches covered.">        for (var i = 0; i &lt; firstOperand.length; i++) {</span>
+<span class="fc" id="L180">            result[i] = firstOperand[i].addAndReturnNew(secondOperand[i]);</span>
+        }
+<span class="fc" id="L182">        return result;</span>
+    }
+
+    /**
+     * Subtracts provided operands arrays and stores the result in provided
+     * result array (i.e. result = firstOperand - secondOperand). Subtraction is
+     * done in an element by element basis.
+     * Provided array result must be initialized.
+     * All arrays must have the same length.
+     *
+     * @param firstOperand  First operand.
+     * @param secondOperand Second operand.
+     * @param result        Result of subtraction.
+     * @throws IllegalArgumentException Raised if not all arrays have the same
+     *                                  length.
+     */
+    public static void subtract(final double[] firstOperand, final double[] secondOperand, final double[] result) {
+<span class="pc bpc" id="L199" title="1 of 4 branches missed.">        if (firstOperand.length != secondOperand.length || firstOperand.length != result.length) {</span>
+<span class="fc" id="L200">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L202">        internalSubtract(firstOperand, secondOperand, result);</span>
+<span class="fc" id="L203">    }</span>
+
+    /**
+     * Subtracts provided operands arrays and stores the result in provided
+     * result array (i.e. result = firstOperand - secondOperand). Subtraction is
+     * done in an element by element basis
+     * Provided array result must be initialized.
+     * All arrays must have the same length
+     *
+     * @param firstOperand  First operand
+     * @param secondOperand Second operand
+     * @param result        Result of subtraction
+     * @throws IllegalArgumentException Raised if not all arrays have the same
+     *                                  length
+     */
+    public static void subtract(final Complex[] firstOperand, final Complex[] secondOperand, final Complex[] result) {
+<span class="pc bpc" id="L219" title="1 of 4 branches missed.">        if (firstOperand.length != secondOperand.length || firstOperand.length != result.length) {</span>
+<span class="fc" id="L220">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc" id="L222">        internalSubtract(firstOperand, secondOperand, result);</span>
+<span class="fc" id="L223">    }</span>
+
+    /**
+     * Subtracts provided operands and returns the result as a new array
+     * instance.
+     * Subtraction is done in an element by element basis.
+     *
+     * @param firstOperand  First operand
+     * @param secondOperand Second operand
+     * @return Subtraction of first and second operands
+     * @throws IllegalArgumentException Raised if first and second operands
+     *                                  arrays don't have the same length
+     */
+    public static double[] subtractAndReturnNew(final double[] firstOperand, final double[] secondOperand) {
+<span class="fc bfc" id="L237" title="All 2 branches covered.">        if (firstOperand.length != secondOperand.length) {</span>
+<span class="fc" id="L238">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L241">        final var result = new double[firstOperand.length];</span>
+<span class="fc" id="L242">        internalSubtract(firstOperand, secondOperand, result);</span>
+<span class="fc" id="L243">        return result;</span>
+    }
+
+    /**
+     * Subtracts provided operands and returns the result as a new array
+     * instance.
+     * Subtraction is done in an element by element basis
+     *
+     * @param firstOperand  First operand
+     * @param secondOperand Second operand
+     * @return Subtraction of first and second operands
+     * @throws IllegalArgumentException Raised if first and second operands
+     *                                  arrays don't have the same length
+     */
+    public static Complex[] subtractAndReturnNew(final Complex[] firstOperand, final Complex[] secondOperand) {
+<span class="fc bfc" id="L258" title="All 2 branches covered.">        if (firstOperand.length != secondOperand.length) {</span>
+<span class="fc" id="L259">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L262">        final var result = new Complex[firstOperand.length];</span>
+        // initialize each element of result matrix
+<span class="fc bfc" id="L264" title="All 2 branches covered.">        for (int i = 0; i &lt; firstOperand.length; i++) {</span>
+<span class="fc" id="L265">            result[i] = firstOperand[i].subtractAndReturnNew(secondOperand[i]);</span>
+        }
+<span class="fc" id="L267">        return result;</span>
+    }
+
+    /**
+     * Computes the dot product of provided arrays as the sum of the product
+     * of the elements of both arrays.
+     *
+     * @param firstOperand  First operand.
+     * @param secondOperand Second operand.
+     * @return Dot product.
+     * @throws IllegalArgumentException Raised if first and second operands
+     *                                  arrays don't have the same length.
+     */
+    public static double dotProduct(final double[] firstOperand, final double[] secondOperand) {
+<span class="fc bfc" id="L281" title="All 2 branches covered.">        if (firstOperand.length != secondOperand.length) {</span>
+<span class="fc" id="L282">            throw new IllegalArgumentException(&quot;both operands must have same length&quot;);</span>
+        }
+
+<span class="fc" id="L285">        var result = 0.0;</span>
+<span class="fc bfc" id="L286" title="All 2 branches covered.">        for (var i = 0; i &lt; firstOperand.length; i++) {</span>
+<span class="fc" id="L287">            result += firstOperand[i] * secondOperand[i];</span>
+        }
+<span class="fc" id="L289">        return result;</span>
+    }
+
+    /**
+     * Computes the dot product of provided arrays as the sum of the product of
+     * the elements of both arrays.
+     *
+     * @param firstOperand   first operand.
+     * @param secondOperand  second operand.
+     * @param jacobianFirst  matrix where jacobian of first operand will be
+     *                       stored. Must be a column matrix having the same number of rows as the
+     *                       first operand length.
+     * @param jacobianSecond matrix where jacobian of second operand will be
+     *                       stored. Must be a column matrix having the same number of rows as the
+     *                       second operand length.
+     * @return dot product.
+     * @throws IllegalArgumentException if first and second operands don't have
+     *                                  the same length or if jacobian matrices are not column vectors having
+     *                                  the same length as their respective operands.
+     */
+    public static double dotProduct(final double[] firstOperand, final double[] secondOperand,
+                                    final Matrix jacobianFirst, final Matrix jacobianSecond) {
+<span class="pc bpc" id="L311" title="1 of 2 branches missed.">        if (jacobianFirst != null</span>
+<span class="pc bpc" id="L312" title="1 of 4 branches missed.">                &amp;&amp; (jacobianFirst.getRows() != 1 || jacobianFirst.getColumns() != firstOperand.length)) {</span>
+<span class="fc" id="L313">            throw new IllegalArgumentException(&quot;jacobian first must be a row vector having the same number of &quot;</span>
+                    + &quot;columns as first operand length&quot;);
+        }
+<span class="pc bpc" id="L316" title="1 of 2 branches missed.">        if (jacobianSecond != null</span>
+<span class="pc bpc" id="L317" title="1 of 4 branches missed.">                &amp;&amp; (jacobianSecond.getRows() != 1 || jacobianSecond.getColumns() != secondOperand.length)) {</span>
+<span class="fc" id="L318">            throw new IllegalArgumentException(&quot;jacobian second must be a row vector having the same number of &quot;</span>
+                    + &quot;columns as second operand length&quot;);
+        }
+
+<span class="pc bpc" id="L322" title="1 of 2 branches missed.">        if (jacobianFirst != null) {</span>
+<span class="fc" id="L323">            jacobianFirst.setSubmatrix(0, 0, 0,</span>
+                    firstOperand.length - 1, firstOperand);
+        }
+<span class="pc bpc" id="L326" title="1 of 2 branches missed.">        if (jacobianSecond != null) {</span>
+<span class="fc" id="L327">            jacobianSecond.setSubmatrix(0, 0, 0,</span>
+                    secondOperand.length - 1, secondOperand);
+        }
+
+<span class="fc" id="L331">        return dotProduct(firstOperand, secondOperand);</span>
+    }
+
+    /**
+     * Computes the dot product of provided arrays as the sum of the product
+     * of the elements of both arrays.
+     *
+     * @param firstOperand  First operand
+     * @param secondOperand Second operand
+     * @return Dot product
+     * @throws IllegalArgumentException Raised if first and second operands
+     *                                  arrays don't have the same length
+     */
+    public static Complex dotProduct(final Complex[] firstOperand, final Complex[] secondOperand) {
+<span class="fc bfc" id="L345" title="All 2 branches covered.">        if (firstOperand.length != secondOperand.length) {</span>
+<span class="fc" id="L346">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L349">        final var result = new Complex(0.0);</span>
+<span class="fc bfc" id="L350" title="All 2 branches covered.">        for (var i = 0; i &lt; firstOperand.length; i++) {</span>
+<span class="fc" id="L351">            result.add(firstOperand[i].multiplyAndReturnNew(secondOperand[i]));</span>
+        }
+<span class="fc" id="L353">        return result;</span>
+    }
+
+    /**
+     * Computes the angle between two vectors.
+     * The angle is defined between 0 and PI.
+     *
+     * @param firstOperand  first operand.
+     * @param secondOperand second operand.
+     * @return angle between arrays.
+     * @throws IllegalArgumentException if first and second operands don't have
+     *                                  the same length.
+     */
+    public static double angle(final double[] firstOperand, final double[] secondOperand) {
+<span class="fc" id="L367">        final var norm1 = Utils.normF(firstOperand);</span>
+<span class="fc" id="L368">        final var norm2 = Utils.normF(secondOperand);</span>
+<span class="fc" id="L369">        return Math.acos(Math.min(dotProduct(firstOperand, secondOperand) / norm1 / norm2, 1.0));</span>
+    }
+
+    /**
+     * Normalizes provided array and computes corresponding jacobian.
+     *
+     * @param v        array to be normalized.
+     * @param result   array where result of normalized array will be stored.
+     * @param jacobian matrix where jacobian will be stored.
+     * @throws IllegalArgumentException if provided arrays don't have the same
+     *                                  length or if provided jacobian is not NxN, where N is length of arrays.
+     */
+    public static void normalize(final double[] v, final double[] result, final Matrix jacobian) {
+<span class="fc" id="L382">        final var s = v.length;</span>
+
+<span class="fc bfc" id="L384" title="All 2 branches covered.">        if (s != result.length) {</span>
+<span class="fc" id="L385">            throw new IllegalArgumentException(&quot;both arrays must have the same length&quot;);</span>
+        }
+
+<span class="pc bpc" id="L388" title="1 of 6 branches missed.">        if (jacobian != null &amp;&amp; (jacobian.getRows() != s || jacobian.getColumns() != s)) {</span>
+<span class="fc" id="L389">            throw new IllegalArgumentException(&quot;provided jacobian is not NxN where N is length of v&quot;);</span>
+        }
+
+<span class="fc" id="L392">        final var n2 = dotProduct(v, v);</span>
+<span class="fc" id="L393">        final var n = Math.sqrt(n2);</span>
+
+<span class="fc bfc" id="L395" title="All 2 branches covered.">        if (jacobian != null) {</span>
+            try {
+<span class="fc" id="L397">                final var n3 = n * n2;</span>
+
+                // VN_v = (n2*eye(s) - v*v') / n3
+<span class="fc" id="L400">                Matrix.identity(jacobian);</span>
+<span class="fc" id="L401">                jacobian.multiplyByScalar(n2);</span>
+<span class="fc" id="L402">                jacobian.subtract(Matrix.newFromArray(v, true)</span>
+<span class="fc" id="L403">                        .multiplyAndReturnNew(Matrix.newFromArray(v, false)));</span>
+<span class="fc bfc" id="L404" title="All 2 branches covered.">                if (n3 != 0.0) {</span>
+<span class="fc" id="L405">                    jacobian.multiplyByScalar(1.0 / n3);</span>
+                } else {
+<span class="fc" id="L407">                    jacobian.initialize(Double.MAX_VALUE);</span>
+                }
+<span class="nc" id="L409">            } catch (final WrongSizeException e) {</span>
+<span class="nc" id="L410">                throw new IllegalStateException(e);</span>
+<span class="fc" id="L411">            }</span>
+        }
+
+<span class="fc bfc" id="L414" title="All 2 branches covered.">        if (n != 0.0) {</span>
+<span class="fc" id="L415">            internalMultiplyByScalar(v, 1.0 / n, result);</span>
+        } else {
+<span class="fc" id="L417">            Arrays.fill(result, Double.MAX_VALUE);</span>
+        }
+<span class="fc" id="L419">    }</span>
+
+    /**
+     * Normalizes provided array, updates its values and computes corresponding
+     * jacobian.
+     *
+     * @param v        array to be normalized and updated.
+     * @param jacobian matrix where jacobian will be stored.
+     * @throws IllegalArgumentException if provided jacobian is not NxN, where N
+     *                                  is length of arrays.
+     */
+    public static void normalize(final double[] v, final Matrix jacobian) {
+<span class="fc" id="L431">        normalize(v, v, jacobian);</span>
+<span class="fc" id="L432">    }</span>
+
+    /**
+     * Normalizes provided array.
+     *
+     * @param v      array to be normalized.
+     * @param result array where result of normalized array will be stored.
+     * @throws IllegalArgumentException if provided arrays don't have the same
+     *                                  length.
+     */
+    public static void normalize(final double[] v, final double[] result) {
+<span class="fc" id="L443">        normalize(v, result, null);</span>
+<span class="fc" id="L444">    }</span>
+
+    /**
+     * Normalizes provided array and updates its values.
+     *
+     * @param v array to be normalized and updated.
+     */
+    public static void normalize(final double[] v) {
+<span class="fc" id="L452">        normalize(v, (Matrix) null);</span>
+<span class="fc" id="L453">    }</span>
+
+    /**
+     * Normalizes provided array and computes corresponding jacobian.
+     *
+     * @param v        array to be normalized.
+     * @param jacobian matrix where jacobian will be stored.
+     * @return a new array instance containing normalized array.
+     * @throws IllegalArgumentException if provided jacobian is not NxN, where N
+     *                                  is length of arrays.
+     */
+    public static double[] normalizeAndReturnNew(final double[] v, final Matrix jacobian) {
+<span class="fc" id="L465">        final var result = new double[v.length];</span>
+<span class="fc" id="L466">        normalize(v, result, jacobian);</span>
+<span class="fc" id="L467">        return result;</span>
+    }
+
+    /**
+     * Normalizes provided array.
+     *
+     * @param v array to be normalized.
+     * @return a new array instance containing normalized array.
+     */
+    public static double[] normalizeAndReturnNew(final double[] v) {
+<span class="fc" id="L477">        return normalizeAndReturnNew(v, null);</span>
+    }
+
+    /**
+     * Reverses the order of elements in the array.
+     *
+     * @param v      array to be reversed.
+     * @param result instance where results will be stored.
+     * @throws IllegalArgumentException if provided arrays don't have the same
+     *                                  length.
+     */
+    public static void reverse(final double[] v, final double[] result) {
+
+<span class="fc" id="L490">        final var length = v.length;</span>
+
+<span class="fc bfc" id="L492" title="All 2 branches covered.">        if (result.length != length) {</span>
+<span class="fc" id="L493">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L496">        final var halfLength = length / 2;</span>
+        double tmp;
+<span class="fc bfc" id="L498" title="All 2 branches covered.">        for (int i = 0, j = length - 1; i &lt; halfLength; i++, j--) {</span>
+<span class="fc" id="L499">            tmp = v[i];</span>
+<span class="fc" id="L500">            result[i] = v[j];</span>
+<span class="fc" id="L501">            result[j] = tmp;</span>
+        }
+
+<span class="fc bfc" id="L504" title="All 2 branches covered.">        if (length % 2 != 0) {</span>
+            // if length is odd, copy central value
+<span class="fc" id="L506">            result[halfLength] = v[halfLength];</span>
+        }
+<span class="fc" id="L508">    }</span>
+
+    /**
+     * Reverses provided array. This method updates provided array to contain
+     * its reversed values.
+     *
+     * @param v array to be reversed.
+     */
+    public static void reverse(final double[] v) {
+<span class="fc" id="L517">        reverse(v, v);</span>
+<span class="fc" id="L518">    }</span>
+
+    /**
+     * Reverses the order of elements in the array.
+     *
+     * @param v      array to be reversed.
+     * @param result instance where results will be stored.
+     * @throws IllegalArgumentException if provided arrays don't have the same
+     *                                  length.
+     */
+    public static void reverse(final Complex[] v, final Complex[] result) {
+
+<span class="fc" id="L530">        final var length = v.length;</span>
+
+<span class="fc bfc" id="L532" title="All 2 branches covered.">        if (result.length != length) {</span>
+<span class="fc" id="L533">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc" id="L536">        final var halfLength = length / 2;</span>
+        Complex tmp;
+<span class="fc bfc" id="L538" title="All 2 branches covered.">        if (v != result) {</span>
+            // for different instances, copy values
+<span class="fc bfc" id="L540" title="All 2 branches covered.">            for (int i = 0, j = length - 1; i &lt; halfLength; i++, j--) {</span>
+<span class="fc" id="L541">                tmp = new Complex(v[i]);</span>
+<span class="fc" id="L542">                result[i] = new Complex(v[j]);</span>
+<span class="fc" id="L543">                result[j] = tmp;</span>
+            }
+
+<span class="fc bfc" id="L546" title="All 2 branches covered.">            if (length % 2 != 0) {</span>
+                // if length is odd, copy central value
+<span class="fc" id="L548">                result[halfLength] = new Complex(v[halfLength]);</span>
+            }
+        } else {
+            // for same instances, rearrange values
+<span class="fc bfc" id="L552" title="All 2 branches covered.">            for (int i = 0, j = length - 1; i &lt; halfLength; i++, j--) {</span>
+<span class="fc" id="L553">                tmp = v[i];</span>
+<span class="fc" id="L554">                result[i] = v[j];</span>
+<span class="fc" id="L555">                result[j] = tmp;</span>
+            }
+
+<span class="fc bfc" id="L558" title="All 2 branches covered.">            if (length % 2 != 0) {</span>
+                // if length is odd, copy central value
+<span class="fc" id="L560">                result[halfLength] = v[halfLength];</span>
+            }
+        }
+<span class="fc" id="L563">    }</span>
+
+    /**
+     * Reverses provided array. This method updates provided array to contain
+     * its reversed values.
+     *
+     * @param v array to be reversed.
+     */
+    public static void reverse(final Complex[] v) {
+<span class="fc" id="L572">        reverse(v, v);</span>
+<span class="fc" id="L573">    }</span>
+
+    /**
+     * Returns a new array containing provided array having its elements in
+     * reversed order.
+     *
+     * @param v array to be reversed.
+     * @return a new instance containing reversed array.
+     */
+    public static double[] reverseAndReturnNew(final double[] v) {
+<span class="fc" id="L583">        final var result = new double[v.length];</span>
+<span class="fc" id="L584">        reverse(v, result);</span>
+<span class="fc" id="L585">        return result;</span>
+    }
+
+    /**
+     * Returns a new array containing provided array having its elements in
+     * reversed order.
+     *
+     * @param v array to be reversed.
+     * @return a new instance containing reversed array.
+     */
+    public static Complex[] reverseAndReturnNew(final Complex[] v) {
+<span class="fc" id="L596">        final var result = new Complex[v.length];</span>
+<span class="fc" id="L597">        reverse(v, result);</span>
+<span class="fc" id="L598">        return result;</span>
+    }
+
+    /**
+     * Computes the squared root of each element of provided array and sets the
+     * result into provided result array.
+     *
+     * @param v      input array to compute the squared root of each element.
+     * @param result array where results will be stored.
+     * @throws IllegalArgumentException if provided arrays don't have the same
+     *                                  length.
+     */
+    public static void sqrt(final double[] v, final double[] result) {
+<span class="fc" id="L611">        final var length = v.length;</span>
+
+<span class="fc bfc" id="L613" title="All 2 branches covered.">        if (result.length != length) {</span>
+<span class="fc" id="L614">            throw new IllegalArgumentException();</span>
+        }
+
+<span class="fc bfc" id="L617" title="All 2 branches covered.">        for (int i = 0; i &lt; length; i++) {</span>
+<span class="fc" id="L618">            result[i] = Math.sqrt(v[i]);</span>
+        }
+<span class="fc" id="L620">    }</span>
+
+    /**
+     * Updates provided array by setting on each element its squared root.
+     *
+     * @param v input array to be updated with its squared root elements.
+     */
+    public static void sqrt(final double[] v) {
+<span class="fc" id="L628">        sqrt(v, v);</span>
+<span class="fc" id="L629">    }</span>
+
+    /**
+     * Computes the squared root of each element of provided array and returns
+     * the result as a new array.
+     *
+     * @param v input array to compute the squared root of each element.
+     * @return a new array containing the squared root of each element of input
+     * array.
+     */
+    public static double[] sqrtAndReturnNew(final double[] v) {
+<span class="fc" id="L640">        final var result = new double[v.length];</span>
+<span class="fc" id="L641">        sqrt(v, result);</span>
+<span class="fc" id="L642">        return result;</span>
+    }
+
+    /**
+     * Finds the minimum value into provided array.
+     *
+     * @param v   array where minimum must be found.
+     * @param pos position where minimum was found. Position will be stored at
+     *            position zero of the array, if provided.
+     * @return minimum value.
+     */
+    public static double min(final double[] v, final int[] pos) {
+<span class="fc" id="L654">        final var length = v.length;</span>
+<span class="fc" id="L655">        var min = Double.MAX_VALUE;</span>
+<span class="fc" id="L656">        var foundPos = -1;</span>
+<span class="fc bfc" id="L657" title="All 2 branches covered.">        for (int i = 0; i &lt; length; i++) {</span>
+<span class="fc bfc" id="L658" title="All 2 branches covered.">            if (v[i] &lt; min) {</span>
+<span class="fc" id="L659">                min = v[i];</span>
+<span class="fc" id="L660">                foundPos = i;</span>
+            }
+        }
+
+<span class="pc bpc" id="L664" title="1 of 4 branches missed.">        if (pos != null &amp;&amp; pos.length &gt; 0) {</span>
+<span class="fc" id="L665">            pos[0] = foundPos;</span>
+        }
+
+<span class="fc" id="L668">        return min;</span>
+    }
+
+    /**
+     * Finds the minimum value into provided array.
+     *
+     * @param v array where minimum must be found.
+     * @return minimum value.
+     */
+    public static double min(final double[] v) {
+<span class="fc" id="L678">        return min(v, null);</span>
+    }
+
+    /**
+     * Finds the maximum value into provided array.
+     *
+     * @param v   array where maximum must be found.
+     * @param pos position where maximum was found. Position will be stored at
+     *            position zero of the array, if provided.
+     * @return maximum value.
+     */
+    public static double max(final double[] v, final int[] pos) {
+<span class="fc" id="L690">        final var length = v.length;</span>
+<span class="fc" id="L691">        var max = -Double.MAX_VALUE;</span>
+<span class="fc" id="L692">        var foundPos = -1;</span>
+<span class="fc bfc" id="L693" title="All 2 branches covered.">        for (int i = 0; i &lt; length; i++) {</span>
+<span class="fc bfc" id="L694" title="All 2 branches covered.">            if (v[i] &gt; max) {</span>
+<span class="fc" id="L695">                max = v[i];</span>
+<span class="fc" id="L696">                foundPos = i;</span>
+            }
+        }
+
+<span class="pc bpc" id="L700" title="1 of 4 branches missed.">        if (pos != null &amp;&amp; pos.length &gt; 0) {</span>
+<span class="fc" id="L701">            pos[0] = foundPos;</span>
+        }
+
+<span class="fc" id="L704">        return max;</span>
+    }
+
+    /**
+     * Finds the maximum value into provided array.
+     *
+     * @param v array where maximum must be found.
+     * @return maximum value.
+     */
+    public static double max(final double[] v) {
+<span class="fc" id="L714">        return max(v, null);</span>
+    }
+
+    /**
+     * Finds the minimum and maximum values into provided array and finds their
+     * positions.
+     *
+     * @param v      array where minimum and maximum must be found.
+     * @param result array of length 2 containing found minimum and maximum
+     *               values at positions 0 and 1 respectively.
+     * @param pos    array of length 2 containing positions where minimum and
+     *               maximum where found in v array. Position 0 will contain minimum position,
+     *               position 1 will contain maximum position.
+     * @throws IllegalArgumentException if provided result or pos array don't
+     *                                  have length 2.
+     */
+    public static void minMax(final double[] v, final double[] result, final int[] pos) {
+<span class="fc bfc" id="L731" title="All 2 branches covered.">        if (result.length != 2) {</span>
+<span class="fc" id="L732">            throw new IllegalArgumentException(&quot;result must have length 2&quot;);</span>
+        }
+<span class="pc bpc" id="L734" title="1 of 4 branches missed.">        if (pos != null &amp;&amp; pos.length != 2) {</span>
+<span class="fc" id="L735">            throw new IllegalArgumentException(&quot;pos must have length 2&quot;);</span>
+        }
+
+<span class="fc" id="L738">        final var length = v.length;</span>
+<span class="fc" id="L739">        var min = Double.MAX_VALUE;</span>
+<span class="fc" id="L740">        var max = -Double.MAX_VALUE;</span>
+<span class="fc" id="L741">        var minPos = -1;</span>
+<span class="fc" id="L742">        var maxPos = -1;</span>
+<span class="fc bfc" id="L743" title="All 2 branches covered.">        for (int i = 0; i &lt; length; i++) {</span>
+<span class="pc bpc" id="L744" title="1 of 2 branches missed.">            if (v[i] &lt; min) {</span>
+<span class="fc" id="L745">                min = v[i];</span>
+<span class="fc" id="L746">                minPos = i;</span>
+            }
+<span class="fc bfc" id="L748" title="All 2 branches covered.">            if (v[i] &gt; max) {</span>
+<span class="fc" id="L749">                max = v[i];</span>
+<span class="fc" id="L750">                maxPos = i;</span>
+            }
+        }
+
+<span class="fc" id="L754">        result[0] = min;</span>
+<span class="fc" id="L755">        result[1] = max;</span>
+<span class="pc bpc" id="L756" title="1 of 2 branches missed.">        if (pos != null) {</span>
+<span class="fc" id="L757">            pos[0] = minPos;</span>
+<span class="fc" id="L758">            pos[1] = maxPos;</span>
+        }
+<span class="fc" id="L760">    }</span>
+
+    /**
+     * Internal method that multiplied by scalar provided input array without
+     * comparing length of input array and result array.
+     *
+     * @param inputArray Array to be multiplied.
+     * @param scalar     Scalar used for multiplication.
+     * @param result     Array where result is stored.
+     * @see #multiplyByScalar(double[], double, double[])
+     */
+    private static void internalMultiplyByScalar(
+            final double[] inputArray, final double scalar, final double[] result) {
+<span class="fc bfc" id="L773" title="All 2 branches covered.">        for (var i = 0; i &lt; inputArray.length; ++i) {</span>
+<span class="fc" id="L774">            result[i] = scalar * inputArray[i];</span>
+        }
+<span class="fc" id="L776">    }</span>
+
+    //The same for Complex arrays
+
+    /**
+     * Internal method that multiplied by scalar provided input array without
+     * comparing length of input array and result array.
+     *
+     * @param inputArray Array to be multiplied.
+     * @param scalar     Scalar used for multiplication.
+     * @param result     Array where result is stored.
+     * @see #multiplyByScalar(double[], double, double[])
+     */
+    private static void internalMultiplyByScalar(final Complex[] inputArray, final double scalar,
+                                                 final Complex[] result) {
+<span class="fc bfc" id="L791" title="All 2 branches covered.">        for (var i = 0; i &lt; inputArray.length; ++i) {</span>
+<span class="fc" id="L792">            result[i].setReal(inputArray[i].getReal() * scalar);</span>
+<span class="fc" id="L793">            result[i].setImaginary(inputArray[i].getImaginary() * scalar);</span>
+        }
+<span class="fc" id="L795">    }</span>
+
+    /**
+     * Sums provided operands arrays and stores the result in provided result
+     * array (i.e. result = firstOperand + secondOperand). Summation is done in
+     * an element by element basis.
+     * Provided array result must be initialized.
+     * All arrays must have the same length.
+     * This method does not check array lengths.
+     *
+     * @param firstOperand  First operand.
+     * @param secondOperand Second operand.
+     * @param result        Result of summation.
+     */
+    private static void internalSum(final double[] firstOperand, final double[] secondOperand, final double[] result) {
+<span class="fc bfc" id="L810" title="All 2 branches covered.">        for (var i = 0; i &lt; firstOperand.length; i++) {</span>
+<span class="fc" id="L811">            result[i] = firstOperand[i] + secondOperand[i];</span>
+        }
+<span class="fc" id="L813">    }</span>
+
+    /**
+     * Sums provided operands arrays and stores the result in provided result
+     * array (i.e. result = firstOperand + secondOperand). Summation is done in
+     * an element by element basis.
+     * Provided array result must be initialized.
+     * All arrays must have the same length.
+     * This method does not check array lengths.
+     *
+     * @param firstOperand  First operand.
+     * @param secondOperand Second operand.
+     * @param result        Result of summation.
+     */
+    private static void internalSum(final Complex[] firstOperand, final Complex[] secondOperand,
+                                    final Complex[] result) {
+<span class="fc bfc" id="L829" title="All 2 branches covered.">        for (var i = 0; i &lt; firstOperand.length; i++) {</span>
+<span class="fc" id="L830">            result[i].setReal(firstOperand[i].getReal() + secondOperand[i].getReal());</span>
+<span class="fc" id="L831">            result[i].setImaginary(firstOperand[i].getImaginary() + secondOperand[i].getImaginary());</span>
+        }
+<span class="fc" id="L833">    }</span>
+
+    /**
+     * Subtracts provided operands arrays and stores the result in provided
+     * result array (i.e. result = firstOperand - secondOperand). Subtraction is
+     * done in an element by element basis.
+     * Provided array result must be initialized.
+     * All arrays must have the same length.
+     * This method does not check array lengths.
+     *
+     * @param firstOperand  First operand.
+     * @param secondOperand Second operand.
+     * @param result        Result of subtraction.
+     */
+    private static void internalSubtract(
+            final double[] firstOperand, final double[] secondOperand, final double[] result) {
+<span class="fc bfc" id="L849" title="All 2 branches covered.">        for (var i = 0; i &lt; firstOperand.length; i++) {</span>
+<span class="fc" id="L850">            result[i] = firstOperand[i] - secondOperand[i];</span>
+        }
+<span class="fc" id="L852">    }</span>
+
+    /**
+     * Subtracts provided operands arrays and stores the result in provided
+     * result array (i.e. result = firstOperand - secondOperand). Subtraction is
+     * done in an element by element basis
+     * Provided array result must be initialized.
+     * All arrays must have the same length
+     * This method does not check array lengths
+     *
+     * @param firstOperand  First operand
+     * @param secondOperand Second operand
+     * @param result        Result of subtraction
+     */
+    private static void internalSubtract(
+            final Complex[] firstOperand, final Complex[] secondOperand, final Complex[] result) {
+<span class="fc bfc" id="L868" title="All 2 branches covered.">        for (var i = 0; i &lt; firstOperand.length; i++) {</span>
+<span class="fc" id="L869">            result[i].setReal(firstOperand[i].getReal() - secondOperand[i].getReal());</span>
+<span class="fc" id="L870">            result[i].setImaginary(firstOperand[i].getImaginary() - secondOperand[i].getImaginary());</span>
+        }
+<span class="fc" id="L872">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

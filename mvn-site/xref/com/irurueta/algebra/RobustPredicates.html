@@ -1,0 +1,547 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="" lang="">
+<head><meta http-equiv="content-type" content="text/html; charset=UTF-8" />
+<title>RobustPredicates xref</title>
+<link type="text/css" rel="stylesheet" href="../../../stylesheet.css" />
+</head>
+<body>
+<div id="overview"><a href="../../../../apidocs/com/irurueta/algebra/RobustPredicates.html">View Javadoc</a></div><pre>
+<a class="jxr_linenumber" name="L1" href="#L1">1</a>   <em class="jxr_comment">/*</em>
+<a class="jxr_linenumber" name="L2" href="#L2">2</a>   <em class="jxr_comment"> * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)</em>
+<a class="jxr_linenumber" name="L3" href="#L3">3</a>   <em class="jxr_comment"> *</em>
+<a class="jxr_linenumber" name="L4" href="#L4">4</a>   <em class="jxr_comment"> * Licensed under the Apache License, Version 2.0 (the "License");</em>
+<a class="jxr_linenumber" name="L5" href="#L5">5</a>   <em class="jxr_comment"> * you may not use this file except in compliance with the License.</em>
+<a class="jxr_linenumber" name="L6" href="#L6">6</a>   <em class="jxr_comment"> * You may obtain a copy of the License at</em>
+<a class="jxr_linenumber" name="L7" href="#L7">7</a>   <em class="jxr_comment"> *</em>
+<a class="jxr_linenumber" name="L8" href="#L8">8</a>   <em class="jxr_comment"> *         <a href="http://www.apache.org/licenses/LICENSE-2.0" target="alexandria_uri">http://www.apache.org/licenses/LICENSE-2.0</a></em>
+<a class="jxr_linenumber" name="L9" href="#L9">9</a>   <em class="jxr_comment"> *</em>
+<a class="jxr_linenumber" name="L10" href="#L10">10</a>  <em class="jxr_comment"> * Unless required by applicable law or agreed to in writing, software</em>
+<a class="jxr_linenumber" name="L11" href="#L11">11</a>  <em class="jxr_comment"> * distributed under the License is distributed on an "AS IS" BASIS,</em>
+<a class="jxr_linenumber" name="L12" href="#L12">12</a>  <em class="jxr_comment"> * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.</em>
+<a class="jxr_linenumber" name="L13" href="#L13">13</a>  <em class="jxr_comment"> * See the License for the specific language governing permissions and</em>
+<a class="jxr_linenumber" name="L14" href="#L14">14</a>  <em class="jxr_comment"> * limitations under the License.</em>
+<a class="jxr_linenumber" name="L15" href="#L15">15</a>  <em class="jxr_comment"> */</em>
+<a class="jxr_linenumber" name="L16" href="#L16">16</a>  <strong class="jxr_keyword">package</strong> com.irurueta.algebra;
+<a class="jxr_linenumber" name="L17" href="#L17">17</a>  
+<a class="jxr_linenumber" name="L18" href="#L18">18</a>  <strong class="jxr_keyword">import</strong> java.math.BigDecimal;
+<a class="jxr_linenumber" name="L19" href="#L19">19</a>  
+<a class="jxr_linenumber" name="L20" href="#L20">20</a>  <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L21" href="#L21">21</a>  <em class="jxr_javadoccomment"> * Robust predicates returning the &lt;b&gt;exact&lt;/b&gt; sign ({@code -1}, {@code 0} or {@code +1}) of the determinant of</em>
+<a class="jxr_linenumber" name="L22" href="#L22">22</a>  <em class="jxr_javadoccomment"> * small square matrices (size {@code n} from 2 to {@link #MAX_SIZE}), as needed by computational geometry</em>
+<a class="jxr_linenumber" name="L23" href="#L23">23</a>  <em class="jxr_javadoccomment"> * (orientation and in-sphere tests).</em>
+<a class="jxr_linenumber" name="L24" href="#L24">24</a>  <em class="jxr_javadoccomment"> * &lt;p&gt;</em>
+<a class="jxr_linenumber" name="L25" href="#L25">25</a>  <em class="jxr_javadoccomment"> * &lt;b&gt;Matrix layout.&lt;/b&gt; Matrices are passed as a flat {@code double[]} in row-major order, i.e. entry</em>
+<a class="jxr_linenumber" name="L26" href="#L26">26</a>  <em class="jxr_javadoccomment"> * {@code (i, j)} is {@code m[i * n + j]}. The array is owned by the caller and is never modified. Because the</em>
+<a class="jxr_linenumber" name="L27" href="#L27">27</a>  <em class="jxr_javadoccomment"> * determinant of a matrix and of its transpose are equal, a column-major array (such as the internal buffer of</em>
+<a class="jxr_linenumber" name="L28" href="#L28">28</a>  <em class="jxr_javadoccomment"> * {@link Matrix}) passed with the same {@code n} yields the same sign.</em>
+<a class="jxr_linenumber" name="L29" href="#L29">29</a>  <em class="jxr_javadoccomment"> * &lt;p&gt;</em>
+<a class="jxr_linenumber" name="L30" href="#L30">30</a>  <em class="jxr_javadoccomment"> * &lt;b&gt;Floating-point filter.&lt;/b&gt; The determinant is first evaluated in plain {@code double} arithmetic by Laplace</em>
+<a class="jxr_linenumber" name="L31" href="#L31">31</a>  <em class="jxr_javadoccomment"> * expansion computed through dynamic programming over column subsets: row {@code k} (0-based) is expanded over</em>
+<a class="jxr_linenumber" name="L32" href="#L32">32</a>  <em class="jxr_javadoccomment"> * every subset of {@code k + 1} columns, reusing the minors of the previous row. The same recurrence computes,</em>
+<a class="jxr_linenumber" name="L33" href="#L33">33</a>  <em class="jxr_javadoccomment"> * alongside the determinant {@code D}, the permanent {@code P} of the matrix of absolute values. Expanding row</em>
+<a class="jxr_linenumber" name="L34" href="#L34">34</a>  <em class="jxr_javadoccomment"> * {@code k} (0-based) adds one multiplication and at most {@code k} additions to the dependency chain, i.e. at</em>
+<a class="jxr_linenumber" name="L35" href="#L35">35</a>  <em class="jxr_javadoccomment"> * most {@code k + 1} rounding errors per level and {@code 1 + 2 + ... + n} in total, so by the</em>
+<a class="jxr_linenumber" name="L36" href="#L36">36</a>  <em class="jxr_javadoccomment"> * standard rounding error analysis (Higham, &lt;i&gt;Accuracy and Stability of Numerical Algorithms&lt;/i&gt;, 2nd ed.,</em>
+<a class="jxr_linenumber" name="L37" href="#L37">37</a>  <em class="jxr_javadoccomment"> * Lemma 3.1) the computed determinant {@code D'} satisfies</em>
+<a class="jxr_linenumber" name="L38" href="#L38">38</a>  <em class="jxr_javadoccomment"> * &lt;pre&gt;</em>
+<a class="jxr_linenumber" name="L39" href="#L39">39</a>  <em class="jxr_javadoccomment"> *     |D' - D| &amp;lt;= gamma(m) * P,   m = n (n + 1) / 2,   gamma(m) = m u / (1 - m u),   u = 2^-53.</em>
+<a class="jxr_linenumber" name="L40" href="#L40">40</a>  <em class="jxr_javadoccomment"> * &lt;/pre&gt;</em>
+<a class="jxr_linenumber" name="L41" href="#L41">41</a>  <em class="jxr_javadoccomment"> * This is the "permanent" style of bound used by Shewchuk (&lt;i&gt;Adaptive Precision Floating-Point Arithmetic and</em>
+<a class="jxr_linenumber" name="L42" href="#L42">42</a>  <em class="jxr_javadoccomment"> * Fast Robust Geometric Predicates&lt;/i&gt;, Discrete &amp;amp; Computational Geometry 18, 1997). The sign of {@code D'} is</em>
+<a class="jxr_linenumber" name="L43" href="#L43">43</a>  <em class="jxr_javadoccomment"> * certain, and returned, when {@code |D'|} exceeds the bound multiplied by a safety factor of 2 (which also</em>
+<a class="jxr_linenumber" name="L44" href="#L44">44</a>  <em class="jxr_javadoccomment"> * absorbs the rounding of {@code P} itself). To keep the bound rigorous, the filter declines (and the exact path</em>
+<a class="jxr_linenumber" name="L45" href="#L45">45</a>  <em class="jxr_javadoccomment"> * runs) whenever any non-zero entry has a magnitude outside {@code [2^-100, 2^100]}: within that range no</em>
+<a class="jxr_linenumber" name="L46" href="#L46">46</a>  <em class="jxr_javadoccomment"> * intermediate product of at most {@link #MAX_SIZE} entries can overflow, and the absolute error of any possible</em>
+<a class="jxr_linenumber" name="L47" href="#L47">47</a>  <em class="jxr_javadoccomment"> * underflow is negligible against the bound. The filter also declines if {@code P} is not finite.</em>
+<a class="jxr_linenumber" name="L48" href="#L48">48</a>  <em class="jxr_javadoccomment"> * &lt;p&gt;</em>
+<a class="jxr_linenumber" name="L49" href="#L49">49</a>  <em class="jxr_javadoccomment"> * &lt;b&gt;Exact fallback.&lt;/b&gt; When the filter is uncertain (determinant zero or extremely small compared to the</em>
+<a class="jxr_linenumber" name="L50" href="#L50">50</a>  <em class="jxr_javadoccomment"> * entries, or entries outside the range above), the same dynamic programming runs on {@link BigDecimal} values</em>
+<a class="jxr_linenumber" name="L51" href="#L51">51</a>  <em class="jxr_javadoccomment"> * built with {@link BigDecimal#BigDecimal(double)} (the exact binary value of every entry) without any</em>
+<a class="jxr_linenumber" name="L52" href="#L52">52</a>  <em class="jxr_javadoccomment"> * {@link java.math.MathContext}, so every product and sum is exact and so is the returned sign.</em>
+<a class="jxr_linenumber" name="L53" href="#L53">53</a>  <em class="jxr_javadoccomment"> * &lt;p&gt;</em>
+<a class="jxr_linenumber" name="L54" href="#L54">54</a>  <em class="jxr_javadoccomment"> * &lt;b&gt;Cost.&lt;/b&gt; The filter costs {@code O(n 2^n)} floating-point operations (about 10 000 for {@code n = 10}) and</em>
+<a class="jxr_linenumber" name="L55" href="#L55">55</a>  <em class="jxr_javadoccomment"> * needs {@link #requiredWorkSize(int)} doubles of scratch space. Methods without an explicit work array use a</em>
+<a class="jxr_linenumber" name="L56" href="#L56">56</a>  <em class="jxr_javadoccomment"> * per-thread cached buffer created on the first call of each thread (about 17 KB), so the filtered path is</em>
+<a class="jxr_linenumber" name="L57" href="#L57">57</a>  <em class="jxr_javadoccomment"> * allocation-free afterwards. The exact path allocates and is orders of magnitude slower; it is expected to run</em>
+<a class="jxr_linenumber" name="L58" href="#L58">58</a>  <em class="jxr_javadoccomment"> * rarely (degenerate or nearly degenerate inputs).</em>
+<a class="jxr_linenumber" name="L59" href="#L59">59</a>  <em class="jxr_javadoccomment"> * &lt;p&gt;</em>
+<a class="jxr_linenumber" name="L60" href="#L60">60</a>  <em class="jxr_javadoccomment"> * &lt;b&gt;Thread safety.&lt;/b&gt; All methods are static and thread-safe: the cached scratch buffers are per thread, and a</em>
+<a class="jxr_linenumber" name="L61" href="#L61">61</a>  <em class="jxr_javadoccomment"> * caller-provided work array must not be shared between concurrent calls.</em>
+<a class="jxr_linenumber" name="L62" href="#L62">62</a>  <em class="jxr_javadoccomment"> */</em>
+<a class="jxr_linenumber" name="L63" href="#L63">63</a>  <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">class</strong> <a name="RobustPredicates" href="../../../com/irurueta/algebra/RobustPredicates.html#RobustPredicates">RobustPredicates</a> {
+<a class="jxr_linenumber" name="L64" href="#L64">64</a>  
+<a class="jxr_linenumber" name="L65" href="#L65">65</a>      <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L66" href="#L66">66</a>  <em class="jxr_javadoccomment">     * Maximum supported matrix size {@code n}.</em>
+<a class="jxr_linenumber" name="L67" href="#L67">67</a>  <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L68" href="#L68">68</a>      <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> MAX_SIZE = 10;
+<a class="jxr_linenumber" name="L69" href="#L69">69</a>  
+<a class="jxr_linenumber" name="L70" href="#L70">70</a>      <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L71" href="#L71">71</a>  <em class="jxr_javadoccomment">     * Minimum supported matrix size {@code n}.</em>
+<a class="jxr_linenumber" name="L72" href="#L72">72</a>  <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L73" href="#L73">73</a>      <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> MIN_SIZE = 2;
+<a class="jxr_linenumber" name="L74" href="#L74">74</a>  
+<a class="jxr_linenumber" name="L75" href="#L75">75</a>      <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L76" href="#L76">76</a>  <em class="jxr_javadoccomment">     * Value returned by the floating-point filter when it cannot certify the sign of the determinant.</em>
+<a class="jxr_linenumber" name="L77" href="#L77">77</a>  <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L78" href="#L78">78</a>      <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> UNCERTAIN = Integer.MIN_VALUE;
+<a class="jxr_linenumber" name="L79" href="#L79">79</a>  
+<a class="jxr_linenumber" name="L80" href="#L80">80</a>      <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L81" href="#L81">81</a>  <em class="jxr_javadoccomment">     * Unit roundoff of IEEE 754 double precision ({@code 2^-53}).</em>
+<a class="jxr_linenumber" name="L82" href="#L82">82</a>  <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L83" href="#L83">83</a>      <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong> UNIT_ROUNDOFF = 0x1.0p-53;
+<a class="jxr_linenumber" name="L84" href="#L84">84</a>  
+<a class="jxr_linenumber" name="L85" href="#L85">85</a>      <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L86" href="#L86">86</a>  <em class="jxr_javadoccomment">     * Safety factor applied to the forward error bound of the filter.</em>
+<a class="jxr_linenumber" name="L87" href="#L87">87</a>  <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L88" href="#L88">88</a>      <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong> SAFETY_FACTOR = 2.0;
+<a class="jxr_linenumber" name="L89" href="#L89">89</a>  
+<a class="jxr_linenumber" name="L90" href="#L90">90</a>      <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L91" href="#L91">91</a>  <em class="jxr_javadoccomment">     * Smallest magnitude of a non-zero entry accepted by the filter. Smaller entries route to the exact path,</em>
+<a class="jxr_linenumber" name="L92" href="#L92">92</a>  <em class="jxr_javadoccomment">     * since products of several of them could underflow.</em>
+<a class="jxr_linenumber" name="L93" href="#L93">93</a>  <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L94" href="#L94">94</a>      <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong> MIN_FILTER_MAGNITUDE = 0x1.0p-100;
+<a class="jxr_linenumber" name="L95" href="#L95">95</a>  
+<a class="jxr_linenumber" name="L96" href="#L96">96</a>      <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L97" href="#L97">97</a>  <em class="jxr_javadoccomment">     * Largest magnitude of an entry accepted by the filter. Larger entries route to the exact path, since</em>
+<a class="jxr_linenumber" name="L98" href="#L98">98</a>  <em class="jxr_javadoccomment">     * products of several of them could overflow.</em>
+<a class="jxr_linenumber" name="L99" href="#L99">99</a>  <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L100" href="#L100">100</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong> MAX_FILTER_MAGNITUDE = 0x1.0p100;
+<a class="jxr_linenumber" name="L101" href="#L101">101</a> 
+<a class="jxr_linenumber" name="L102" href="#L102">102</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L103" href="#L103">103</a> <em class="jxr_javadoccomment">     * Per-thread cached scratch buffers, making the filtered path allocation-free after the first call of each</em>
+<a class="jxr_linenumber" name="L104" href="#L104">104</a> <em class="jxr_javadoccomment">     * thread.</em>
+<a class="jxr_linenumber" name="L105" href="#L105">105</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L106" href="#L106">106</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> ThreadLocal&lt;Scratch&gt; SCRATCH = ThreadLocal.withInitial(Scratch::<strong class="jxr_keyword">new</strong>);
+<a class="jxr_linenumber" name="L107" href="#L107">107</a> 
+<a class="jxr_linenumber" name="L108" href="#L108">108</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L109" href="#L109">109</a> <em class="jxr_javadoccomment">     * Constructor. Prevents instantiation of this utility class.</em>
+<a class="jxr_linenumber" name="L110" href="#L110">110</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L111" href="#L111">111</a>     <strong class="jxr_keyword">private</strong> <a name="RobustPredicates" href="../../../com/irurueta/algebra/RobustPredicates.html#RobustPredicates">RobustPredicates</a>() {
+<a class="jxr_linenumber" name="L112" href="#L112">112</a>     }
+<a class="jxr_linenumber" name="L113" href="#L113">113</a> 
+<a class="jxr_linenumber" name="L114" href="#L114">114</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L115" href="#L115">115</a> <em class="jxr_javadoccomment">     * Gets the minimum length of the work array needed by {@link #detSign(double[], int, double[])} for a matrix</em>
+<a class="jxr_linenumber" name="L116" href="#L116">116</a> <em class="jxr_javadoccomment">     * of size {@code n}, which is {@code 2 * 2^n}.</em>
+<a class="jxr_linenumber" name="L117" href="#L117">117</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L118" href="#L118">118</a> <em class="jxr_javadoccomment">     * @param n matrix size, between {@link #MIN_SIZE} and {@link #MAX_SIZE}.</em>
+<a class="jxr_linenumber" name="L119" href="#L119">119</a> <em class="jxr_javadoccomment">     * @return minimum work array length.</em>
+<a class="jxr_linenumber" name="L120" href="#L120">120</a> <em class="jxr_javadoccomment">     * @throws IllegalArgumentException if {@code n} is out of range.</em>
+<a class="jxr_linenumber" name="L121" href="#L121">121</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L122" href="#L122">122</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">int</strong> requiredWorkSize(<strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> n) {
+<a class="jxr_linenumber" name="L123" href="#L123">123</a>         checkSize(n);
+<a class="jxr_linenumber" name="L124" href="#L124">124</a>         <strong class="jxr_keyword">return</strong> 2 &lt;&lt; n;
+<a class="jxr_linenumber" name="L125" href="#L125">125</a>     }
+<a class="jxr_linenumber" name="L126" href="#L126">126</a> 
+<a class="jxr_linenumber" name="L127" href="#L127">127</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L128" href="#L128">128</a> <em class="jxr_javadoccomment">     * Computes the exact sign of the determinant of a square matrix using a per-thread cached work buffer.</em>
+<a class="jxr_linenumber" name="L129" href="#L129">129</a> <em class="jxr_javadoccomment">     * &lt;p&gt;</em>
+<a class="jxr_linenumber" name="L130" href="#L130">130</a> <em class="jxr_javadoccomment">     * Allocation-free when the floating-point filter is certain (after the first call of each thread); otherwise</em>
+<a class="jxr_linenumber" name="L131" href="#L131">131</a> <em class="jxr_javadoccomment">     * an exact {@link BigDecimal} evaluation runs. See the class documentation for the error bound and cost.</em>
+<a class="jxr_linenumber" name="L132" href="#L132">132</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L133" href="#L133">133</a> <em class="jxr_javadoccomment">     * @param m matrix entries in row-major order ({@code m[i * n + j]}); only the first {@code n * n} values are</em>
+<a class="jxr_linenumber" name="L134" href="#L134">134</a> <em class="jxr_javadoccomment">     *          read and the array is never modified.</em>
+<a class="jxr_linenumber" name="L135" href="#L135">135</a> <em class="jxr_javadoccomment">     * @param n matrix size, between {@link #MIN_SIZE} and {@link #MAX_SIZE}.</em>
+<a class="jxr_linenumber" name="L136" href="#L136">136</a> <em class="jxr_javadoccomment">     * @return {@code -1}, {@code 0} or {@code +1}, the exact sign of the determinant.</em>
+<a class="jxr_linenumber" name="L137" href="#L137">137</a> <em class="jxr_javadoccomment">     * @throws IllegalArgumentException if {@code m} is {@code null}, {@code n} is out of range, {@code m} has less</em>
+<a class="jxr_linenumber" name="L138" href="#L138">138</a> <em class="jxr_javadoccomment">     *                                  than {@code n * n} values, or any of those values is NaN or infinite.</em>
+<a class="jxr_linenumber" name="L139" href="#L139">139</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L140" href="#L140">140</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">int</strong> detSign(<strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong>[] m, <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> n) {
+<a class="jxr_linenumber" name="L141" href="#L141">141</a>         checkMatrix(m, n);
+<a class="jxr_linenumber" name="L142" href="#L142">142</a>         <strong class="jxr_keyword">return</strong> detSignInternal(m, n, SCRATCH.get().work);
+<a class="jxr_linenumber" name="L143" href="#L143">143</a>     }
+<a class="jxr_linenumber" name="L144" href="#L144">144</a> 
+<a class="jxr_linenumber" name="L145" href="#L145">145</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L146" href="#L146">146</a> <em class="jxr_javadoccomment">     * Computes the exact sign of the determinant of a square matrix using a caller-provided work array.</em>
+<a class="jxr_linenumber" name="L147" href="#L147">147</a> <em class="jxr_javadoccomment">     * &lt;p&gt;</em>
+<a class="jxr_linenumber" name="L148" href="#L148">148</a> <em class="jxr_javadoccomment">     * Allocation-free when the floating-point filter is certain; otherwise an exact {@link BigDecimal}</em>
+<a class="jxr_linenumber" name="L149" href="#L149">149</a> <em class="jxr_javadoccomment">     * evaluation runs. See the class documentation for the error bound and cost.</em>
+<a class="jxr_linenumber" name="L150" href="#L150">150</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L151" href="#L151">151</a> <em class="jxr_javadoccomment">     * @param m    matrix entries in row-major order ({@code m[i * n + j]}); only the first {@code n * n} values</em>
+<a class="jxr_linenumber" name="L152" href="#L152">152</a> <em class="jxr_javadoccomment">     *             are read and the array is never modified.</em>
+<a class="jxr_linenumber" name="L153" href="#L153">153</a> <em class="jxr_javadoccomment">     * @param n    matrix size, between {@link #MIN_SIZE} and {@link #MAX_SIZE}.</em>
+<a class="jxr_linenumber" name="L154" href="#L154">154</a> <em class="jxr_javadoccomment">     * @param work scratch array of at least {@link #requiredWorkSize(int)} values; its content is overwritten.</em>
+<a class="jxr_linenumber" name="L155" href="#L155">155</a> <em class="jxr_javadoccomment">     * @return {@code -1}, {@code 0} or {@code +1}, the exact sign of the determinant.</em>
+<a class="jxr_linenumber" name="L156" href="#L156">156</a> <em class="jxr_javadoccomment">     * @throws IllegalArgumentException if {@code m} or {@code work} is {@code null}, {@code n} is out of range,</em>
+<a class="jxr_linenumber" name="L157" href="#L157">157</a> <em class="jxr_javadoccomment">     *                                  {@code m} has less than {@code n * n} values, any of those values is NaN</em>
+<a class="jxr_linenumber" name="L158" href="#L158">158</a> <em class="jxr_javadoccomment">     *                                  or infinite, or {@code work} is too short.</em>
+<a class="jxr_linenumber" name="L159" href="#L159">159</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L160" href="#L160">160</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">int</strong> detSign(<strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong>[] m, <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> n, <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong>[] work) {
+<a class="jxr_linenumber" name="L161" href="#L161">161</a>         checkMatrix(m, n);
+<a class="jxr_linenumber" name="L162" href="#L162">162</a>         <strong class="jxr_keyword">if</strong> (work == <strong class="jxr_keyword">null</strong> || work.length &lt; requiredWorkSize(n)) {
+<a class="jxr_linenumber" name="L163" href="#L163">163</a>             <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> IllegalArgumentException(<span class="jxr_string">"work array must have at least requiredWorkSize(n) values"</span>);
+<a class="jxr_linenumber" name="L164" href="#L164">164</a>         }
+<a class="jxr_linenumber" name="L165" href="#L165">165</a>         <strong class="jxr_keyword">return</strong> detSignInternal(m, n, work);
+<a class="jxr_linenumber" name="L166" href="#L166">166</a>     }
+<a class="jxr_linenumber" name="L167" href="#L167">167</a> 
+<a class="jxr_linenumber" name="L168" href="#L168">168</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L169" href="#L169">169</a> <em class="jxr_javadoccomment">     * Computes the exact orientation sign of {@code d + 1} points in {@code d} dimensions.</em>
+<a class="jxr_linenumber" name="L170" href="#L170">170</a> <em class="jxr_javadoccomment">     * &lt;p&gt;</em>
+<a class="jxr_linenumber" name="L171" href="#L171">171</a> <em class="jxr_javadoccomment">     * The result is the sign of the {@code (d + 1) x (d + 1)} determinant whose row {@code i} is</em>
+<a class="jxr_linenumber" name="L172" href="#L172">172</a> <em class="jxr_javadoccomment">     * {@code [p_i, 1]}. Subtracting the last row from the others and expanding along the column of ones shows</em>
+<a class="jxr_linenumber" name="L173" href="#L173">173</a> <em class="jxr_javadoccomment">     * it equals the sign of the {@code d x d} determinant {@code det[p_i - p_d]} ({@code i = 0 .. d - 1}).</em>
+<a class="jxr_linenumber" name="L174" href="#L174">174</a> <em class="jxr_javadoccomment">     * For {@code d = 2} it is positive when the three points are counterclockwise. In general the raw</em>
+<a class="jxr_linenumber" name="L175" href="#L175">175</a> <em class="jxr_javadoccomment">     * determinant sign is returned so that callers can apply their own orientation convention (swapping any two</em>
+<a class="jxr_linenumber" name="L176" href="#L176">176</a> <em class="jxr_javadoccomment">     * points flips it). Zero means the points are exactly affinely dependent (coincident for {@code d = 1},</em>
+<a class="jxr_linenumber" name="L177" href="#L177">177</a> <em class="jxr_javadoccomment">     * collinear for {@code d = 2}, coplanar for {@code d = 3}).</em>
+<a class="jxr_linenumber" name="L178" href="#L178">178</a> <em class="jxr_javadoccomment">     * &lt;p&gt;</em>
+<a class="jxr_linenumber" name="L179" href="#L179">179</a> <em class="jxr_javadoccomment">     * The matrix entries are the raw coordinates, so no input rounding takes place; the evaluation follows</em>
+<a class="jxr_linenumber" name="L180" href="#L180">180</a> <em class="jxr_javadoccomment">     * {@link #detSign(double[], int)} (filter with the documented error bound, exact fallback) using the</em>
+<a class="jxr_linenumber" name="L181" href="#L181">181</a> <em class="jxr_javadoccomment">     * per-thread cached buffers, so the filtered path is allocation-free.</em>
+<a class="jxr_linenumber" name="L182" href="#L182">182</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L183" href="#L183">183</a> <em class="jxr_javadoccomment">     * @param points coordinates of the {@code d + 1} points, flat and row-major (point {@code i} coordinate</em>
+<a class="jxr_linenumber" name="L184" href="#L184">184</a> <em class="jxr_javadoccomment">     *               {@code j} is {@code points[i * d + j]}); only the first {@code (d + 1) * d} values are read</em>
+<a class="jxr_linenumber" name="L185" href="#L185">185</a> <em class="jxr_javadoccomment">     *               and the array is never modified.</em>
+<a class="jxr_linenumber" name="L186" href="#L186">186</a> <em class="jxr_javadoccomment">     * @param d      number of dimensions, between 1 and {@code MAX_SIZE - 1}.</em>
+<a class="jxr_linenumber" name="L187" href="#L187">187</a> <em class="jxr_javadoccomment">     * @return {@code -1}, {@code 0} or {@code +1}, the exact orientation sign.</em>
+<a class="jxr_linenumber" name="L188" href="#L188">188</a> <em class="jxr_javadoccomment">     * @throws IllegalArgumentException if {@code points} is {@code null}, {@code d} is out of range,</em>
+<a class="jxr_linenumber" name="L189" href="#L189">189</a> <em class="jxr_javadoccomment">     *                                  {@code points} is too short or contains a NaN or infinite coordinate.</em>
+<a class="jxr_linenumber" name="L190" href="#L190">190</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L191" href="#L191">191</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">int</strong> orientSign(<strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong>[] points, <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> d) {
+<a class="jxr_linenumber" name="L192" href="#L192">192</a>         <strong class="jxr_keyword">if</strong> (points == <strong class="jxr_keyword">null</strong>) {
+<a class="jxr_linenumber" name="L193" href="#L193">193</a>             <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> IllegalArgumentException(<span class="jxr_string">"points must not be null"</span>);
+<a class="jxr_linenumber" name="L194" href="#L194">194</a>         }
+<a class="jxr_linenumber" name="L195" href="#L195">195</a>         <strong class="jxr_keyword">if</strong> (d &lt; 1 || d &gt; MAX_SIZE - 1) {
+<a class="jxr_linenumber" name="L196" href="#L196">196</a>             <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> IllegalArgumentException(<span class="jxr_string">"orientation dimension must be between 1 and MAX_SIZE - 1"</span>);
+<a class="jxr_linenumber" name="L197" href="#L197">197</a>         }
+<a class="jxr_linenumber" name="L198" href="#L198">198</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> pointValues = (d + 1) * d;
+<a class="jxr_linenumber" name="L199" href="#L199">199</a>         <strong class="jxr_keyword">if</strong> (points.length &lt; pointValues) {
+<a class="jxr_linenumber" name="L200" href="#L200">200</a>             <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> IllegalArgumentException(<span class="jxr_string">"points must have at least (d + 1) * d values"</span>);
+<a class="jxr_linenumber" name="L201" href="#L201">201</a>         }
+<a class="jxr_linenumber" name="L202" href="#L202">202</a>         checkFinite(points, pointValues);
+<a class="jxr_linenumber" name="L203" href="#L203">203</a> 
+<a class="jxr_linenumber" name="L204" href="#L204">204</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> n = d + 1;
+<a class="jxr_linenumber" name="L205" href="#L205">205</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> scratch = SCRATCH.get();
+<a class="jxr_linenumber" name="L206" href="#L206">206</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> matrix = scratch.matrix;
+<a class="jxr_linenumber" name="L207" href="#L207">207</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">var</strong> i = 0; i &lt; n; i++) {
+<a class="jxr_linenumber" name="L208" href="#L208">208</a>             System.arraycopy(points, i * d, matrix, i * n, d);
+<a class="jxr_linenumber" name="L209" href="#L209">209</a>             matrix[i * n + d] = 1.0;
+<a class="jxr_linenumber" name="L210" href="#L210">210</a>         }
+<a class="jxr_linenumber" name="L211" href="#L211">211</a>         <strong class="jxr_keyword">return</strong> detSignInternal(matrix, n, scratch.work);
+<a class="jxr_linenumber" name="L212" href="#L212">212</a>     }
+<a class="jxr_linenumber" name="L213" href="#L213">213</a> 
+<a class="jxr_linenumber" name="L214" href="#L214">214</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L215" href="#L215">215</a> <em class="jxr_javadoccomment">     * Computes the exact in-sphere sign of a query point with respect to the sphere through {@code d + 1} points</em>
+<a class="jxr_linenumber" name="L216" href="#L216">216</a> <em class="jxr_javadoccomment">     * in {@code d} dimensions.</em>
+<a class="jxr_linenumber" name="L217" href="#L217">217</a> <em class="jxr_javadoccomment">     * &lt;p&gt;</em>
+<a class="jxr_linenumber" name="L218" href="#L218">218</a> <em class="jxr_javadoccomment">     * The result is the sign of the {@code (d + 2) x (d + 2)} determinant whose row {@code i} is</em>
+<a class="jxr_linenumber" name="L219" href="#L219">219</a> <em class="jxr_javadoccomment">     * {@code [p_i, |p_i|^2, 1]} for the {@code d + 1} points and whose last row is {@code [q, |q|^2, 1]}.</em>
+<a class="jxr_linenumber" name="L220" href="#L220">220</a> <em class="jxr_javadoccomment">     * Subtracting the last row from the others, then subtracting {@code 2 q_j} times column {@code j} from the</em>
+<a class="jxr_linenumber" name="L221" href="#L221">221</a> <em class="jxr_javadoccomment">     * lifted column and expanding along the column of ones, shows it equals the sign of the lifted</em>
+<a class="jxr_linenumber" name="L222" href="#L222">222</a> <em class="jxr_javadoccomment">     * {@code (d + 1) x (d + 1)} determinant {@code det[p_i - q, |p_i - q|^2]}.</em>
+<a class="jxr_linenumber" name="L223" href="#L223">223</a> <em class="jxr_javadoccomment">     * &lt;p&gt;</em>
+<a class="jxr_linenumber" name="L224" href="#L224">224</a> <em class="jxr_javadoccomment">     * Sign convention: the result equals {@code orientSign(points, d)} when {@code q} is strictly inside the</em>
+<a class="jxr_linenumber" name="L225" href="#L225">225</a> <em class="jxr_javadoccomment">     * sphere, its opposite when {@code q} is strictly outside, and {@code 0} when {@code q} lies exactly on it</em>
+<a class="jxr_linenumber" name="L226" href="#L226">226</a> <em class="jxr_javadoccomment">     * (or the points are degenerate and {@code q} lies on their common affine hull's lifted image). In</em>
+<a class="jxr_linenumber" name="L227" href="#L227">227</a> <em class="jxr_javadoccomment">     * particular, for positively oriented points a positive result means "inside".</em>
+<a class="jxr_linenumber" name="L228" href="#L228">228</a> <em class="jxr_javadoccomment">     * &lt;p&gt;</em>
+<a class="jxr_linenumber" name="L229" href="#L229">229</a> <em class="jxr_javadoccomment">     * The squared norms are rounded in {@code double}, which is accounted for by widening the filter bound by</em>
+<a class="jxr_linenumber" name="L230" href="#L230">230</a> <em class="jxr_javadoccomment">     * {@code gamma(d + 1)} relative to the permanent; when the filter is uncertain the exact path rebuilds every</em>
+<a class="jxr_linenumber" name="L231" href="#L231">231</a> <em class="jxr_javadoccomment">     * entry from the coordinates in {@link BigDecimal}, squares included, so the result is always exact. The</em>
+<a class="jxr_linenumber" name="L232" href="#L232">232</a> <em class="jxr_javadoccomment">     * filtered path uses the per-thread cached buffers and is allocation-free.</em>
+<a class="jxr_linenumber" name="L233" href="#L233">233</a> <em class="jxr_javadoccomment">     * &lt;p&gt;</em>
+<a class="jxr_linenumber" name="L234" href="#L234">234</a> <em class="jxr_javadoccomment">     * &lt;b&gt;Coordinate range.&lt;/b&gt; The filter only accepts matrix entries whose magnitude is zero or within</em>
+<a class="jxr_linenumber" name="L235" href="#L235">235</a> <em class="jxr_javadoccomment">     * {@code [2^-100, 2^100]} (see the class documentation), and this applies to the lifted entries</em>
+<a class="jxr_linenumber" name="L236" href="#L236">236</a> <em class="jxr_javadoccomment">     * {@code |p_i|^2} too. Hence if any coordinate has magnitude of about {@code 2^50} (~1.1e15) or more, or a</em>
+<a class="jxr_linenumber" name="L237" href="#L237">237</a> <em class="jxr_javadoccomment">     * point (or the query) is non-zero but has squared norm below {@code 2^-100} (every coordinate below about</em>
+<a class="jxr_linenumber" name="L238" href="#L238">238</a> <em class="jxr_javadoccomment">     * {@code 2^-50}, ~8.9e-16), the filter always declines and the much slower exact path runs, even for well</em>
+<a class="jxr_linenumber" name="L239" href="#L239">239</a> <em class="jxr_javadoccomment">     * conditioned inputs. The result is still exact; for speed, translate (e.g. to the centroid) and/or scale</em>
+<a class="jxr_linenumber" name="L240" href="#L240">240</a> <em class="jxr_javadoccomment">     * the points by a power of two first, which changes neither the sign nor the exactness of exactly</em>
+<a class="jxr_linenumber" name="L241" href="#L241">241</a> <em class="jxr_javadoccomment">     * representable inputs.</em>
+<a class="jxr_linenumber" name="L242" href="#L242">242</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L243" href="#L243">243</a> <em class="jxr_javadoccomment">     * @param points coordinates of the {@code d + 1} points, flat and row-major (point {@code i} coordinate</em>
+<a class="jxr_linenumber" name="L244" href="#L244">244</a> <em class="jxr_javadoccomment">     *               {@code j} is {@code points[i * d + j]}); only the first {@code (d + 1) * d} values are read</em>
+<a class="jxr_linenumber" name="L245" href="#L245">245</a> <em class="jxr_javadoccomment">     *               and the array is never modified.</em>
+<a class="jxr_linenumber" name="L246" href="#L246">246</a> <em class="jxr_javadoccomment">     * @param query  coordinates of the query point; only the first {@code d} values are read and the array is</em>
+<a class="jxr_linenumber" name="L247" href="#L247">247</a> <em class="jxr_javadoccomment">     *               never modified.</em>
+<a class="jxr_linenumber" name="L248" href="#L248">248</a> <em class="jxr_javadoccomment">     * @param d      number of dimensions, between 1 and {@code MAX_SIZE - 2}.</em>
+<a class="jxr_linenumber" name="L249" href="#L249">249</a> <em class="jxr_javadoccomment">     * @return {@code -1}, {@code 0} or {@code +1}, the exact in-sphere sign.</em>
+<a class="jxr_linenumber" name="L250" href="#L250">250</a> <em class="jxr_javadoccomment">     * @throws IllegalArgumentException if {@code points} or {@code query} is {@code null}, {@code d} is out of</em>
+<a class="jxr_linenumber" name="L251" href="#L251">251</a> <em class="jxr_javadoccomment">     *                                  range, either array is too short, or any coordinate is NaN or infinite.</em>
+<a class="jxr_linenumber" name="L252" href="#L252">252</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L253" href="#L253">253</a>     <strong class="jxr_keyword">public</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">int</strong> inSphereSign(<strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong>[] points, <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong>[] query, <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> d) {
+<a class="jxr_linenumber" name="L254" href="#L254">254</a>         <strong class="jxr_keyword">if</strong> (points == <strong class="jxr_keyword">null</strong> || query == <strong class="jxr_keyword">null</strong>) {
+<a class="jxr_linenumber" name="L255" href="#L255">255</a>             <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> IllegalArgumentException(<span class="jxr_string">"points and query must not be null"</span>);
+<a class="jxr_linenumber" name="L256" href="#L256">256</a>         }
+<a class="jxr_linenumber" name="L257" href="#L257">257</a>         <strong class="jxr_keyword">if</strong> (d &lt; 1 || d &gt; MAX_SIZE - 2) {
+<a class="jxr_linenumber" name="L258" href="#L258">258</a>             <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> IllegalArgumentException(<span class="jxr_string">"in-sphere dimension must be between 1 and MAX_SIZE - 2"</span>);
+<a class="jxr_linenumber" name="L259" href="#L259">259</a>         }
+<a class="jxr_linenumber" name="L260" href="#L260">260</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> pointValues = (d + 1) * d;
+<a class="jxr_linenumber" name="L261" href="#L261">261</a>         <strong class="jxr_keyword">if</strong> (points.length &lt; pointValues || query.length &lt; d) {
+<a class="jxr_linenumber" name="L262" href="#L262">262</a>             <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> IllegalArgumentException(<span class="jxr_string">"points must have (d + 1) * d values and query d values"</span>);
+<a class="jxr_linenumber" name="L263" href="#L263">263</a>         }
+<a class="jxr_linenumber" name="L264" href="#L264">264</a>         checkFinite(points, pointValues);
+<a class="jxr_linenumber" name="L265" href="#L265">265</a>         checkFinite(query, d);
+<a class="jxr_linenumber" name="L266" href="#L266">266</a> 
+<a class="jxr_linenumber" name="L267" href="#L267">267</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> n = d + 2;
+<a class="jxr_linenumber" name="L268" href="#L268">268</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> scratch = SCRATCH.get();
+<a class="jxr_linenumber" name="L269" href="#L269">269</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> matrix = scratch.matrix;
+<a class="jxr_linenumber" name="L270" href="#L270">270</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">var</strong> i = 0; i &lt; n; i++) {
+<a class="jxr_linenumber" name="L271" href="#L271">271</a>             <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> source = i &lt;= d ? points : query;
+<a class="jxr_linenumber" name="L272" href="#L272">272</a>             <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> offset = i &lt;= d ? i * d : 0;
+<a class="jxr_linenumber" name="L273" href="#L273">273</a>             <strong class="jxr_keyword">var</strong> squaredNorm = 0.0;
+<a class="jxr_linenumber" name="L274" href="#L274">274</a>             <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">var</strong> j = 0; j &lt; d; j++) {
+<a class="jxr_linenumber" name="L275" href="#L275">275</a>                 <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> value = source[offset + j];
+<a class="jxr_linenumber" name="L276" href="#L276">276</a>                 matrix[i * n + j] = value;
+<a class="jxr_linenumber" name="L277" href="#L277">277</a>                 squaredNorm += value * value;
+<a class="jxr_linenumber" name="L278" href="#L278">278</a>             }
+<a class="jxr_linenumber" name="L279" href="#L279">279</a>             matrix[i * n + d] = squaredNorm;
+<a class="jxr_linenumber" name="L280" href="#L280">280</a>             matrix[i * n + d + 1] = 1.0;
+<a class="jxr_linenumber" name="L281" href="#L281">281</a>         }
+<a class="jxr_linenumber" name="L282" href="#L282">282</a> 
+<a class="jxr_linenumber" name="L283" href="#L283">283</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> sign = filter(matrix, n, scratch.work, gamma(d + 1));
+<a class="jxr_linenumber" name="L284" href="#L284">284</a>         <strong class="jxr_keyword">if</strong> (sign != UNCERTAIN) {
+<a class="jxr_linenumber" name="L285" href="#L285">285</a>             <strong class="jxr_keyword">return</strong> sign;
+<a class="jxr_linenumber" name="L286" href="#L286">286</a>         }
+<a class="jxr_linenumber" name="L287" href="#L287">287</a>         <strong class="jxr_keyword">return</strong> exact(liftedEntries(points, query, d), n);
+<a class="jxr_linenumber" name="L288" href="#L288">288</a>     }
+<a class="jxr_linenumber" name="L289" href="#L289">289</a> 
+<a class="jxr_linenumber" name="L290" href="#L290">290</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L291" href="#L291">291</a> <em class="jxr_javadoccomment">     * Runs only the floating-point filter on a valid matrix, without exact fallback. Intended for tests that</em>
+<a class="jxr_linenumber" name="L292" href="#L292">292</a> <em class="jxr_javadoccomment">     * check which path is taken.</em>
+<a class="jxr_linenumber" name="L293" href="#L293">293</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L294" href="#L294">294</a> <em class="jxr_javadoccomment">     * @param m    matrix entries in row-major order.</em>
+<a class="jxr_linenumber" name="L295" href="#L295">295</a> <em class="jxr_javadoccomment">     * @param n    matrix size, between {@link #MIN_SIZE} and {@link #MAX_SIZE}.</em>
+<a class="jxr_linenumber" name="L296" href="#L296">296</a> <em class="jxr_javadoccomment">     * @param work scratch array of at least {@link #requiredWorkSize(int)} values.</em>
+<a class="jxr_linenumber" name="L297" href="#L297">297</a> <em class="jxr_javadoccomment">     * @return {@code -1}, {@code 0} or {@code +1} when the filter is certain, {@link #UNCERTAIN} otherwise.</em>
+<a class="jxr_linenumber" name="L298" href="#L298">298</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L299" href="#L299">299</a>     <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">int</strong> filterSign(<strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong>[] m, <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> n, <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong>[] work) {
+<a class="jxr_linenumber" name="L300" href="#L300">300</a>         <strong class="jxr_keyword">return</strong> filter(m, n, work, 0.0);
+<a class="jxr_linenumber" name="L301" href="#L301">301</a>     }
+<a class="jxr_linenumber" name="L302" href="#L302">302</a> 
+<a class="jxr_linenumber" name="L303" href="#L303">303</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L304" href="#L304">304</a> <em class="jxr_javadoccomment">     * Computes the sign of a validated matrix: filter first, exact evaluation if the filter is uncertain.</em>
+<a class="jxr_linenumber" name="L305" href="#L305">305</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L306" href="#L306">306</a> <em class="jxr_javadoccomment">     * @param m    matrix entries in row-major order.</em>
+<a class="jxr_linenumber" name="L307" href="#L307">307</a> <em class="jxr_javadoccomment">     * @param n    matrix size.</em>
+<a class="jxr_linenumber" name="L308" href="#L308">308</a> <em class="jxr_javadoccomment">     * @param work scratch array of at least {@link #requiredWorkSize(int)} values.</em>
+<a class="jxr_linenumber" name="L309" href="#L309">309</a> <em class="jxr_javadoccomment">     * @return exact sign of the determinant.</em>
+<a class="jxr_linenumber" name="L310" href="#L310">310</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L311" href="#L311">311</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">int</strong> detSignInternal(<strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong>[] m, <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> n, <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong>[] work) {
+<a class="jxr_linenumber" name="L312" href="#L312">312</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> sign = filter(m, n, work, 0.0);
+<a class="jxr_linenumber" name="L313" href="#L313">313</a>         <strong class="jxr_keyword">if</strong> (sign != UNCERTAIN) {
+<a class="jxr_linenumber" name="L314" href="#L314">314</a>             <strong class="jxr_keyword">return</strong> sign;
+<a class="jxr_linenumber" name="L315" href="#L315">315</a>         }
+<a class="jxr_linenumber" name="L316" href="#L316">316</a>         <strong class="jxr_keyword">return</strong> exact(toBigDecimal(m, n), n);
+<a class="jxr_linenumber" name="L317" href="#L317">317</a>     }
+<a class="jxr_linenumber" name="L318" href="#L318">318</a> 
+<a class="jxr_linenumber" name="L319" href="#L319">319</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L320" href="#L320">320</a> <em class="jxr_javadoccomment">     * Floating-point filter. Evaluates the determinant {@code D} and the permanent of absolute values {@code P}</em>
+<a class="jxr_linenumber" name="L321" href="#L321">321</a> <em class="jxr_javadoccomment">     * by dynamic programming over column subsets, storing {@code D} of subset {@code mask} in</em>
+<a class="jxr_linenumber" name="L322" href="#L322">322</a> <em class="jxr_javadoccomment">     * {@code work[mask]} and {@code P} in {@code work[2^n + mask]}, and certifies the sign of {@code D} when</em>
+<a class="jxr_linenumber" name="L323" href="#L323">323</a> <em class="jxr_javadoccomment">     * {@code |D| &gt; 2 * (gamma(n (n + 1) / 2) + extraRelErr) * P}.</em>
+<a class="jxr_linenumber" name="L324" href="#L324">324</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L325" href="#L325">325</a> <em class="jxr_javadoccomment">     * @param m           matrix entries in row-major order (assumed finite).</em>
+<a class="jxr_linenumber" name="L326" href="#L326">326</a> <em class="jxr_javadoccomment">     * @param n           matrix size.</em>
+<a class="jxr_linenumber" name="L327" href="#L327">327</a> <em class="jxr_javadoccomment">     * @param work        scratch array of at least {@code 2 * 2^n} values.</em>
+<a class="jxr_linenumber" name="L328" href="#L328">328</a> <em class="jxr_javadoccomment">     * @param extraRelErr additional relative error, with respect to {@code P}, already present in the entries</em>
+<a class="jxr_linenumber" name="L329" href="#L329">329</a> <em class="jxr_javadoccomment">     *                    (e.g. from rounded computed entries); zero for exact entries.</em>
+<a class="jxr_linenumber" name="L330" href="#L330">330</a> <em class="jxr_javadoccomment">     * @return {@code -1}, {@code 0} or {@code +1} when certain, {@link #UNCERTAIN} otherwise.</em>
+<a class="jxr_linenumber" name="L331" href="#L331">331</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L332" href="#L332">332</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">int</strong> filter(<strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong>[] m, <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> n, <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong>[] work, <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong> extraRelErr) {
+<a class="jxr_linenumber" name="L333" href="#L333">333</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> count = n * n;
+<a class="jxr_linenumber" name="L334" href="#L334">334</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">var</strong> i = 0; i &lt; count; i++) {
+<a class="jxr_linenumber" name="L335" href="#L335">335</a>             <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> abs = Math.abs(m[i]);
+<a class="jxr_linenumber" name="L336" href="#L336">336</a>             <strong class="jxr_keyword">if</strong> (abs != 0.0 &amp;&amp; (abs &lt; MIN_FILTER_MAGNITUDE || !(abs &lt;= MAX_FILTER_MAGNITUDE))) {
+<a class="jxr_linenumber" name="L337" href="#L337">337</a>                 <strong class="jxr_keyword">return</strong> UNCERTAIN;
+<a class="jxr_linenumber" name="L338" href="#L338">338</a>             }
+<a class="jxr_linenumber" name="L339" href="#L339">339</a>         }
+<a class="jxr_linenumber" name="L340" href="#L340">340</a> 
+<a class="jxr_linenumber" name="L341" href="#L341">341</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> size = 1 &lt;&lt; n;
+<a class="jxr_linenumber" name="L342" href="#L342">342</a>         work[0] = 1.0;
+<a class="jxr_linenumber" name="L343" href="#L343">343</a>         work[size] = 1.0;
+<a class="jxr_linenumber" name="L344" href="#L344">344</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">var</strong> mask = 1; mask &lt; size; mask++) {
+<a class="jxr_linenumber" name="L345" href="#L345">345</a>             <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> row = Integer.bitCount(mask) - 1;
+<a class="jxr_linenumber" name="L346" href="#L346">346</a>             <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> rowOffset = row * n;
+<a class="jxr_linenumber" name="L347" href="#L347">347</a>             <strong class="jxr_keyword">var</strong> det = 0.0;
+<a class="jxr_linenumber" name="L348" href="#L348">348</a>             <strong class="jxr_keyword">var</strong> perm = 0.0;
+<a class="jxr_linenumber" name="L349" href="#L349">349</a>             <strong class="jxr_keyword">var</strong> pos = row;
+<a class="jxr_linenumber" name="L350" href="#L350">350</a>             <strong class="jxr_keyword">var</strong> bits = mask;
+<a class="jxr_linenumber" name="L351" href="#L351">351</a>             <strong class="jxr_keyword">while</strong> (bits != 0) {
+<a class="jxr_linenumber" name="L352" href="#L352">352</a>                 <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> j = Integer.numberOfTrailingZeros(bits);
+<a class="jxr_linenumber" name="L353" href="#L353">353</a>                 bits &amp;= bits - 1;
+<a class="jxr_linenumber" name="L354" href="#L354">354</a>                 <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> a = m[rowOffset + j];
+<a class="jxr_linenumber" name="L355" href="#L355">355</a>                 <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> sub = mask ^ (1 &lt;&lt; j);
+<a class="jxr_linenumber" name="L356" href="#L356">356</a>                 <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> term = a * work[sub];
+<a class="jxr_linenumber" name="L357" href="#L357">357</a>                 <strong class="jxr_keyword">if</strong> ((pos &amp; 1) == 0) {
+<a class="jxr_linenumber" name="L358" href="#L358">358</a>                     det += term;
+<a class="jxr_linenumber" name="L359" href="#L359">359</a>                 } <strong class="jxr_keyword">else</strong> {
+<a class="jxr_linenumber" name="L360" href="#L360">360</a>                     det -= term;
+<a class="jxr_linenumber" name="L361" href="#L361">361</a>                 }
+<a class="jxr_linenumber" name="L362" href="#L362">362</a>                 perm += Math.abs(a) * work[size + sub];
+<a class="jxr_linenumber" name="L363" href="#L363">363</a>                 pos++;
+<a class="jxr_linenumber" name="L364" href="#L364">364</a>             }
+<a class="jxr_linenumber" name="L365" href="#L365">365</a>             work[mask] = det;
+<a class="jxr_linenumber" name="L366" href="#L366">366</a>             work[size + mask] = perm;
+<a class="jxr_linenumber" name="L367" href="#L367">367</a>         }
+<a class="jxr_linenumber" name="L368" href="#L368">368</a> 
+<a class="jxr_linenumber" name="L369" href="#L369">369</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> det = work[size - 1];
+<a class="jxr_linenumber" name="L370" href="#L370">370</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> perm = work[2 * size - 1];
+<a class="jxr_linenumber" name="L371" href="#L371">371</a>         <strong class="jxr_keyword">if</strong> (!Double.isFinite(perm)) {
+<a class="jxr_linenumber" name="L372" href="#L372">372</a>             <strong class="jxr_keyword">return</strong> UNCERTAIN;
+<a class="jxr_linenumber" name="L373" href="#L373">373</a>         }
+<a class="jxr_linenumber" name="L374" href="#L374">374</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> bound = SAFETY_FACTOR * (gamma(n * (n + 1) / 2) + extraRelErr) * perm;
+<a class="jxr_linenumber" name="L375" href="#L375">375</a>         <strong class="jxr_keyword">if</strong> (Math.abs(det) &gt; bound) {
+<a class="jxr_linenumber" name="L376" href="#L376">376</a>             <strong class="jxr_keyword">return</strong> det &gt; 0.0 ? 1 : -1;
+<a class="jxr_linenumber" name="L377" href="#L377">377</a>         }
+<a class="jxr_linenumber" name="L378" href="#L378">378</a>         <strong class="jxr_keyword">return</strong> UNCERTAIN;
+<a class="jxr_linenumber" name="L379" href="#L379">379</a>     }
+<a class="jxr_linenumber" name="L380" href="#L380">380</a> 
+<a class="jxr_linenumber" name="L381" href="#L381">381</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L382" href="#L382">382</a> <em class="jxr_javadoccomment">     * Exact evaluation of the determinant sign using the same subset dynamic programming as the filter, in</em>
+<a class="jxr_linenumber" name="L383" href="#L383">383</a> <em class="jxr_javadoccomment">     * {@link BigDecimal} arithmetic without rounding.</em>
+<a class="jxr_linenumber" name="L384" href="#L384">384</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L385" href="#L385">385</a> <em class="jxr_javadoccomment">     * @param entries exact matrix entries in row-major order.</em>
+<a class="jxr_linenumber" name="L386" href="#L386">386</a> <em class="jxr_javadoccomment">     * @param n       matrix size.</em>
+<a class="jxr_linenumber" name="L387" href="#L387">387</a> <em class="jxr_javadoccomment">     * @return exact sign of the determinant.</em>
+<a class="jxr_linenumber" name="L388" href="#L388">388</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L389" href="#L389">389</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">int</strong> exact(<strong class="jxr_keyword">final</strong> BigDecimal[] entries, <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> n) {
+<a class="jxr_linenumber" name="L390" href="#L390">390</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> size = 1 &lt;&lt; n;
+<a class="jxr_linenumber" name="L391" href="#L391">391</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> values = <strong class="jxr_keyword">new</strong> BigDecimal[size];
+<a class="jxr_linenumber" name="L392" href="#L392">392</a>         values[0] = BigDecimal.ONE;
+<a class="jxr_linenumber" name="L393" href="#L393">393</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">var</strong> mask = 1; mask &lt; size; mask++) {
+<a class="jxr_linenumber" name="L394" href="#L394">394</a>             <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> row = Integer.bitCount(mask) - 1;
+<a class="jxr_linenumber" name="L395" href="#L395">395</a>             <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> rowOffset = row * n;
+<a class="jxr_linenumber" name="L396" href="#L396">396</a>             <strong class="jxr_keyword">var</strong> det = BigDecimal.ZERO;
+<a class="jxr_linenumber" name="L397" href="#L397">397</a>             <strong class="jxr_keyword">var</strong> pos = row;
+<a class="jxr_linenumber" name="L398" href="#L398">398</a>             <strong class="jxr_keyword">var</strong> bits = mask;
+<a class="jxr_linenumber" name="L399" href="#L399">399</a>             <strong class="jxr_keyword">while</strong> (bits != 0) {
+<a class="jxr_linenumber" name="L400" href="#L400">400</a>                 <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> j = Integer.numberOfTrailingZeros(bits);
+<a class="jxr_linenumber" name="L401" href="#L401">401</a>                 bits &amp;= bits - 1;
+<a class="jxr_linenumber" name="L402" href="#L402">402</a>                 <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> a = entries[rowOffset + j];
+<a class="jxr_linenumber" name="L403" href="#L403">403</a>                 <strong class="jxr_keyword">if</strong> (a.signum() != 0) {
+<a class="jxr_linenumber" name="L404" href="#L404">404</a>                     <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> term = a.multiply(values[mask ^ (1 &lt;&lt; j)]);
+<a class="jxr_linenumber" name="L405" href="#L405">405</a>                     det = (pos &amp; 1) == 0 ? det.add(term) : det.subtract(term);
+<a class="jxr_linenumber" name="L406" href="#L406">406</a>                 }
+<a class="jxr_linenumber" name="L407" href="#L407">407</a>                 pos++;
+<a class="jxr_linenumber" name="L408" href="#L408">408</a>             }
+<a class="jxr_linenumber" name="L409" href="#L409">409</a>             values[mask] = det;
+<a class="jxr_linenumber" name="L410" href="#L410">410</a>         }
+<a class="jxr_linenumber" name="L411" href="#L411">411</a>         <strong class="jxr_keyword">return</strong> values[size - 1].signum();
+<a class="jxr_linenumber" name="L412" href="#L412">412</a>     }
+<a class="jxr_linenumber" name="L413" href="#L413">413</a> 
+<a class="jxr_linenumber" name="L414" href="#L414">414</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L415" href="#L415">415</a> <em class="jxr_javadoccomment">     * Converts the first {@code n * n} entries of a matrix into exact {@link BigDecimal} values.</em>
+<a class="jxr_linenumber" name="L416" href="#L416">416</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L417" href="#L417">417</a> <em class="jxr_javadoccomment">     * @param m matrix entries (assumed finite).</em>
+<a class="jxr_linenumber" name="L418" href="#L418">418</a> <em class="jxr_javadoccomment">     * @param n matrix size.</em>
+<a class="jxr_linenumber" name="L419" href="#L419">419</a> <em class="jxr_javadoccomment">     * @return exact entries.</em>
+<a class="jxr_linenumber" name="L420" href="#L420">420</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L421" href="#L421">421</a>     @SuppressWarnings(<span class="jxr_string">"PMD.AvoidDecimalLiteralsInBigDecimalConstructor"</span>)
+<a class="jxr_linenumber" name="L422" href="#L422">422</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> BigDecimal[] toBigDecimal(<strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong>[] m, <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> n) {
+<a class="jxr_linenumber" name="L423" href="#L423">423</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> count = n * n;
+<a class="jxr_linenumber" name="L424" href="#L424">424</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> entries = <strong class="jxr_keyword">new</strong> BigDecimal[count];
+<a class="jxr_linenumber" name="L425" href="#L425">425</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">var</strong> i = 0; i &lt; count; i++) {
+<a class="jxr_linenumber" name="L426" href="#L426">426</a>             <em class="jxr_comment">// the double constructor is intended: it yields the exact binary value, unlike BigDecimal.valueOf</em>
+<a class="jxr_linenumber" name="L427" href="#L427">427</a>             entries[i] = <strong class="jxr_keyword">new</strong> BigDecimal(m[i]);
+<a class="jxr_linenumber" name="L428" href="#L428">428</a>         }
+<a class="jxr_linenumber" name="L429" href="#L429">429</a>         <strong class="jxr_keyword">return</strong> entries;
+<a class="jxr_linenumber" name="L430" href="#L430">430</a>     }
+<a class="jxr_linenumber" name="L431" href="#L431">431</a> 
+<a class="jxr_linenumber" name="L432" href="#L432">432</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L433" href="#L433">433</a> <em class="jxr_javadoccomment">     * Builds the exact entries of the in-sphere matrix (rows {@code [p_i, |p_i|^2, 1]} and {@code [q, |q|^2, 1]})</em>
+<a class="jxr_linenumber" name="L434" href="#L434">434</a> <em class="jxr_javadoccomment">     * from the coordinates, with squared norms computed exactly.</em>
+<a class="jxr_linenumber" name="L435" href="#L435">435</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L436" href="#L436">436</a> <em class="jxr_javadoccomment">     * @param points coordinates of the {@code d + 1} points, row-major (assumed finite).</em>
+<a class="jxr_linenumber" name="L437" href="#L437">437</a> <em class="jxr_javadoccomment">     * @param query  coordinates of the query point (assumed finite).</em>
+<a class="jxr_linenumber" name="L438" href="#L438">438</a> <em class="jxr_javadoccomment">     * @param d      number of dimensions.</em>
+<a class="jxr_linenumber" name="L439" href="#L439">439</a> <em class="jxr_javadoccomment">     * @return exact row-major entries of the {@code (d + 2) x (d + 2)} matrix.</em>
+<a class="jxr_linenumber" name="L440" href="#L440">440</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L441" href="#L441">441</a>     @SuppressWarnings(<span class="jxr_string">"PMD.AvoidDecimalLiteralsInBigDecimalConstructor"</span>)
+<a class="jxr_linenumber" name="L442" href="#L442">442</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> BigDecimal[] liftedEntries(<strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong>[] points, <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong>[] query, <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> d) {
+<a class="jxr_linenumber" name="L443" href="#L443">443</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> n = d + 2;
+<a class="jxr_linenumber" name="L444" href="#L444">444</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> entries = <strong class="jxr_keyword">new</strong> BigDecimal[n * n];
+<a class="jxr_linenumber" name="L445" href="#L445">445</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">var</strong> i = 0; i &lt; n; i++) {
+<a class="jxr_linenumber" name="L446" href="#L446">446</a>             <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> source = i &lt;= d ? points : query;
+<a class="jxr_linenumber" name="L447" href="#L447">447</a>             <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> offset = i &lt;= d ? i * d : 0;
+<a class="jxr_linenumber" name="L448" href="#L448">448</a>             <strong class="jxr_keyword">var</strong> squaredNorm = BigDecimal.ZERO;
+<a class="jxr_linenumber" name="L449" href="#L449">449</a>             <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">var</strong> j = 0; j &lt; d; j++) {
+<a class="jxr_linenumber" name="L450" href="#L450">450</a>                 <em class="jxr_comment">// the double constructor is intended: it yields the exact binary value, unlike BigDecimal.valueOf</em>
+<a class="jxr_linenumber" name="L451" href="#L451">451</a>                 <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> value = <strong class="jxr_keyword">new</strong> BigDecimal(source[offset + j]);
+<a class="jxr_linenumber" name="L452" href="#L452">452</a>                 entries[i * n + j] = value;
+<a class="jxr_linenumber" name="L453" href="#L453">453</a>                 squaredNorm = squaredNorm.add(value.multiply(value));
+<a class="jxr_linenumber" name="L454" href="#L454">454</a>             }
+<a class="jxr_linenumber" name="L455" href="#L455">455</a>             entries[i * n + d] = squaredNorm;
+<a class="jxr_linenumber" name="L456" href="#L456">456</a>             entries[i * n + d + 1] = BigDecimal.ONE;
+<a class="jxr_linenumber" name="L457" href="#L457">457</a>         }
+<a class="jxr_linenumber" name="L458" href="#L458">458</a>         <strong class="jxr_keyword">return</strong> entries;
+<a class="jxr_linenumber" name="L459" href="#L459">459</a>     }
+<a class="jxr_linenumber" name="L460" href="#L460">460</a> 
+<a class="jxr_linenumber" name="L461" href="#L461">461</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L462" href="#L462">462</a> <em class="jxr_javadoccomment">     * Computes {@code gamma(k) = k u / (1 - k u)}, the classic bound on the relative error accumulated by</em>
+<a class="jxr_linenumber" name="L463" href="#L463">463</a> <em class="jxr_javadoccomment">     * {@code k} rounded floating-point operations.</em>
+<a class="jxr_linenumber" name="L464" href="#L464">464</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L465" href="#L465">465</a> <em class="jxr_javadoccomment">     * @param k number of rounded operations.</em>
+<a class="jxr_linenumber" name="L466" href="#L466">466</a> <em class="jxr_javadoccomment">     * @return error bound.</em>
+<a class="jxr_linenumber" name="L467" href="#L467">467</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L468" href="#L468">468</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">double</strong> gamma(<strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> k) {
+<a class="jxr_linenumber" name="L469" href="#L469">469</a>         <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">var</strong> ku = k * UNIT_ROUNDOFF;
+<a class="jxr_linenumber" name="L470" href="#L470">470</a>         <strong class="jxr_keyword">return</strong> ku / (1.0 - ku);
+<a class="jxr_linenumber" name="L471" href="#L471">471</a>     }
+<a class="jxr_linenumber" name="L472" href="#L472">472</a> 
+<a class="jxr_linenumber" name="L473" href="#L473">473</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L474" href="#L474">474</a> <em class="jxr_javadoccomment">     * Validates a matrix size.</em>
+<a class="jxr_linenumber" name="L475" href="#L475">475</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L476" href="#L476">476</a> <em class="jxr_javadoccomment">     * @param n matrix size.</em>
+<a class="jxr_linenumber" name="L477" href="#L477">477</a> <em class="jxr_javadoccomment">     * @throws IllegalArgumentException if {@code n} is not between {@link #MIN_SIZE} and {@link #MAX_SIZE}.</em>
+<a class="jxr_linenumber" name="L478" href="#L478">478</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L479" href="#L479">479</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> checkSize(<strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> n) {
+<a class="jxr_linenumber" name="L480" href="#L480">480</a>         <strong class="jxr_keyword">if</strong> (n &lt; MIN_SIZE || n &gt; MAX_SIZE) {
+<a class="jxr_linenumber" name="L481" href="#L481">481</a>             <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> IllegalArgumentException(<span class="jxr_string">"matrix size must be between "</span> + MIN_SIZE + <span class="jxr_string">" and "</span> + MAX_SIZE);
+<a class="jxr_linenumber" name="L482" href="#L482">482</a>         }
+<a class="jxr_linenumber" name="L483" href="#L483">483</a>     }
+<a class="jxr_linenumber" name="L484" href="#L484">484</a> 
+<a class="jxr_linenumber" name="L485" href="#L485">485</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L486" href="#L486">486</a> <em class="jxr_javadoccomment">     * Validates a matrix array and its size.</em>
+<a class="jxr_linenumber" name="L487" href="#L487">487</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L488" href="#L488">488</a> <em class="jxr_javadoccomment">     * @param m matrix entries.</em>
+<a class="jxr_linenumber" name="L489" href="#L489">489</a> <em class="jxr_javadoccomment">     * @param n matrix size.</em>
+<a class="jxr_linenumber" name="L490" href="#L490">490</a> <em class="jxr_javadoccomment">     * @throws IllegalArgumentException if {@code m} is {@code null}, {@code n} is out of range, {@code m} is too</em>
+<a class="jxr_linenumber" name="L491" href="#L491">491</a> <em class="jxr_javadoccomment">     *                                  short or contains a non-finite value among its first {@code n * n}.</em>
+<a class="jxr_linenumber" name="L492" href="#L492">492</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L493" href="#L493">493</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> checkMatrix(<strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong>[] m, <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> n) {
+<a class="jxr_linenumber" name="L494" href="#L494">494</a>         <strong class="jxr_keyword">if</strong> (m == <strong class="jxr_keyword">null</strong>) {
+<a class="jxr_linenumber" name="L495" href="#L495">495</a>             <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> IllegalArgumentException(<span class="jxr_string">"matrix must not be null"</span>);
+<a class="jxr_linenumber" name="L496" href="#L496">496</a>         }
+<a class="jxr_linenumber" name="L497" href="#L497">497</a>         checkSize(n);
+<a class="jxr_linenumber" name="L498" href="#L498">498</a>         <strong class="jxr_keyword">if</strong> (m.length &lt; n * n) {
+<a class="jxr_linenumber" name="L499" href="#L499">499</a>             <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> IllegalArgumentException(<span class="jxr_string">"matrix must have at least n * n values"</span>);
+<a class="jxr_linenumber" name="L500" href="#L500">500</a>         }
+<a class="jxr_linenumber" name="L501" href="#L501">501</a>         checkFinite(m, n * n);
+<a class="jxr_linenumber" name="L502" href="#L502">502</a>     }
+<a class="jxr_linenumber" name="L503" href="#L503">503</a> 
+<a class="jxr_linenumber" name="L504" href="#L504">504</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L505" href="#L505">505</a> <em class="jxr_javadoccomment">     * Validates that the first {@code count} values of an array are finite.</em>
+<a class="jxr_linenumber" name="L506" href="#L506">506</a> <em class="jxr_javadoccomment">     *</em>
+<a class="jxr_linenumber" name="L507" href="#L507">507</a> <em class="jxr_javadoccomment">     * @param values values to check.</em>
+<a class="jxr_linenumber" name="L508" href="#L508">508</a> <em class="jxr_javadoccomment">     * @param count  number of values to check.</em>
+<a class="jxr_linenumber" name="L509" href="#L509">509</a> <em class="jxr_javadoccomment">     * @throws IllegalArgumentException if any of them is NaN or infinite.</em>
+<a class="jxr_linenumber" name="L510" href="#L510">510</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L511" href="#L511">511</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">void</strong> checkFinite(<strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong>[] values, <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">int</strong> count) {
+<a class="jxr_linenumber" name="L512" href="#L512">512</a>         <strong class="jxr_keyword">for</strong> (<strong class="jxr_keyword">var</strong> i = 0; i &lt; count; i++) {
+<a class="jxr_linenumber" name="L513" href="#L513">513</a>             <strong class="jxr_keyword">if</strong> (!Double.isFinite(values[i])) {
+<a class="jxr_linenumber" name="L514" href="#L514">514</a>                 <strong class="jxr_keyword">throw</strong> <strong class="jxr_keyword">new</strong> IllegalArgumentException(<span class="jxr_string">"values must be finite"</span>);
+<a class="jxr_linenumber" name="L515" href="#L515">515</a>             }
+<a class="jxr_linenumber" name="L516" href="#L516">516</a>         }
+<a class="jxr_linenumber" name="L517" href="#L517">517</a>     }
+<a class="jxr_linenumber" name="L518" href="#L518">518</a> 
+<a class="jxr_linenumber" name="L519" href="#L519">519</a>     <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L520" href="#L520">520</a> <em class="jxr_javadoccomment">     * Per-thread scratch buffers sized for the largest supported matrix.</em>
+<a class="jxr_linenumber" name="L521" href="#L521">521</a> <em class="jxr_javadoccomment">     */</em>
+<a class="jxr_linenumber" name="L522" href="#L522">522</a>     <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">static</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">class</strong> Scratch {
+<a class="jxr_linenumber" name="L523" href="#L523">523</a> 
+<a class="jxr_linenumber" name="L524" href="#L524">524</a>         <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L525" href="#L525">525</a> <em class="jxr_javadoccomment">         * Buffer used to build matrices from point coordinates.</em>
+<a class="jxr_linenumber" name="L526" href="#L526">526</a> <em class="jxr_javadoccomment">         */</em>
+<a class="jxr_linenumber" name="L527" href="#L527">527</a>         <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong>[] matrix = <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">double</strong>[MAX_SIZE * MAX_SIZE];
+<a class="jxr_linenumber" name="L528" href="#L528">528</a> 
+<a class="jxr_linenumber" name="L529" href="#L529">529</a>         <em class="jxr_javadoccomment">/**</em>
+<a class="jxr_linenumber" name="L530" href="#L530">530</a> <em class="jxr_javadoccomment">         * Work buffer for the floating-point filter.</em>
+<a class="jxr_linenumber" name="L531" href="#L531">531</a> <em class="jxr_javadoccomment">         */</em>
+<a class="jxr_linenumber" name="L532" href="#L532">532</a>         <strong class="jxr_keyword">private</strong> <strong class="jxr_keyword">final</strong> <strong class="jxr_keyword">double</strong>[] work = <strong class="jxr_keyword">new</strong> <strong class="jxr_keyword">double</strong>[2 &lt;&lt; MAX_SIZE];
+<a class="jxr_linenumber" name="L533" href="#L533">533</a>     }
+<a class="jxr_linenumber" name="L534" href="#L534">534</a> }
+</pre>
+<hr/>
+<div id="footer">© 2017–2026</div>
+</body>
+</html>

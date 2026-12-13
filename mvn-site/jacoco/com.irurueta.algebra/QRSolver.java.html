@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>QRSolver.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-algebra</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.algebra</a> &gt; <span class="el_source">QRSolver.java</span></div><h1>QRSolver.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2012 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.algebra;
+
+/**
+ * Package-private helper containing the logic shared by {@link QRDecomposer} and {@link EconomyQRDecomposer} when
+ * solving linear systems of equations (argument validation and result sizing).
+ */
+final class QRSolver {
+
+    /**
+     * Constructor.
+     * Prevents instantiation of this utility class.
+     */
+    private QRSolver() {
+    }
+
+    /**
+     * Checks that arguments of a linear system of equations are valid for a QR based solver.
+     *
+     * @param rows          number of rows of the decomposed input matrix.
+     * @param columns       number of columns of the decomposed input matrix.
+     * @param rowsB         number of rows of the parameters matrix.
+     * @param roundingError rounding error used to determine full rank.
+     * @param minError      minimum allowed rounding error.
+     * @throws WrongSizeException       if the parameters matrix does not have the same number of rows as the input
+     *                                  matrix, or the input matrix has fewer rows than columns.
+     * @throws IllegalArgumentException if provided rounding error is lower than the minimum allowed value.
+     */
+    static void checkSolveArguments(
+            final int rows, final int columns, final int rowsB, final double roundingError, final double minError)
+            throws WrongSizeException {
+<span class="fc bfc" id="L46" title="All 2 branches covered.">        if (rowsB != rows) {</span>
+<span class="fc" id="L47">            throw new WrongSizeException();</span>
+        }
+<span class="fc bfc" id="L49" title="All 2 branches covered.">        if (roundingError &lt; minError) {</span>
+<span class="fc" id="L50">            throw new IllegalArgumentException();</span>
+        }
+<span class="fc bfc" id="L52" title="All 2 branches covered.">        if (rows &lt; columns) {</span>
+<span class="fc" id="L53">            throw new WrongSizeException();</span>
+        }
+<span class="fc" id="L55">    }</span>
+
+    /**
+     * Resizes provided result matrix if its size differs from the expected one.
+     *
+     * @param result  matrix where solution is stored.
+     * @param columns expected number of rows (columns of the decomposed input matrix).
+     * @param colsB   expected number of columns (columns of the parameters matrix).
+     * @throws WrongSizeException if provided sizes are not valid.
+     */
+    static void resizeResultIfNeeded(final Matrix result, final int columns, final int colsB)
+            throws WrongSizeException {
+<span class="pc bpc" id="L67" title="1 of 4 branches missed.">        if (result.getRows() != columns || result.getColumns() != colsB) {</span>
+<span class="fc" id="L68">            result.resize(columns, colsB);</span>
+        }
+<span class="fc" id="L70">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
