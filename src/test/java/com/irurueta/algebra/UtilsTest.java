@@ -261,16 +261,41 @@ class UtilsTest {
     private static final double COV_LARGE_SCALE = 1e6;
 
     /**
-     * Large diagonal element of matrices having diagonal elements of very different magnitude, still
-     * distinguishable from zero by the relative threshold.
+     * Large diagonal element of matrices having diagonal elements of very different magnitude (for example m²).
      */
-    private static final double COV_LARGE_DIAGONAL = 1e2;
+    private static final double COV_LARGE_DIAGONAL = 1e6;
 
     /**
-     * Small diagonal element of matrices having diagonal elements of very different magnitude, still
-     * distinguishable from zero by the relative threshold.
+     * Small diagonal element of matrices having diagonal elements of very different magnitude (for example rad²),
+     * whose ratio to the large one is far below any threshold.
      */
-    private static final double COV_SMALL_DIAGONAL = 1e-2;
+    private static final double COV_SMALL_DIAGONAL = 1e-8;
+
+    /**
+     * Large standard deviation used to scale a correlation matrix into a covariance with mixed units.
+     */
+    private static final double COV_LARGE_STD = 1e3;
+
+    /**
+     * Small standard deviation used to scale a correlation matrix into a covariance with mixed units.
+     */
+    private static final double COV_SMALL_STD = 1e-4;
+
+    /**
+     * Relative asymmetry between the small-variance components of a mixed-units covariance, far above the default
+     * threshold relative to their own variances but far below it relative to the largest variance.
+     */
+    private static final double COV_SMALL_ASYMMETRY = 1e-2;
+
+    /**
+     * Huge but finite magnitude used to check that the covariance checks do not overflow.
+     */
+    private static final double COV_HUGE_VALUE = 1e200;
+
+    /**
+     * Symmetric positive definite 3x3 correlation matrix.
+     */
+    private static final double[][] CORRELATION_3X3 = {{1.0, 0.5, 0.2}, {0.5, 1.0, 0.3}, {0.2, 0.3, 1.0}};
 
     /**
      * Values that are not finite.
@@ -3283,6 +3308,90 @@ class UtilsTest {
     }
 
     /**
+     * Verifies that a positive definite covariance mixing components of very different units (standard deviations
+     * seven orders of magnitude apart) is accepted by all covariance checks.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isSymmetricPositiveDefinite_whenMixedUnitsCovariance_returnsTrue() throws WrongSizeException {
+        final var m = mixedUnitsCovariance();
+
+        assertCovarianceChecks(m, true, true);
+    }
+
+    /**
+     * Verifies that an asymmetry between the small-variance components of a mixed-units covariance is rejected,
+     * even if it is negligible with respect to the largest variance.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isValidCovariance_whenAsymmetryBetweenSmallVariances_returnsFalse() throws WrongSizeException {
+        final var m = mixedUnitsCovariance();
+        final var smallCovariance = COV_SMALL_STD * COV_SMALL_STD;
+        m.setElementAt(1, 2, m.getElementAt(1, 2) + COV_SMALL_ASYMMETRY * smallCovariance);
+
+        assertCovarianceChecks(m, false, false);
+    }
+
+    /**
+     * Verifies that a zero variance whose component is correlated with another one is rejected, because such a
+     * matrix is not positive semi-definite.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isValidCovariance_whenZeroVarianceWithCrossCovariance_returnsFalse() throws WrongSizeException {
+        final var m = Matrix.diagonal(new double[]{1.0, 0.0});
+        m.setElementAt(0, 1, COV_SMALL_DIAGONAL);
+        m.setElementAt(1, 0, COV_SMALL_DIAGONAL);
+
+        assertCovarianceChecks(m, false, false);
+    }
+
+    /**
+     * Verifies that a zero variance whose component has a cross-covariance only in the lower triangle is rejected.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isValidCovariance_whenZeroVarianceWithLowerCrossCovariance_returnsFalse() throws WrongSizeException {
+        final var m = Matrix.diagonal(new double[]{1.0, 0.0});
+        m.setElementAt(1, 0, COV_SMALL_DIAGONAL);
+
+        assertCovarianceChecks(m, false, false);
+    }
+
+    /**
+     * Verifies that a singular covariance with huge but finite elements is accepted as positive semi-definite,
+     * without overflowing.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isSymmetricPositiveSemiDefinite_whenHugeSingularMatrix_returnsTrueAndDefiniteFalse()
+            throws WrongSizeException {
+        final var m = new Matrix(COV_SIZE_TWO, COV_SIZE_TWO);
+        m.initialize(COV_HUGE_VALUE);
+
+        assertCovarianceChecks(m, false, true);
+    }
+
+    /**
+     * Verifies that a positive definite covariance with huge but finite elements is accepted, without overflowing.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isSymmetricPositiveDefinite_whenHugePositiveDefiniteMatrix_returnsTrue() throws WrongSizeException {
+        final var m = fromRows(POSITIVE_DEFINITE_2X2);
+        m.multiplyByScalar(COV_HUGE_VALUE);
+
+        assertCovarianceChecks(m, true, true);
+    }
+
+    /**
      * Verifies that an asymmetry inside the default relative threshold is tolerated, and outside it is rejected,
      * both for a matrix of unit scale and for a matrix scaled by a large factor.
      *
@@ -3670,11 +3779,29 @@ class UtilsTest {
     }
 
     /**
+     * Creates a positive definite 3x3 covariance mixing units, by scaling a correlation matrix with standard
+     * deviations of very different magnitude.
+     *
+     * @return a new matrix.
+     * @throws WrongSizeException if the matrix cannot be created.
+     */
+    private static Matrix mixedUnitsCovariance() throws WrongSizeException {
+        final var std = new double[]{COV_LARGE_STD, COV_SMALL_STD, COV_SMALL_STD};
+        final var result = fromRows(CORRELATION_3X3);
+        for (var i = 0; i < std.length; i++) {
+            for (var j = 0; j < std.length; j++) {
+                result.setElementAt(i, j, result.getElementAt(i, j) * std[i] * std[j]);
+            }
+        }
+        return result;
+    }
+
+    /**
      * Creates a symmetric positive definite 2x2 matrix scaled by a factor, whose element (0, 1) is perturbed by a
-     * relative amount of the largest diagonal element.
+     * relative amount of {@code sqrt(a_00 * a_11)} (equal to both diagonal elements).
      *
      * @param scale    scale factor of the matrix.
-     * @param relative perturbation relative to the largest diagonal element.
+     * @param relative perturbation relative to {@code sqrt(a_00 * a_11)}.
      * @return a new matrix.
      * @throws WrongSizeException if the matrix cannot be created.
      */

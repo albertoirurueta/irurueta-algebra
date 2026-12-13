@@ -181,9 +181,12 @@ boolean semiDefinite = Utils.isSymmetricPositiveSemiDefinite(cov);       // acce
 boolean validLoose = Utils.isValidCovariance(cov, 1e-6);
 ----
 
-The threshold is relative: it is multiplied by the largest diagonal element (the largest variance) of the
-checked matrix, or used as is when all diagonal elements are zero, so the result does not depend on the
-units of the covariance. The default is `Utils.DEFAULT_COVARIANCE_THRESHOLD` (`1e-9`). Variances (diagonal
+The threshold is relative to the variances, so the result does not depend on the units of each component
+(for example a covariance mixing m² and rad² values that differ by many orders of magnitude): two elements
+`a_ij` and `a_ji` are considered equal when `|a_ij - a_ji| <= threshold * sqrt(a_ii * a_jj)`, and
+definiteness is checked on the correlation matrix (the covariance normalized by its standard deviations)
+with a pivoted Cholesky factorization that uses the threshold as tolerance. The rows and columns of zero
+variances must be exactly zero. The default is `Utils.DEFAULT_COVARIANCE_THRESHOLD` (`1e-9`). Variances (diagonal
 elements) must not be negative. Covariances can be singular (for example when a component is exactly known),
 which is why `isValidCovariance` accepts positive semi-definite matrices; use `isSymmetricPositiveDefinite`
 when singular matrices must be rejected.

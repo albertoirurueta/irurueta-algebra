@@ -51,8 +51,8 @@ public final class Utils {
     /**
      * Constant defining the default threshold to determine whether a matrix is a valid covariance
      * matrix (symmetric and positive definite or positive semi-definite). This is a relative
-     * tolerance: it is scaled by the largest diagonal element of the checked matrix (or used as is
-     * when all diagonal elements are zero).
+     * tolerance: asymmetries are scaled by {@code sqrt(a_ii * a_jj)}, and definiteness is checked on
+     * the correlation matrix, so that the result does not depend on the units of each component.
      */
     public static final double DEFAULT_COVARIANCE_THRESHOLD = 1e-9;
 
@@ -1415,12 +1415,13 @@ public final class Utils {
     /**
      * Checks whether the leading n x n block of provided matrix is symmetric and positive definite.
      * <p>
-     * The check is relative: with {@code scale} being the largest diagonal element of the block (or 1.0
-     * when it is zero), the tolerance is {@code tol = threshold * scale} (or just {@code threshold} when
-     * all diagonal elements are zero). The block is considered symmetric when {@code |a_ij - a_ji| <= tol}
-     * for every pair of elements.
-     * Positive definite means that all pivots of a symmetrically pivoted Cholesky factorization are
-     * greater than {@code tol}, so singular matrices (even if valid covariances) return false.
+     * The check is relative to the variances, so that it does not depend on the units of each component: the
+     * block is considered symmetric when {@code |a_ij - a_ji| <= threshold * sqrt(a_ii * a_jj)} for every pair of
+     * elements, and the rows and columns of zero variances must be exactly zero. Definiteness is checked on the
+     * correlation matrix {@code D^-1/2 * A * D^-1/2} (with {@code D} the diagonal of the block), which is
+     * factorized with a symmetrically pivoted Cholesky factorization using {@code threshold} as tolerance.
+     * Positive definite means that all pivots are greater than {@code threshold}, so singular matrices (even if
+     * valid covariances) return false.
      * <p>
      * Returns false if the block contains NaN or infinite values, or if any diagonal element (variance)
      * is negative. This method does not allocate memory: the workspace is overwritten.
@@ -1443,12 +1444,13 @@ public final class Utils {
     /**
      * Checks whether provided matrix is symmetric and positive definite.
      * <p>
-     * The check is relative: with {@code scale} being the largest diagonal element of the matrix (or 1.0
-     * when it is zero), the tolerance is {@code tol = threshold * scale} (or just {@code threshold} when
-     * all diagonal elements are zero). The matrix is considered symmetric when {@code |a_ij - a_ji| <= tol}
-     * for every pair of elements.
-     * Positive definite means that all pivots of a symmetrically pivoted Cholesky factorization are
-     * greater than {@code tol}, so singular matrices (even if valid covariances) return false.
+     * The check is relative to the variances, so that it does not depend on the units of each component: the
+     * matrix is considered symmetric when {@code |a_ij - a_ji| <= threshold * sqrt(a_ii * a_jj)} for every pair of
+     * elements, and the rows and columns of zero variances must be exactly zero. Definiteness is checked on the
+     * correlation matrix {@code D^-1/2 * A * D^-1/2} (with {@code D} the diagonal of the matrix), which is
+     * factorized with a symmetrically pivoted Cholesky factorization using {@code threshold} as tolerance.
+     * Positive definite means that all pivots are greater than {@code threshold}, so singular matrices (even if
+     * valid covariances) return false.
      * <p>
      * Returns false if the matrix is not square, contains NaN or infinite values, or has any negative
      * diagonal element (variance). This method allocates a temporary n * n array.
@@ -1482,12 +1484,14 @@ public final class Utils {
     /**
      * Checks whether the leading n x n block of provided matrix is symmetric and positive semi-definite.
      * <p>
-     * The check is relative: with {@code scale} being the largest diagonal element of the block (or 1.0
-     * when it is zero), the tolerance is {@code tol = threshold * scale} (or just {@code threshold} when
-     * all diagonal elements are zero). The block is considered symmetric when {@code |a_ij - a_ji| <= tol}
-     * for every pair of elements.
-     * Positive semi-definite means that eigenvalues down to {@code -tol} (zero up to rounding errors) are
-     * accepted, so singular matrices are accepted.
+     * The check is relative to the variances, so that it does not depend on the units of each component: the
+     * block is considered symmetric when {@code |a_ij - a_ji| <= threshold * sqrt(a_ii * a_jj)} for every pair of
+     * elements, and the rows and columns of zero variances must be exactly zero. Definiteness is checked on the
+     * correlation matrix {@code D^-1/2 * A * D^-1/2} (with {@code D} the diagonal of the block), which is
+     * factorized with a symmetrically pivoted Cholesky factorization using {@code threshold} as tolerance.
+     * Positive semi-definite means that the factorization may stop at a pivot not greater than {@code threshold}
+     * when all the remaining elements of the Schur complement are, in absolute value, not greater than
+     * {@code threshold} (zero up to rounding errors), so singular matrices are accepted.
      * <p>
      * Returns false if the block contains NaN or infinite values, or if any diagonal element (variance)
      * is negative. This method does not allocate memory: the workspace is overwritten.
@@ -1510,12 +1514,14 @@ public final class Utils {
     /**
      * Checks whether provided matrix is symmetric and positive semi-definite.
      * <p>
-     * The check is relative: with {@code scale} being the largest diagonal element of the matrix (or 1.0
-     * when it is zero), the tolerance is {@code tol = threshold * scale} (or just {@code threshold} when
-     * all diagonal elements are zero). The matrix is considered symmetric when {@code |a_ij - a_ji| <= tol}
-     * for every pair of elements.
-     * Positive semi-definite means that eigenvalues down to {@code -tol} (zero up to rounding errors) are
-     * accepted, so singular matrices are accepted.
+     * The check is relative to the variances, so that it does not depend on the units of each component: the
+     * matrix is considered symmetric when {@code |a_ij - a_ji| <= threshold * sqrt(a_ii * a_jj)} for every pair of
+     * elements, and the rows and columns of zero variances must be exactly zero. Definiteness is checked on the
+     * correlation matrix {@code D^-1/2 * A * D^-1/2} (with {@code D} the diagonal of the matrix), which is
+     * factorized with a symmetrically pivoted Cholesky factorization using {@code threshold} as tolerance.
+     * Positive semi-definite means that the factorization may stop at a pivot not greater than {@code threshold}
+     * when all the remaining elements of the Schur complement are, in absolute value, not greater than
+     * {@code threshold} (zero up to rounding errors), so singular matrices are accepted.
      * <p>
      * Returns false if the matrix is not square, contains NaN or infinite values, or has any negative
      * diagonal element (variance). This method allocates a temporary n * n array.
@@ -1550,10 +1556,11 @@ public final class Utils {
      * Checks whether the leading n x n block of provided matrix is a valid covariance matrix (symmetric and
      * positive semi-definite).
      * <p>
-     * The check is relative: with {@code scale} being the largest diagonal element of the block (or 1.0
-     * when it is zero), the tolerance is {@code tol = threshold * scale} (or just {@code threshold} when
-     * all diagonal elements are zero). The block is considered symmetric when {@code |a_ij - a_ji| <= tol}
-     * for every pair of elements.
+     * The check is relative to the variances, so that it does not depend on the units of each component: the
+     * block is considered symmetric when {@code |a_ij - a_ji| <= threshold * sqrt(a_ii * a_jj)} for every pair of
+     * elements, and the rows and columns of zero variances must be exactly zero. Definiteness is checked on the
+     * correlation matrix {@code D^-1/2 * A * D^-1/2} (with {@code D} the diagonal of the block), which is
+     * factorized with a symmetrically pivoted Cholesky factorization using {@code threshold} as tolerance.
      * A covariance matrix may be singular (for example when a component is exactly known), so the
      * positive semi-definite check is used. Use {@link #isSymmetricPositiveDefinite(Matrix, double)} for the
      * strict variant, which also rejects singular matrices. Variances (diagonal elements) must be non-negative.
@@ -1580,10 +1587,11 @@ public final class Utils {
      * Checks whether provided matrix is a valid covariance matrix (symmetric and
      * positive semi-definite).
      * <p>
-     * The check is relative: with {@code scale} being the largest diagonal element of the matrix (or 1.0
-     * when it is zero), the tolerance is {@code tol = threshold * scale} (or just {@code threshold} when
-     * all diagonal elements are zero). The matrix is considered symmetric when {@code |a_ij - a_ji| <= tol}
-     * for every pair of elements.
+     * The check is relative to the variances, so that it does not depend on the units of each component: the
+     * matrix is considered symmetric when {@code |a_ij - a_ji| <= threshold * sqrt(a_ii * a_jj)} for every pair of
+     * elements, and the rows and columns of zero variances must be exactly zero. Definiteness is checked on the
+     * correlation matrix {@code D^-1/2 * A * D^-1/2} (with {@code D} the diagonal of the matrix), which is
+     * factorized with a symmetrically pivoted Cholesky factorization using {@code threshold} as tolerance.
      * A covariance matrix may be singular (for example when a component is exactly known), so the
      * positive semi-definite check is used. Use {@link #isSymmetricPositiveDefinite(Matrix, double)} for the
      * strict variant, which also rejects singular matrices. Variances (diagonal elements) must be non-negative.
@@ -2214,9 +2222,10 @@ public final class Utils {
     }
 
     /**
-     * Checks whether the leading n x n block of a matrix is symmetric and positive (semi-)definite using a
-     * symmetrically pivoted Cholesky factorization with a relative tolerance. Arguments are assumed to be
-     * already validated. Nothing is allocated.
+     * Checks whether the leading n x n block of a matrix is symmetric and positive (semi-)definite. The block is
+     * normalized by its variances into a correlation matrix, which is factorized with a symmetrically pivoted
+     * Cholesky factorization using provided threshold as absolute tolerance. Arguments are assumed to be already
+     * validated. Nothing is allocated.
      *
      * @param m         matrix containing the block.
      * @param n         size of the leading square block.
@@ -2227,22 +2236,24 @@ public final class Utils {
      */
     private static boolean isPositiveSemiDefiniteBlock(
             final Matrix m, final int n, final double threshold, final double[] workspace, final boolean definite) {
-        final var tol = fillSymmetrizedBlock(m, n, threshold, workspace);
-        if (Double.isNaN(tol)) {
+        if (!fillCorrelationBlock(m, n, threshold, workspace)) {
             return false;
         }
 
         for (var k = 0; k < n; k++) {
             final var p = findLargestDiagonal(workspace, n, k);
             final var pivot = workspace[p + p * n];
-            if (pivot <= tol) {
-                return !definite && isTrailingBlockNegligible(workspace, n, k, tol);
+            // negated comparison also rejects NaN pivots
+            if (!(pivot > threshold)) {
+                return !definite && isTrailingBlockNegligible(workspace, n, k, threshold);
             }
 
             swapSymmetric(workspace, n, k, p);
             for (var j = k + 1; j < n; j++) {
+                // dividing before multiplying prevents overflow
+                final var factor = workspace[k + j * n] / pivot;
                 for (var i = k + 1; i < n; i++) {
-                    workspace[i + j * n] -= workspace[i + k * n] * workspace[k + j * n] / pivot;
+                    workspace[i + j * n] -= workspace[i + k * n] * factor;
                 }
             }
         }
@@ -2250,47 +2261,82 @@ public final class Utils {
     }
 
     /**
-     * Validates the leading block of a matrix and copies its symmetrised version into the workspace.
+     * Validates the leading block of a matrix and copies into the workspace its symmetrised version normalized by
+     * its standard deviations (the square roots of its diagonal elements), which is a correlation matrix having
+     * ones on the diagonal (or zeros for zero variances).
+     * The block is valid when all its elements are finite, its diagonal elements are non-negative, each pair of
+     * elements satisfies {@code |a_ij - a_ji| <= threshold * sqrt(a_ii * a_jj)}, and the rows and columns of zero
+     * variances are zero.
      *
      * @param m         matrix containing the block.
      * @param n         size of the leading square block.
      * @param threshold relative threshold.
-     * @param workspace array where symmetrised block is stored in column-major order.
-     * @return absolute tolerance, or NaN if the block has non-finite values, negative diagonal elements or
-     * is not symmetric up to the tolerance.
+     * @param workspace array where the normalized block is stored in column-major order.
+     * @return true if the block is valid, false otherwise.
      */
-    private static double fillSymmetrizedBlock(
+    private static boolean fillCorrelationBlock(
             final Matrix m, final int n, final double threshold, final double[] workspace) {
         final var buffer = m.getBuffer();
         final var rows = m.getRows();
 
-        var scale = 0.0;
+        // standard deviations are temporarily stored on the diagonal of the workspace
         for (var i = 0; i < n; i++) {
-            final var diagonal = buffer[i + i * rows];
+            final var variance = buffer[i + i * rows];
             // negated comparison also rejects NaN
-            if (!(diagonal >= 0.0)) {
-                return Double.NaN;
+            if (!(variance >= 0.0) || variance == Double.POSITIVE_INFINITY) {
+                return false;
             }
-            scale = Math.max(scale, diagonal);
-        }
-        if (!Double.isFinite(scale)) {
-            return Double.NaN;
+            workspace[i + i * n] = Math.sqrt(variance);
         }
 
-        final var tol = scale == 0.0 ? threshold : threshold * scale;
-        for (var j = 0; j < n; j++) {
-            for (var i = 0; i <= j; i++) {
-                final var upper = buffer[i + j * rows];
-                final var lower = buffer[j + i * rows];
-                if (!Double.isFinite(upper) || !Double.isFinite(lower) || !(Math.abs(upper - lower) <= tol)) {
-                    return Double.NaN;
+        for (var j = 1; j < n; j++) {
+            for (var i = 0; i < j; i++) {
+                final var correlation = normalizedPair(buffer[i + j * rows], buffer[j + i * rows],
+                        workspace[i + i * n], workspace[j + j * n], threshold);
+                if (Double.isNaN(correlation)) {
+                    return false;
                 }
-                final var average = (upper + lower) / 2.0;
-                workspace[i + j * n] = average;
-                workspace[j + i * n] = average;
+                workspace[i + j * n] = correlation;
+                workspace[j + i * n] = correlation;
             }
         }
-        return tol;
+
+        for (var i = 0; i < n; i++) {
+            workspace[i + i * n] = workspace[i + i * n] > 0.0 ? 1.0 : 0.0;
+        }
+        return true;
+    }
+
+    /**
+     * Normalizes a symmetric pair of elements by the standard deviations of their row and column.
+     *
+     * @param upper     element (i, j).
+     * @param lower     element (j, i).
+     * @param stdI      standard deviation of row i.
+     * @param stdJ      standard deviation of column j.
+     * @param threshold relative threshold.
+     * @return average of both normalized elements, or NaN if any element is not finite, if both elements are not
+     * equal up to the relative threshold, or if a standard deviation is zero and any element is not zero.
+     */
+    private static double normalizedPair(
+            final double upper, final double lower, final double stdI, final double stdJ, final double threshold) {
+        if (!Double.isFinite(upper) || !Double.isFinite(lower)) {
+            return Double.NaN;
+        }
+        if (stdI == 0.0 || stdJ == 0.0) {
+            // a component with zero variance cannot be correlated with any other
+            return upper == 0.0 && lower == 0.0 ? 0.0 : Double.NaN;
+        }
+
+        // dividing twice prevents overflow of the product of standard deviations
+        final var normalizedUpper = upper / stdI / stdJ;
+        final var normalizedLower = lower / stdI / stdJ;
+        // negated comparison also rejects NaN produced by infinite normalized values
+        if (!(Math.abs(normalizedUpper - normalizedLower) <= threshold)) {
+            return Double.NaN;
+        }
+        // halving before adding prevents overflow
+        return normalizedUpper / 2.0 + normalizedLower / 2.0;
     }
 
     /**
