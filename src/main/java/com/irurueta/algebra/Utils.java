@@ -49,6 +49,14 @@ public final class Utils {
     public static final double DEFAULT_TOEPLITZ_THRESHOLD = 1e-12;
 
     /**
+     * Constant defining the default threshold to determine whether a matrix is a valid covariance
+     * matrix (symmetric and positive definite or positive semi-definite). This is a relative
+     * tolerance: it is scaled by the largest diagonal element of the checked matrix (or used as is
+     * when all diagonal elements are zero).
+     */
+    public static final double DEFAULT_COVARIANCE_THRESHOLD = 1e-9;
+
+    /**
      * Constant defining machine precision.
      */
     public static final double EPSILON = 1e-12;
@@ -112,6 +120,22 @@ public final class Utils {
      * Error message used when a matrix is not square.
      */
     private static final String MATRIX_NOT_SQUARE_MESSAGE = "matrix must be square";
+
+    /**
+     * Error message used when a threshold is negative or NaN.
+     */
+    private static final String INVALID_THRESHOLD_MESSAGE = "threshold must be zero or positive";
+
+    /**
+     * Error message used when the size of a leading block is not valid for a matrix.
+     */
+    private static final String INVALID_BLOCK_SIZE_MESSAGE =
+            "n must be between 1 and the number of rows and columns of the matrix";
+
+    /**
+     * Error message used when a workspace is too small.
+     */
+    private static final String WORKSPACE_TOO_SMALL_MESSAGE = "workspace must have at least n * n elements";
 
     /**
      * Error message used when a position is not lower than the number of rows.
@@ -1373,6 +1397,224 @@ public final class Utils {
     }
 
     /**
+     * Checks whether all elements of provided matrix are finite (neither NaN nor infinite).
+     * An empty matrix cannot exist. This method does not allocate memory.
+     *
+     * @param m matrix to be checked.
+     * @return false if any element is NaN, positive infinity or negative infinity, true otherwise.
+     */
+    public static boolean isFinite(final Matrix m) {
+        for (final var value : m.getBuffer()) {
+            if (!Double.isFinite(value)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Checks whether the leading n x n block of provided matrix is symmetric and positive definite.
+     * <p>
+     * The check is relative: with {@code scale} being the largest diagonal element of the block (or 1.0
+     * when it is zero), the tolerance is {@code tol = threshold * scale} (or just {@code threshold} when
+     * all diagonal elements are zero). The block is considered symmetric when {@code |a_ij - a_ji| <= tol}
+     * for every pair of elements.
+     * Positive definite means that all pivots of a symmetrically pivoted Cholesky factorization are
+     * greater than {@code tol}, so singular matrices (even if valid covariances) return false.
+     * <p>
+     * Returns false if the block contains NaN or infinite values, or if any diagonal element (variance)
+     * is negative. This method does not allocate memory: the workspace is overwritten.
+     *
+     * @param m         matrix to be checked. It must have at least n rows and n columns.
+     * @param n         size of the leading square block to be checked.
+     * @param threshold relative threshold (zero or positive) used for symmetry and definiteness checks.
+     * @param workspace array used as temporary storage, with at least n * n elements.
+     * @return true if the block satisfies the check, false otherwise.
+     * @throws IllegalArgumentException if threshold is negative or NaN, n is lower than 1 or larger than
+     *                                  the number of rows or columns of m, or workspace is too small.
+     */
+    public static boolean isSymmetricPositiveDefinite(
+            final Matrix m, final int n, final double threshold, final double[] workspace) {
+        checkThreshold(threshold);
+        checkBlock(m, n, workspace);
+        return isPositiveSemiDefiniteBlock(m, n, threshold, workspace, true);
+    }
+
+    /**
+     * Checks whether provided matrix is symmetric and positive definite.
+     * <p>
+     * The check is relative: with {@code scale} being the largest diagonal element of the matrix (or 1.0
+     * when it is zero), the tolerance is {@code tol = threshold * scale} (or just {@code threshold} when
+     * all diagonal elements are zero). The matrix is considered symmetric when {@code |a_ij - a_ji| <= tol}
+     * for every pair of elements.
+     * Positive definite means that all pivots of a symmetrically pivoted Cholesky factorization are
+     * greater than {@code tol}, so singular matrices (even if valid covariances) return false.
+     * <p>
+     * Returns false if the matrix is not square, contains NaN or infinite values, or has any negative
+     * diagonal element (variance). This method allocates a temporary n * n array.
+     *
+     * @param m         matrix to be checked.
+     * @param threshold relative threshold (zero or positive) used for symmetry and definiteness checks.
+     * @return true if the matrix satisfies the check, false otherwise.
+     * @throws IllegalArgumentException if threshold is negative or NaN.
+     */
+    public static boolean isSymmetricPositiveDefinite(final Matrix m, final double threshold) {
+        checkThreshold(threshold);
+        final var n = m.getRows();
+        if (n != m.getColumns()) {
+            return false;
+        }
+        return isPositiveSemiDefiniteBlock(m, n, threshold, new double[n * n], true);
+    }
+
+    /**
+     * Checks whether provided matrix is symmetric and positive definite, using DEFAULT_COVARIANCE_THRESHOLD as
+     * relative threshold.
+     *
+     * @param m matrix to be checked.
+     * @return true if the matrix satisfies the check, false otherwise.
+     * @see #isSymmetricPositiveDefinite(Matrix, double)
+     */
+    public static boolean isSymmetricPositiveDefinite(final Matrix m) {
+        return isSymmetricPositiveDefinite(m, DEFAULT_COVARIANCE_THRESHOLD);
+    }
+
+    /**
+     * Checks whether the leading n x n block of provided matrix is symmetric and positive semi-definite.
+     * <p>
+     * The check is relative: with {@code scale} being the largest diagonal element of the block (or 1.0
+     * when it is zero), the tolerance is {@code tol = threshold * scale} (or just {@code threshold} when
+     * all diagonal elements are zero). The block is considered symmetric when {@code |a_ij - a_ji| <= tol}
+     * for every pair of elements.
+     * Positive semi-definite means that eigenvalues down to {@code -tol} (zero up to rounding errors) are
+     * accepted, so singular matrices are accepted.
+     * <p>
+     * Returns false if the block contains NaN or infinite values, or if any diagonal element (variance)
+     * is negative. This method does not allocate memory: the workspace is overwritten.
+     *
+     * @param m         matrix to be checked. It must have at least n rows and n columns.
+     * @param n         size of the leading square block to be checked.
+     * @param threshold relative threshold (zero or positive) used for symmetry and definiteness checks.
+     * @param workspace array used as temporary storage, with at least n * n elements.
+     * @return true if the block satisfies the check, false otherwise.
+     * @throws IllegalArgumentException if threshold is negative or NaN, n is lower than 1 or larger than
+     *                                  the number of rows or columns of m, or workspace is too small.
+     */
+    public static boolean isSymmetricPositiveSemiDefinite(
+            final Matrix m, final int n, final double threshold, final double[] workspace) {
+        checkThreshold(threshold);
+        checkBlock(m, n, workspace);
+        return isPositiveSemiDefiniteBlock(m, n, threshold, workspace, false);
+    }
+
+    /**
+     * Checks whether provided matrix is symmetric and positive semi-definite.
+     * <p>
+     * The check is relative: with {@code scale} being the largest diagonal element of the matrix (or 1.0
+     * when it is zero), the tolerance is {@code tol = threshold * scale} (or just {@code threshold} when
+     * all diagonal elements are zero). The matrix is considered symmetric when {@code |a_ij - a_ji| <= tol}
+     * for every pair of elements.
+     * Positive semi-definite means that eigenvalues down to {@code -tol} (zero up to rounding errors) are
+     * accepted, so singular matrices are accepted.
+     * <p>
+     * Returns false if the matrix is not square, contains NaN or infinite values, or has any negative
+     * diagonal element (variance). This method allocates a temporary n * n array.
+     *
+     * @param m         matrix to be checked.
+     * @param threshold relative threshold (zero or positive) used for symmetry and definiteness checks.
+     * @return true if the matrix satisfies the check, false otherwise.
+     * @throws IllegalArgumentException if threshold is negative or NaN.
+     */
+    public static boolean isSymmetricPositiveSemiDefinite(final Matrix m, final double threshold) {
+        checkThreshold(threshold);
+        final var n = m.getRows();
+        if (n != m.getColumns()) {
+            return false;
+        }
+        return isPositiveSemiDefiniteBlock(m, n, threshold, new double[n * n], false);
+    }
+
+    /**
+     * Checks whether provided matrix is symmetric and positive semi-definite, using DEFAULT_COVARIANCE_THRESHOLD as
+     * relative threshold.
+     *
+     * @param m matrix to be checked.
+     * @return true if the matrix satisfies the check, false otherwise.
+     * @see #isSymmetricPositiveSemiDefinite(Matrix, double)
+     */
+    public static boolean isSymmetricPositiveSemiDefinite(final Matrix m) {
+        return isSymmetricPositiveSemiDefinite(m, DEFAULT_COVARIANCE_THRESHOLD);
+    }
+
+    /**
+     * Checks whether the leading n x n block of provided matrix is a valid covariance matrix (symmetric and
+     * positive semi-definite).
+     * <p>
+     * The check is relative: with {@code scale} being the largest diagonal element of the block (or 1.0
+     * when it is zero), the tolerance is {@code tol = threshold * scale} (or just {@code threshold} when
+     * all diagonal elements are zero). The block is considered symmetric when {@code |a_ij - a_ji| <= tol}
+     * for every pair of elements.
+     * A covariance matrix may be singular (for example when a component is exactly known), so the
+     * positive semi-definite check is used. Use {@link #isSymmetricPositiveDefinite(Matrix, double)} for the
+     * strict variant, which also rejects singular matrices. Variances (diagonal elements) must be non-negative.
+     * The leading block overload allows, for instance, a 2D covariance stored in the upper-left block of a 3x3
+     * matrix to be checked without allocation.
+     * <p>
+     * Returns false if the block contains NaN or infinite values, or if any diagonal element (variance)
+     * is negative. This method does not allocate memory: the workspace is overwritten.
+     *
+     * @param m         matrix to be checked. It must have at least n rows and n columns.
+     * @param n         size of the leading square block to be checked.
+     * @param threshold relative threshold (zero or positive) used for symmetry and definiteness checks.
+     * @param workspace array used as temporary storage, with at least n * n elements.
+     * @return true if the block satisfies the check, false otherwise.
+     * @throws IllegalArgumentException if threshold is negative or NaN, n is lower than 1 or larger than
+     *                                  the number of rows or columns of m, or workspace is too small.
+     */
+    public static boolean isValidCovariance(
+            final Matrix m, final int n, final double threshold, final double[] workspace) {
+        return isSymmetricPositiveSemiDefinite(m, n, threshold, workspace);
+    }
+
+    /**
+     * Checks whether provided matrix is a valid covariance matrix (symmetric and
+     * positive semi-definite).
+     * <p>
+     * The check is relative: with {@code scale} being the largest diagonal element of the matrix (or 1.0
+     * when it is zero), the tolerance is {@code tol = threshold * scale} (or just {@code threshold} when
+     * all diagonal elements are zero). The matrix is considered symmetric when {@code |a_ij - a_ji| <= tol}
+     * for every pair of elements.
+     * A covariance matrix may be singular (for example when a component is exactly known), so the
+     * positive semi-definite check is used. Use {@link #isSymmetricPositiveDefinite(Matrix, double)} for the
+     * strict variant, which also rejects singular matrices. Variances (diagonal elements) must be non-negative.
+     * The leading block overload allows, for instance, a 2D covariance stored in the upper-left block of a 3x3
+     * matrix to be checked without allocation.
+     * <p>
+     * Returns false if the matrix is not square, contains NaN or infinite values, or has any negative
+     * diagonal element (variance). This method allocates a temporary n * n array.
+     *
+     * @param m         matrix to be checked.
+     * @param threshold relative threshold (zero or positive) used for symmetry and definiteness checks.
+     * @return true if the matrix satisfies the check, false otherwise.
+     * @throws IllegalArgumentException if threshold is negative or NaN.
+     */
+    public static boolean isValidCovariance(final Matrix m, final double threshold) {
+        return isSymmetricPositiveSemiDefinite(m, threshold);
+    }
+
+    /**
+     * Checks whether provided matrix is a valid covariance matrix (symmetric and
+     * positive semi-definite), using DEFAULT_COVARIANCE_THRESHOLD as relative threshold.
+     *
+     * @param m matrix to be checked.
+     * @return true if the matrix satisfies the check, false otherwise.
+     * @see #isValidCovariance(Matrix, double)
+     */
+    public static boolean isValidCovariance(final Matrix m) {
+        return isSymmetricPositiveSemiDefinite(m);
+    }
+
+    /**
      * Computes the dot product of provided arrays as the sum of the product of
      * the elements of both arrays.
      *
@@ -1938,6 +2180,179 @@ public final class Utils {
 
             jacobian.setElementAt(1, 2, 1.0);
             jacobian.setElementAt(IDX_3, 2, -1.0);
+        }
+    }
+
+    /**
+     * Checks that provided threshold is zero or positive.
+     *
+     * @param threshold threshold to be checked.
+     * @throws IllegalArgumentException if threshold is negative or NaN.
+     */
+    private static void checkThreshold(final double threshold) {
+        if (!(threshold >= MIN_THRESHOLD)) {
+            throw new IllegalArgumentException(INVALID_THRESHOLD_MESSAGE);
+        }
+    }
+
+    /**
+     * Checks that provided leading block size and workspace are valid for provided matrix.
+     *
+     * @param m         matrix containing the block.
+     * @param n         size of the leading square block.
+     * @param workspace temporary storage.
+     * @throws IllegalArgumentException if n is lower than 1 or larger than the number of rows or columns
+     *                                  of m, or if workspace has less than n * n elements.
+     */
+    private static void checkBlock(final Matrix m, final int n, final double[] workspace) {
+        if (n < 1 || n > m.getRows() || n > m.getColumns()) {
+            throw new IllegalArgumentException(INVALID_BLOCK_SIZE_MESSAGE);
+        }
+        if (workspace.length < n * n) {
+            throw new IllegalArgumentException(WORKSPACE_TOO_SMALL_MESSAGE);
+        }
+    }
+
+    /**
+     * Checks whether the leading n x n block of a matrix is symmetric and positive (semi-)definite using a
+     * symmetrically pivoted Cholesky factorization with a relative tolerance. Arguments are assumed to be
+     * already validated. Nothing is allocated.
+     *
+     * @param m         matrix containing the block.
+     * @param n         size of the leading square block.
+     * @param threshold relative threshold.
+     * @param workspace temporary storage with at least n * n elements.
+     * @param definite  true to require positive definiteness, false to accept positive semi-definiteness.
+     * @return true if the block satisfies the requirements, false otherwise.
+     */
+    private static boolean isPositiveSemiDefiniteBlock(
+            final Matrix m, final int n, final double threshold, final double[] workspace, final boolean definite) {
+        final var tol = fillSymmetrizedBlock(m, n, threshold, workspace);
+        if (Double.isNaN(tol)) {
+            return false;
+        }
+
+        for (var k = 0; k < n; k++) {
+            final var p = findLargestDiagonal(workspace, n, k);
+            final var pivot = workspace[p + p * n];
+            if (pivot <= tol) {
+                return !definite && isTrailingBlockNegligible(workspace, n, k, tol);
+            }
+
+            swapSymmetric(workspace, n, k, p);
+            for (var j = k + 1; j < n; j++) {
+                for (var i = k + 1; i < n; i++) {
+                    workspace[i + j * n] -= workspace[i + k * n] * workspace[k + j * n] / pivot;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Validates the leading block of a matrix and copies its symmetrised version into the workspace.
+     *
+     * @param m         matrix containing the block.
+     * @param n         size of the leading square block.
+     * @param threshold relative threshold.
+     * @param workspace array where symmetrised block is stored in column-major order.
+     * @return absolute tolerance, or NaN if the block has non-finite values, negative diagonal elements or
+     * is not symmetric up to the tolerance.
+     */
+    private static double fillSymmetrizedBlock(
+            final Matrix m, final int n, final double threshold, final double[] workspace) {
+        final var buffer = m.getBuffer();
+        final var rows = m.getRows();
+
+        var scale = 0.0;
+        for (var i = 0; i < n; i++) {
+            final var diagonal = buffer[i + i * rows];
+            // negated comparison also rejects NaN
+            if (!(diagonal >= 0.0)) {
+                return Double.NaN;
+            }
+            scale = Math.max(scale, diagonal);
+        }
+        if (!Double.isFinite(scale)) {
+            return Double.NaN;
+        }
+
+        final var tol = scale == 0.0 ? threshold : threshold * scale;
+        for (var j = 0; j < n; j++) {
+            for (var i = 0; i <= j; i++) {
+                final var upper = buffer[i + j * rows];
+                final var lower = buffer[j + i * rows];
+                if (!Double.isFinite(upper) || !Double.isFinite(lower) || !(Math.abs(upper - lower) <= tol)) {
+                    return Double.NaN;
+                }
+                final var average = (upper + lower) / 2.0;
+                workspace[i + j * n] = average;
+                workspace[j + i * n] = average;
+            }
+        }
+        return tol;
+    }
+
+    /**
+     * Finds the index of the largest diagonal element among the trailing block starting at k.
+     *
+     * @param w column-major n x n array.
+     * @param n size of the array.
+     * @param k first index of the trailing block.
+     * @return index of the largest diagonal element.
+     */
+    private static int findLargestDiagonal(final double[] w, final int n, final int k) {
+        var p = k;
+        for (var i = k + 1; i < n; i++) {
+            if (w[i + i * n] > w[p + p * n]) {
+                p = i;
+            }
+        }
+        return p;
+    }
+
+    /**
+     * Checks that all elements of the trailing block starting at k are, in absolute value, not larger than
+     * the tolerance.
+     *
+     * @param w   column-major n x n array.
+     * @param n   size of the array.
+     * @param k   first index of the trailing block.
+     * @param tol absolute tolerance.
+     * @return true if all elements are negligible, false otherwise.
+     */
+    private static boolean isTrailingBlockNegligible(final double[] w, final int n, final int k, final double tol) {
+        for (var j = k; j < n; j++) {
+            for (var i = k; i < n; i++) {
+                if (!(Math.abs(w[i + j * n]) <= tol)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Swaps rows and columns k and p of a symmetric column-major n x n array.
+     *
+     * @param w column-major n x n array.
+     * @param n size of the array.
+     * @param k first index.
+     * @param p second index.
+     */
+    private static void swapSymmetric(final double[] w, final int n, final int k, final int p) {
+        if (k == p) {
+            return;
+        }
+        for (var i = 0; i < n; i++) {
+            final var tmp = w[i + k * n];
+            w[i + k * n] = w[i + p * n];
+            w[i + p * n] = tmp;
+        }
+        for (var j = 0; j < n; j++) {
+            final var tmp = w[k + j * n];
+            w[k + j * n] = w[p + j * n];
+            w[p + j * n] = tmp;
         }
     }
 }
