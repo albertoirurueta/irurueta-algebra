@@ -7,6 +7,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-13
+
+### Added
+
+- `Utils` covariance validity checks: `isFinite(Matrix)`, `isSymmetricPositiveDefinite`,
+  `isSymmetricPositiveSemiDefinite` and `isValidCovariance`, with optional threshold overloads and the
+  `DEFAULT_COVARIANCE_THRESHOLD` constant (`1e-9`).
+
 ### Changed
 
 - `ArrayUtils`, `Utils` and `GaussJordanElimination` are now `final`.
@@ -127,7 +135,8 @@ No changes were made to the library's public API in this release.
   Gaussian sampling and covariance validation.
 - Dedicated checked-exception hierarchy (`AlgebraException` and its subclasses) for algebra error conditions.
 
-[Unreleased]: https://github.com/albertoirurueta/irurueta-algebra/compare/1.6.0...HEAD
+[Unreleased]: https://github.com/albertoirurueta/irurueta-algebra/compare/1.7.0...HEAD
+[1.7.0]: https://github.com/albertoirurueta/irurueta-algebra/compare/1.6.0...1.7.0
 [1.6.0]: https://github.com/albertoirurueta/irurueta-algebra/compare/1.5.0...1.6.0
 [1.5.0]: https://github.com/albertoirurueta/irurueta-algebra/compare/1.4.1...1.5.0
 [1.4.1]: https://github.com/albertoirurueta/irurueta-algebra/compare/1.4.0...1.4.1
