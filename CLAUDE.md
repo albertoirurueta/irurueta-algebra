@@ -53,6 +53,22 @@ Notes:
 
 **`com.irurueta.statistics`** (small, separate from the main `algebra` package): `MultivariateNormalDist` and `MultivariateGaussianRandomizer`, plus `InvalidCovarianceMatrixException` — used together with `Matrix`/decomposers for Gaussian sampling and covariance validation.
 
+## irurueta dependencies
+
+Reuse code from the `com.irurueta` libraries this repository depends on; do not reimplement what they already provide.
+
+- Before implementing a new algorithm or utility, check the source code of the irurueta dependencies declared in `pom.xml` for an implementation that can be reused. If one covers the need, use it instead of writing a new one here.
+- When an irurueta dependency's version is updated in `pom.xml`, check the sources of the new version (and its changelog, if any) for changed behaviour or new functionality that affects code in this repository.
+- The sources are published to Maven Central as a `-sources.jar` next to each binary (group `com.irurueta`). Get them for the exact version declared in `pom.xml` with `mvn dependency:sources`, or for a single artifact with `mvn dependency:get -Dartifact=com.irurueta:<artifact>:<version>:jar:sources`. They are then in the local Maven repository at `~/.m2/repository/com/irurueta/<artifact>/<version>/<artifact>-<version>-sources.jar`.
+
+Current irurueta dependencies:
+
+| Artifact | Version | Scope | Used for |
+|---|---|---|---|
+| `com.irurueta:irurueta-statistics` | 1.4.2 | compile | Random number generation in main code (`UniformRandomizer`, `GaussianRandomizer`, e.g. `Matrix.createWithUniformRandomValues` / `createWithGaussianRandomValues`); randomizers and statistical distributions must come from this library rather than being written here. |
+
+This repository also has its own `com.irurueta.statistics` package (`MultivariateNormalDist`, `MultivariateGaussianRandomizer`, `InvalidCovarianceMatrixException`), which shares its package name with `irurueta-statistics`. A class in `com.irurueta.statistics` may therefore come from either one: check both before adding anything to that package, and never duplicate a class that already exists in the dependency.
+
 ## Code style
 
 - `checkstyle.xml` enforces (among others): 120-char line length, no tabs, mandatory Javadoc on every package (`JavadocPackage` — hence a `package-info.java` per package), braces required on all blocks, `HiddenField`, `MagicNumber`, max 2 declared exception types per `throws` clause (`ThrowsCount`), and `MissingOverride`/`MissingDeprecated` annotation checks.
