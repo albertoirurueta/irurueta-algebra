@@ -154,8 +154,6 @@ public class QRDecomposer extends Decomposer {
             throw new DecomposerException();
         }
 
-        double norm;
-        double prod;
         try {
             // initialize Q with some random values (within range of 1 to keep
             // high accuracy
@@ -163,8 +161,8 @@ public class QRDecomposer extends Decomposer {
             r = new Matrix(rows, columns);
             // initialize factor R to zero (because it will be diagonal)
             r.initialize(0.0);
-        } catch (final WrongSizeException ignored) {
-            // never happens
+        } catch (final WrongSizeException e) {
+            throw new IllegalStateException(e);
         }
 
         // Copy contents of input matrix to Q matrix (which is bigger than input
@@ -179,7 +177,7 @@ public class QRDecomposer extends Decomposer {
             for (var k = 0; k < j; k++) {
                 // compute scalar product of previous k-th orthonormal Q column
                 // with current input matrix j-th column
-                prod = 0.0;
+                var prod = 0.0;
                 for (var i = 0; i < rows; i++) {
                     prod += q.getElementAt(i, k) * q.getElementAt(i, j);
                 }
@@ -200,7 +198,7 @@ public class QRDecomposer extends Decomposer {
             }
             // Normalize column j of Q after computing orthogonal Q column to
             // make it orthonormal
-            norm = 0.0;
+            var norm = 0.0;
             for (var i = 0; i < rows; i++) {
                 // compute norm
                 norm += Math.pow(q.getElementAt(i, j), 2.0);
@@ -431,7 +429,6 @@ public class QRDecomposer extends Decomposer {
         final var rows = inputMatrix.getRows();
         final var columns = inputMatrix.getColumns();
         final var colsB = b.getColumns();
-        double sum;
 
         QRSolver.checkSolveArguments(rows, columns, b.getRows(), roundingError, MIN_ROUND_ERROR);
         if (!isFullRank(roundingError)) {
@@ -451,7 +448,7 @@ public class QRDecomposer extends Decomposer {
             // first columns rows, which contain upper diagonal data of R, the
             // remaining rows of R are just zero.
             for (var i = columns - 1; i >= 0; i--) {
-                sum = y.getElementAt(i, j2);
+                var sum = y.getElementAt(i, j2);
                 for (var j = i + 1; j < columns; j++) {
                     sum -= r.getElementAt(i, j) * result.getElementAt(j, j2);
                 }

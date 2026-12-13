@@ -71,7 +71,6 @@ public class RQDecomposer extends Decomposer {
         internalDecomposer.setInputMatrix(inputMatrix);
     }
 
-
     /**
      * Returns boolean indicating whether decomposition has been computed and
      * results can be retrieved.
@@ -119,13 +118,12 @@ public class RQDecomposer extends Decomposer {
             throw new LockedException();
         }
 
-        Matrix tmp = null;
-
         locked = true;
 
         final var rows = inputMatrix.getRows();
         final var columns = inputMatrix.getColumns();
 
+        final Matrix tmp;
         try {
             tmp = new Matrix(columns, rows);
 
@@ -135,8 +133,8 @@ public class RQDecomposer extends Decomposer {
                             inputMatrix.getElementAt(i, j));
                 }
             }
-        } catch (final WrongSizeException ignored) {
-            // never happens
+        } catch (final WrongSizeException e) {
+            throw new IllegalStateException(e);
         }
 
         internalDecomposer.setInputMatrix(tmp);
@@ -169,9 +167,8 @@ public class RQDecomposer extends Decomposer {
 
         // Left-right flipped identity
         // Instance initialized to zero
-        Matrix flipI = null;
         try {
-            flipI = new Matrix(rows, rows);
+            final var flipI = new Matrix(rows, rows);
 
             flipI.initialize(0.0);
 
@@ -182,31 +179,23 @@ public class RQDecomposer extends Decomposer {
                     }
                 }
             }
-        } catch (final WrongSizeException ignored) {
-            //never happens
+
+            // Big permutation
+            final var perm = Matrix.identity(columns, columns);
+
+            // Copy flipped identity into top-left corner
+            perm.setSubmatrix(0, 0, rows - 1, rows - 1, flipI);
+
+            // perm * r2
+            perm.multiply(r2);
+            // perm * r2 * flipI
+            perm.multiply(flipI);
+            perm.transpose();
+
+            return perm;
+        } catch (final WrongSizeException e) {
+            throw new IllegalStateException(e);
         }
-
-        // Big permutation
-        Matrix perm = null;
-        if (flipI != null) {
-            try {
-                perm = Matrix.identity(columns, columns);
-
-                // Copy flipped identity into top-left corner
-                perm.setSubmatrix(0, 0, rows - 1, rows - 1,
-                        flipI);
-
-                // perm * r2
-                perm.multiply(r2);
-                // perm * r2 * flipI
-                perm.multiply(flipI);
-                perm.transpose();
-
-            } catch (final WrongSizeException ignored) {
-                // never happens
-            }
-        }
-        return perm;
     }
 
     /**
@@ -256,9 +245,8 @@ public class RQDecomposer extends Decomposer {
             q.transpose();
 
             return q;
-        } catch (final WrongSizeException ignored) {
-            // never happens
-            throw new IllegalStateException(ignored);
+        } catch (final WrongSizeException e) {
+            throw new IllegalStateException(e);
         }
     }
 }

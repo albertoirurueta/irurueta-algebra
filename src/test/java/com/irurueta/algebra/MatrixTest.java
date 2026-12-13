@@ -24,26 +24,166 @@ import java.security.SecureRandom;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * Unit tests for {@link Matrix}.
+ */
 class MatrixTest {
 
+    /**
+     * Minimum number of rows of random matrices.
+     */
     private static final int MIN_ROWS = 1;
+
+    /**
+     * Maximum number of rows of random matrices.
+     */
     private static final int MAX_ROWS = 50;
+
+    /**
+     * Minimum number of columns of random matrices.
+     */
     private static final int MIN_COLUMNS = 1;
+
+    /**
+     * Maximum number of columns of random matrices.
+     */
     private static final int MAX_COLUMNS = 50;
 
+    /**
+     * Extra rows and columns added to random sizes so that a submatrix region always fits inside the matrix.
+     */
+    private static final int SUBMATRIX_MARGIN = 2;
+
+    /**
+     * Minimum value of random matrix elements.
+     */
     private static final double MIN_RANDOM_VALUE = 0.0;
+
+    /**
+     * Maximum value of random matrix elements.
+     */
     private static final double MAX_RANDOM_VALUE = 100.0;
 
+    /**
+     * Number of repetitions of statistical tests.
+     */
     private static final int TIMES = 10000;
 
+    /**
+     * Mean of Gaussian random values.
+     */
     private static final double MEAN = 5;
+
+    /**
+     * Standard deviation of Gaussian random values.
+     */
     private static final double STANDARD_DEVIATION = 100.0;
 
+    /**
+     * Absolute error tolerated when comparing values.
+     */
     private static final double ABSOLUTE_ERROR = 1e-9;
+
+    /**
+     * Relative error tolerated when comparing statistical estimations.
+     */
     private static final double RELATIVE_ERROR = 0.1;
 
+    /**
+     * One half, used to compute averages and the mean of a uniform distribution.
+     */
+    private static final double HALF = 0.5;
+
+    /**
+     * Divisor of the variance of a uniform distribution, which is (max - min)^2 / 12.
+     */
+    private static final double UNIFORM_VARIANCE_DIVISOR = 12.0;
+
+    /**
+     * Number of columns of a single row matrix that is not square.
+     */
+    private static final int NON_SQUARE_COLUMNS = 2;
+
+    /**
+     * Number of rows of the left operand of the known matrix product.
+     */
+    private static final int PRODUCT_ROWS1 = 4;
+
+    /**
+     * Number of columns of the left operand of the known matrix product.
+     */
+    private static final int PRODUCT_COLUMNS1 = 3;
+
+    /**
+     * Number of rows of the right operand of the known matrix product.
+     */
+    private static final int PRODUCT_ROWS2 = 3;
+
+    /**
+     * Number of columns of the right operand of the known matrix product.
+     */
+    private static final int PRODUCT_COLUMNS2 = 2;
+
+    /**
+     * Values, in row order, of the left operand of the known matrix product.
+     */
+    private static final double[] PRODUCT_LEFT_VALUES = {
+            1.0, 2.0, 3.0,
+            4.0, 5.0, 6.0,
+            6.0, 5.0, 4.0,
+            3.0, 2.0, 1.0
+    };
+
+    /**
+     * Values, in row order, of the right operand of the known matrix product.
+     */
+    private static final double[] PRODUCT_RIGHT_VALUES = {1.0, 2.0, 3.0, 4.0, 5.0, 6.0};
+
+    /**
+     * Expected values, in row order, of the known matrix product.
+     */
+    private static final double[] PRODUCT_EXPECTED_VALUES = {22.0, 28.0, 49.0, 64.0, 41.0, 56.0, 14.0, 20.0};
+
+    /**
+     * Number of rows and columns of the operands of the known Kronecker product.
+     */
+    private static final int KRONECKER_SIZE = 2;
+
+    /**
+     * Number of rows and columns of the result of the known Kronecker product.
+     */
+    private static final int KRONECKER_RESULT_SIZE = 4;
+
+    /**
+     * Values, in column order, of the left operand of the known Kronecker product.
+     */
+    private static final double[] KRONECKER_LEFT_VALUES = {1, 3, 2, 1};
+
+    /**
+     * Values, in column order, of the right operand of the known Kronecker product.
+     */
+    private static final double[] KRONECKER_RIGHT_VALUES = {0, 2, 3, 1};
+
+    /**
+     * Expected values, in column order, of the known Kronecker product.
+     */
+    private static final double[] KRONECKER_EXPECTED_VALUES = {
+            0, 2, 0, 6,
+            3, 1, 9, 3,
+            0, 4, 0, 2,
+            6, 2, 3, 1
+    };
+
+    /**
+     * Number of rows and columns of the square matrices used by the error handling tests.
+     */
+    private static final int SQUARE_SIZE = 3;
+
+    /**
+     * Checks that the constructor creates a matrix with the requested number of rows and columns.
+     */
     @Test
-    void testConstructorGetRowsAndGetColumns() throws WrongSizeException {
+    void constructor_whenValidSize_setsRowsAndColumns() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -52,13 +192,21 @@ class MatrixTest {
         assertNotNull(m);
         assertEquals(rows, m.getRows());
         assertEquals(columns, m.getColumns());
+    }
 
-        // Force WrongSizeException
+    /**
+     * Checks that the constructor rejects a matrix with zero rows and columns.
+     */
+    @Test
+    void constructor_whenZeroSize_throwsWrongSizeException() throws WrongSizeException {
         assertThrows(WrongSizeException.class, () -> new Matrix(0, 0));
     }
 
+    /**
+     * Checks that the copy constructor creates a matrix with the same size and contents as the original one.
+     */
     @Test
-    void testCopyConstructor() throws WrongSizeException {
+    void constructor_whenCopyingMatrix_copiesSizeAndContents() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -78,8 +226,11 @@ class MatrixTest {
         assertArrayEquals(m1.getBuffer(), m2.getBuffer(), 0.0);
     }
 
+    /**
+     * Checks that values set at each position are returned by the element getter.
+     */
     @Test
-    void testGetSetElementAt() throws WrongSizeException {
+    void setElementAt_whenRandomValues_getElementAtReturnsSameValues() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -106,8 +257,11 @@ class MatrixTest {
         }
     }
 
+    /**
+     * Checks that the index of each position corresponds to column order and addresses the stored value.
+     */
     @Test
-    void testGetIndex() throws WrongSizeException {
+    void getIndex_whenValidPosition_returnsColumnOrderIndex() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -139,8 +293,11 @@ class MatrixTest {
         }
     }
 
+    /**
+     * Checks that values set by linear index, using column and row order, are returned by the matching getters.
+     */
     @Test
-    void testGetSetElementAtIndex() throws WrongSizeException {
+    void setElementAtIndex_whenColumnAndRowOrder_getElementAtIndexReturnsSameValues() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -195,8 +352,11 @@ class MatrixTest {
         }
     }
 
+    /**
+     * Checks that a clone has the same size and contents as the original matrix.
+     */
     @Test
-    void testClone() throws WrongSizeException, CloneNotSupportedException {
+    void clone_whenFilled_returnsCopyWithSameContents() throws WrongSizeException, CloneNotSupportedException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -223,8 +383,11 @@ class MatrixTest {
         }
     }
 
+    /**
+     * Checks that copying to a matrix of a different size resizes it and copies all the values.
+     */
     @Test
-    void testCopyTo() throws WrongSizeException {
+    void copyTo_whenDifferentSize_resizesOutputAndCopiesContents() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -254,13 +417,28 @@ class MatrixTest {
                 assertEquals(destination.getElementAt(i, j), m.getElementAt(i, j), 0.0);
             }
         }
+    }
+
+    /**
+     * Checks that copying to a null matrix throws a null pointer exception.
+     */
+    @Test
+    void copyTo_whenNullOutput_throwsNullPointerException() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
+
+        final var m = new Matrix(rows, columns);
 
         //noinspection DataFlowIssue
         assertThrows(NullPointerException.class, () -> m.copyTo(null));
     }
 
+    /**
+     * Checks that copying from a matrix of a different size resizes the instance and copies all the values.
+     */
     @Test
-    void testCopyFrom() throws WrongSizeException {
+    void copyFrom_whenDifferentSize_resizesInstanceAndCopiesContents() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -288,13 +466,24 @@ class MatrixTest {
                 assertEquals(destination.getElementAt(i, j), source.getElementAt(i, j), 0.0);
             }
         }
+    }
+
+    /**
+     * Checks that copying from a null matrix throws a null pointer exception.
+     */
+    @Test
+    void copyFrom_whenNullInput_throwsNullPointerException() throws WrongSizeException {
+        final var destination = new Matrix(1, 1);
 
         //noinspection DataFlowIssue
         assertThrows(NullPointerException.class, () -> destination.copyFrom(null));
     }
 
+    /**
+     * Checks that adding two matrices of the same size returns a new matrix containing their sum.
+     */
     @Test
-    void testAddAndReturnNew() throws WrongSizeException {
+    void addAndReturnNew_whenSameSize_returnsSumInNewMatrix() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -308,7 +497,7 @@ class MatrixTest {
             }
         }
 
-        var m3 = m1.addAndReturnNew(m2);
+        final var m3 = m1.addAndReturnNew(m2);
 
         // check correctness
         assertEquals(rows, m3.getRows());
@@ -319,18 +508,43 @@ class MatrixTest {
                         ABSOLUTE_ERROR);
             }
         }
+    }
 
-        // Force WrongSizeException
+    /**
+     * Checks that adding a matrix of a different size throws a wrong size exception.
+     */
+    @Test
+    void addAndReturnNew_whenDifferentSize_throwsWrongSizeException() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
+
+        final var m1 = new Matrix(rows, columns);
         final var wrong = new Matrix(rows + 1, columns + 1);
-        assertThrows(WrongSizeException.class, () -> m1.addAndReturnNew(wrong));
 
-        // Force NullPointerException
+        assertThrows(WrongSizeException.class, () -> m1.addAndReturnNew(wrong));
+    }
+
+    /**
+     * Checks that adding a null matrix throws a null pointer exception.
+     */
+    @Test
+    void addAndReturnNew_whenNullMatrix_throwsNullPointerException() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
+
+        final var m1 = new Matrix(rows, columns);
+
         //noinspection DataFlowIssue
         assertThrows(NullPointerException.class, () -> m1.addAndReturnNew(null));
     }
 
+    /**
+     * Checks that adding a matrix of the same size updates both the provided result and this instance with the sum.
+     */
     @Test
-    void testAdd() throws WrongSizeException {
+    void add_whenSameSize_updatesInstanceAndResult() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -362,18 +576,43 @@ class MatrixTest {
         }
 
         assertEquals(m1, m3);
+    }
 
-        // Force WrongSizeException
+    /**
+     * Checks that adding a matrix of a different size throws a wrong size exception.
+     */
+    @Test
+    void add_whenDifferentSize_throwsWrongSizeException() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
+
+        final var m1 = new Matrix(rows, columns);
         final var wrong = new Matrix(rows + 1, columns + 1);
-        assertThrows(WrongSizeException.class, () -> m1.add(wrong));
 
-        // Force NullPointerException
+        assertThrows(WrongSizeException.class, () -> m1.add(wrong));
+    }
+
+    /**
+     * Checks that adding a null matrix throws a null pointer exception.
+     */
+    @Test
+    void add_whenNullMatrix_throwsNullPointerException() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
+
+        final var m1 = new Matrix(rows, columns);
+
         //noinspection DataFlowIssue
         assertThrows(NullPointerException.class, () -> m1.add(null));
     }
 
+    /**
+     * Checks that subtracting two matrices of the same size returns a new matrix containing their difference.
+     */
     @Test
-    void testSubtractAndReturnNew() throws WrongSizeException {
+    void subtractAndReturnNew_whenSameSize_returnsDifferenceInNewMatrix() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -387,7 +626,7 @@ class MatrixTest {
             }
         }
 
-        var m3 = m1.subtractAndReturnNew(m2);
+        final var m3 = m1.subtractAndReturnNew(m2);
 
         // check correctness
         assertEquals(rows, m3.getRows());
@@ -398,18 +637,44 @@ class MatrixTest {
                         ABSOLUTE_ERROR);
             }
         }
+    }
 
-        // Force WrongSizeException
-        var wrong = new Matrix(rows + 1, columns + 1);
+    /**
+     * Checks that subtracting a matrix of a different size throws a wrong size exception.
+     */
+    @Test
+    void subtractAndReturnNew_whenDifferentSize_throwsWrongSizeException() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
+
+        final var m1 = new Matrix(rows, columns);
+        final var wrong = new Matrix(rows + 1, columns + 1);
+
         assertThrows(WrongSizeException.class, () -> m1.subtractAndReturnNew(wrong));
+    }
 
-        // Force NullPointerException
+    /**
+     * Checks that subtracting a null matrix throws a null pointer exception.
+     */
+    @Test
+    void subtractAndReturnNew_whenNullMatrix_throwsNullPointerException() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
+
+        final var m1 = new Matrix(rows, columns);
+
         //noinspection DataFlowIssue
         assertThrows(NullPointerException.class, () -> m1.subtractAndReturnNew(null));
     }
 
+    /**
+     * Checks that subtracting a matrix of the same size updates both the provided result and this instance with the
+     * difference.
+     */
     @Test
-    void testSubtract() throws WrongSizeException {
+    void subtract_whenSameSize_updatesInstanceAndResult() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -440,195 +705,185 @@ class MatrixTest {
             }
         }
         assertEquals(m1, m3);
-
-        // Force WrongSizeExceptionException
-        final var wrong = new Matrix(rows + 1, columns + 1);
-        assertThrows(WrongSizeException.class, () -> m1.add(wrong));
-
-        // Force NullPointerException
-        //noinspection DataFlowIssue
-        assertThrows(NullPointerException.class, () -> m1.add(null));
     }
 
+    /**
+     * Checks that subtracting a matrix of a different size throws a wrong size exception.
+     */
     @Test
-    void testMultiplyAndReturnNew() throws WrongSizeException {
-        final var rows1 = 4;
-        final var columns1 = 3;
-        final var rows2 = 3;
-        final var columns2 = 2;
-        final var m1 = new Matrix(rows1, columns1);
-        final var m2 = new Matrix(rows2, columns2);
+    void subtract_whenDifferentSize_throwsWrongSizeException() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
 
-        Matrix result;
+        final var m1 = new Matrix(rows, columns);
+        final var wrong = new Matrix(rows + 1, columns + 1);
+
+        assertThrows(WrongSizeException.class, () -> m1.subtract(wrong));
+    }
+
+    /**
+     * Checks that subtracting a null matrix throws a null pointer exception.
+     */
+    @Test
+    void subtract_whenNullMatrix_throwsNullPointerException() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
+
+        final var m1 = new Matrix(rows, columns);
+
+        //noinspection DataFlowIssue
+        assertThrows(NullPointerException.class, () -> m1.subtract(null));
+    }
+
+    /**
+     * Checks that multiplying two matrices with compatible sizes returns a new matrix containing the known product.
+     */
+    @Test
+    void multiplyAndReturnNew_whenCompatibleSizes_returnsProductInNewMatrix() throws WrongSizeException {
+        final var m1 = new Matrix(PRODUCT_ROWS1, PRODUCT_COLUMNS1);
+        final var m2 = new Matrix(PRODUCT_ROWS2, PRODUCT_COLUMNS2);
 
         // fill m1 and m2 with predefined values
-        m1.setElementAt(0, 0, 1.0);
-        m1.setElementAt(0, 1, 2.0);
-        m1.setElementAt(0, 2, 3.0);
-        m1.setElementAt(1, 0, 4.0);
-        m1.setElementAt(1, 1, 5.0);
-        m1.setElementAt(1, 2, 6.0);
-        m1.setElementAt(2, 0, 6.0);
-        m1.setElementAt(2, 1, 5.0);
-        m1.setElementAt(2, 2, 4.0);
-        m1.setElementAt(3, 0, 3.0);
-        m1.setElementAt(3, 1, 2.0);
-        m1.setElementAt(3, 2, 1.0);
-
-        m2.setElementAt(0, 0, 1.0);
-        m2.setElementAt(0, 1, 2.0);
-        m2.setElementAt(1, 0, 3.0);
-        m2.setElementAt(1, 1, 4.0);
-        m2.setElementAt(2, 0, 5.0);
-        m2.setElementAt(2, 1, 6.0);
+        m1.fromArray(PRODUCT_LEFT_VALUES, false);
+        m2.fromArray(PRODUCT_RIGHT_VALUES, false);
 
         // make matrix product
-        result = m1.multiplyAndReturnNew(m2);
+        final var result = m1.multiplyAndReturnNew(m2);
 
         // we know result for provided set of matrices m1 and m2, check it is
         // correct
-        assertEquals(result.getRows(), rows1);
-        assertEquals(result.getColumns(), columns2);
+        assertEquals(PRODUCT_ROWS1, result.getRows());
+        assertEquals(PRODUCT_COLUMNS2, result.getColumns());
 
-        assertEquals(22.0, result.getElementAt(0, 0), ABSOLUTE_ERROR);
-        assertEquals(28.0, result.getElementAt(0, 1), ABSOLUTE_ERROR);
-        assertEquals(49.0, result.getElementAt(1, 0), ABSOLUTE_ERROR);
-        assertEquals(64.0, result.getElementAt(1, 1), ABSOLUTE_ERROR);
-        assertEquals(41.0, result.getElementAt(2, 0), ABSOLUTE_ERROR);
-        assertEquals(56.0, result.getElementAt(2, 1), ABSOLUTE_ERROR);
-        assertEquals(14.0, result.getElementAt(3, 0), ABSOLUTE_ERROR);
-        assertEquals(20.0, result.getElementAt(3, 1), ABSOLUTE_ERROR);
+        assertArrayEquals(PRODUCT_EXPECTED_VALUES, result.toArray(false), ABSOLUTE_ERROR);
+    }
 
-
-        // Force IllegalArgumentException
-        final var m3 = new Matrix(columns1, rows1);
-        final var m4 = new Matrix(columns2, rows2);
+    /**
+     * Checks that multiplying matrices with incompatible sizes throws a wrong size exception.
+     */
+    @Test
+    void multiplyAndReturnNew_whenIncompatibleSizes_throwsWrongSizeException() throws WrongSizeException {
+        final var m3 = new Matrix(PRODUCT_COLUMNS1, PRODUCT_ROWS1);
+        final var m4 = new Matrix(PRODUCT_COLUMNS2, PRODUCT_ROWS2);
 
         assertThrows(WrongSizeException.class, () -> m3.multiplyAndReturnNew(m4));
+    }
 
-        // Force NullPointerException
+    /**
+     * Checks that multiplying by a null matrix throws a null pointer exception.
+     */
+    @Test
+    void multiplyAndReturnNew_whenNullMatrix_throwsNullPointerException() throws WrongSizeException {
+        final var m3 = new Matrix(PRODUCT_COLUMNS1, PRODUCT_ROWS1);
+
         //noinspection DataFlowIssue
         assertThrows(NullPointerException.class, () -> m3.multiplyAndReturnNew(null));
     }
 
+    /**
+     * Checks that multiplying this matrix by a compatible one resizes it and stores the known product.
+     */
     @Test
-    void testMultiply() throws WrongSizeException {
-        final var rows1 = 4;
-        final var columns1 = 3;
-        final var rows2 = 3;
-        final var columns2 = 2;
-        final var m1 = new Matrix(rows1, columns1);
-        final var m2 = new Matrix(rows2, columns2);
+    void multiply_whenCompatibleSizes_updatesInstanceWithProduct() throws WrongSizeException {
+        final var m1 = new Matrix(PRODUCT_ROWS1, PRODUCT_COLUMNS1);
+        final var m2 = new Matrix(PRODUCT_ROWS2, PRODUCT_COLUMNS2);
 
         // fill m1 and m2 with predefined values
-        m1.setElementAt(0, 0, 1.0);
-        m1.setElementAt(0, 1, 2.0);
-        m1.setElementAt(0, 2, 3.0);
-        m1.setElementAt(1, 0, 4.0);
-        m1.setElementAt(1, 1, 5.0);
-        m1.setElementAt(1, 2, 6.0);
-        m1.setElementAt(2, 0, 6.0);
-        m1.setElementAt(2, 1, 5.0);
-        m1.setElementAt(2, 2, 4.0);
-        m1.setElementAt(3, 0, 3.0);
-        m1.setElementAt(3, 1, 2.0);
-        m1.setElementAt(3, 2, 1.0);
-
-        m2.setElementAt(0, 0, 1.0);
-        m2.setElementAt(0, 1, 2.0);
-        m2.setElementAt(1, 0, 3.0);
-        m2.setElementAt(1, 1, 4.0);
-        m2.setElementAt(2, 0, 5.0);
-        m2.setElementAt(2, 1, 6.0);
+        m1.fromArray(PRODUCT_LEFT_VALUES, false);
+        m2.fromArray(PRODUCT_RIGHT_VALUES, false);
 
         // make matrix product
         m1.multiply(m2);
 
         // we know result for provided set of matrices m1 and m2, check it is
         // correct
-        assertEquals(rows1, m1.getRows());
-        assertEquals(columns2, m1.getColumns());
+        assertEquals(PRODUCT_ROWS1, m1.getRows());
+        assertEquals(PRODUCT_COLUMNS2, m1.getColumns());
 
-        assertEquals(22.0, m1.getElementAt(0, 0), ABSOLUTE_ERROR);
-        assertEquals(28.0, m1.getElementAt(0, 1), ABSOLUTE_ERROR);
-        assertEquals(49.0, m1.getElementAt(1, 0), ABSOLUTE_ERROR);
-        assertEquals(64.0, m1.getElementAt(1, 1), ABSOLUTE_ERROR);
-        assertEquals(41.0, m1.getElementAt(2, 0), ABSOLUTE_ERROR);
-        assertEquals(56.0, m1.getElementAt(2, 1), ABSOLUTE_ERROR);
-        assertEquals(14.0, m1.getElementAt(3, 0), ABSOLUTE_ERROR);
-        assertEquals(20.0, m1.getElementAt(3, 1), ABSOLUTE_ERROR);
+        assertArrayEquals(PRODUCT_EXPECTED_VALUES, m1.toArray(false), ABSOLUTE_ERROR);
+    }
 
-        // Force IllegalArgumentException
-        final var m3 = new Matrix(columns1, rows1);
-        final var m4 = new Matrix(columns2, rows2);
+    /**
+     * Checks that multiplying by a matrix with an incompatible size throws a wrong size exception.
+     */
+    @Test
+    void multiply_whenIncompatibleSizes_throwsWrongSizeException() throws WrongSizeException {
+        final var m3 = new Matrix(PRODUCT_COLUMNS1, PRODUCT_ROWS1);
+        final var m4 = new Matrix(PRODUCT_COLUMNS2, PRODUCT_ROWS2);
 
         assertThrows(WrongSizeException.class, () -> m3.multiply(m4));
+    }
 
-        // Force NullPointerException
+    /**
+     * Checks that multiplying by a null matrix throws a null pointer exception.
+     */
+    @Test
+    void multiply_whenNullMatrix_throwsNullPointerException() throws WrongSizeException {
+        final var m3 = new Matrix(PRODUCT_COLUMNS1, PRODUCT_ROWS1);
+
         //noinspection DataFlowIssue
         assertThrows(NullPointerException.class, () -> m3.multiply(null));
     }
 
+    /**
+     * Checks that the Kronecker product of two square matrices is returned as a new matrix with the known values.
+     */
     @Test
-    void testMultiplyKroneckerAndReturnNew() throws WrongSizeException {
-        final var m1 = new Matrix(2, 2);
-        final var m2 = new Matrix(2, 2);
+    void multiplyKroneckerAndReturnNew_whenSquareMatrices_returnsKroneckerProduct() throws WrongSizeException {
+        final var m1 = new Matrix(KRONECKER_SIZE, KRONECKER_SIZE);
+        final var m2 = new Matrix(KRONECKER_SIZE, KRONECKER_SIZE);
 
-        m1.setSubmatrix(0, 0, 1, 1, new double[]{1, 3, 2, 1});
-        m2.setSubmatrix(0, 0, 1, 1, new double[]{0, 2, 3, 1});
+        m1.setSubmatrix(0, 0, 1, 1, KRONECKER_LEFT_VALUES);
+        m2.setSubmatrix(0, 0, 1, 1, KRONECKER_RIGHT_VALUES);
 
         final var m3 = m1.multiplyKroneckerAndReturnNew(m2);
 
         // check correctness
-        assertEquals(4, m3.getRows());
-        assertEquals(4, m3.getColumns());
+        assertEquals(KRONECKER_RESULT_SIZE, m3.getRows());
+        assertEquals(KRONECKER_RESULT_SIZE, m3.getColumns());
 
-        final var m3b = new Matrix(4, 4);
-        //noinspection all
-        m3b.setSubmatrix(0, 0, 3, 3, new double[]{
-                1 * 0, 1 * 2, 3 * 0, 3 * 2,
-                1 * 3, 1 * 1, 3 * 3, 3 * 1,
-                2 * 0, 2 * 2, 1 * 0, 1 * 2,
-                2 * 3, 2 * 1, 1 * 3, 1 * 1
-        });
+        final var m3b = new Matrix(KRONECKER_RESULT_SIZE, KRONECKER_RESULT_SIZE);
+        m3b.setSubmatrix(0, 0, KRONECKER_RESULT_SIZE - 1, KRONECKER_RESULT_SIZE - 1, KRONECKER_EXPECTED_VALUES);
 
         assertEquals(m3b, m3);
     }
 
+    /**
+     * Checks that the Kronecker product updates both the provided result and this instance with the known values.
+     */
     @Test
-    void testMultiplyKronecker() throws WrongSizeException {
-        final var m1 = new Matrix(2, 2);
-        final var m2 = new Matrix(2, 2);
+    void multiplyKronecker_whenSquareMatrices_updatesInstanceAndResult() throws WrongSizeException {
+        final var m1 = new Matrix(KRONECKER_SIZE, KRONECKER_SIZE);
+        final var m2 = new Matrix(KRONECKER_SIZE, KRONECKER_SIZE);
 
-        m1.setSubmatrix(0, 0, 1, 1, new double[]{1, 3, 2, 1});
-        m2.setSubmatrix(0, 0, 1, 1, new double[]{0, 2, 3, 1});
+        m1.setSubmatrix(0, 0, 1, 1, KRONECKER_LEFT_VALUES);
+        m2.setSubmatrix(0, 0, 1, 1, KRONECKER_RIGHT_VALUES);
 
-        final var m3 = new Matrix(2, 2);
+        final var m3 = new Matrix(KRONECKER_SIZE, KRONECKER_SIZE);
         m1.multiplyKronecker(m2, m3);
         m1.multiplyKronecker(m2);
 
         // check correctness
-        assertEquals(4, m3.getRows());
-        assertEquals(4, m3.getColumns());
+        assertEquals(KRONECKER_RESULT_SIZE, m3.getRows());
+        assertEquals(KRONECKER_RESULT_SIZE, m3.getColumns());
 
-        assertEquals(4, m1.getRows());
-        assertEquals(4, m1.getColumns());
+        assertEquals(KRONECKER_RESULT_SIZE, m1.getRows());
+        assertEquals(KRONECKER_RESULT_SIZE, m1.getColumns());
 
-        final var m3b = new Matrix(4, 4);
-        //noinspection all
-        m3b.setSubmatrix(0, 0, 3, 3, new double[]{
-                1 * 0, 1 * 2, 3 * 0, 3 * 2,
-                1 * 3, 1 * 1, 3 * 3, 3 * 1,
-                2 * 0, 2 * 2, 1 * 0, 1 * 2,
-                2 * 3, 2 * 1, 1 * 3, 1 * 1
-        });
+        final var m3b = new Matrix(KRONECKER_RESULT_SIZE, KRONECKER_RESULT_SIZE);
+        m3b.setSubmatrix(0, 0, KRONECKER_RESULT_SIZE - 1, KRONECKER_RESULT_SIZE - 1, KRONECKER_EXPECTED_VALUES);
 
         assertEquals(m3b, m1);
         assertEquals(m3b, m3);
     }
 
+    /**
+     * Checks that multiplying by a scalar returns a new matrix whose values are scaled.
+     */
     @Test
-    void testMultiplyByScalarAndReturnNew() throws WrongSizeException {
+    void multiplyByScalarAndReturnNew_whenScalar_returnsScaledCopy() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -655,8 +910,11 @@ class MatrixTest {
         }
     }
 
+    /**
+     * Checks that multiplying by a scalar scales every value of this matrix.
+     */
     @Test
-    void testMultiplyByScalar() throws WrongSizeException {
+    void multiplyByScalar_whenScalar_scalesAllValues() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -687,8 +945,35 @@ class MatrixTest {
         }
     }
 
+    /**
+     * Checks that a matrix is equal to itself and to another matrix with the same contents.
+     */
     @Test
-    void testEqualsAndHashCode() throws WrongSizeException {
+    void equals_whenSameContents_returnsTrue() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
+
+        final var m = new Matrix(rows, columns);
+        final var equal = new Matrix(rows, columns);
+
+        for (var j = 0; j < columns; j++) {
+            for (var i = 0; i < rows; i++) {
+                final var value = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+                m.setElementAt(i, j, value);
+                equal.setElementAt(i, j, value);
+            }
+        }
+
+        assertEquals(m, m);
+        assertEquals(m, equal);
+    }
+
+    /**
+     * Checks that a matrix is not equal to matrices with a different size or contents, to other types or to null.
+     */
+    @Test
+    void equals_whenDifferentSizeContentsOrType_returnsFalse() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -697,12 +982,10 @@ class MatrixTest {
         final var equal = new Matrix(rows, columns);
         final var different1 = new Matrix(rows + 1, columns + 1);
         final var different2 = new Matrix(rows, columns);
-        final var different3 = new Object();
 
-        double value;
         for (var j = 0; j < columns; j++) {
             for (var i = 0; i < rows; i++) {
-                value = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+                final var value = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
                 m.setElementAt(i, j, value);
                 equal.setElementAt(i, j, value);
                 different1.setElementAt(i, j, value);
@@ -710,27 +993,73 @@ class MatrixTest {
             }
         }
 
-        // check correctness
-        //noinspection EqualsWithItself
-        assertTrue(m.equals(m));
-        assertTrue(m.equals(equal));
+        final var different3 = new Object();
+
         assertFalse(m.equals(different1));
         assertFalse(m.equals(different2));
         assertNotEquals(different3, m);
         assertFalse(m.equals(null));
+    }
 
-        assertEquals(equal.hashCode(), m.hashCode());
+    /**
+     * Checks equality with a threshold for same contents, different size, different contents and null.
+     */
+    @Test
+    void equals_whenThreshold_comparesContentsWithTolerance() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
 
-        // check with threshold
-        assertTrue(m.equals(m, ABSOLUTE_ERROR));
-        assertTrue(m.equals(equal, ABSOLUTE_ERROR));
+        final var m = new Matrix(rows, columns);
+        final var equal = new Matrix(rows, columns);
+        final var different1 = new Matrix(rows + 1, columns + 1);
+        final var different2 = new Matrix(rows, columns);
+
+        for (var j = 0; j < columns; j++) {
+            for (var i = 0; i < rows; i++) {
+                final var value = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+                m.setElementAt(i, j, value);
+                equal.setElementAt(i, j, value);
+                different1.setElementAt(i, j, value);
+                different2.setElementAt(i, j, value + 1.0);
+            }
+        }
+
+        assertTrue(m.equals(m, ABSOLUTE_ERROR), "A matrix must be equal to itself");
+        assertTrue(m.equals(equal, ABSOLUTE_ERROR), "Matrices with the same contents must be equal");
         assertFalse(m.equals(different1, ABSOLUTE_ERROR));
         assertFalse(m.equals(different2, ABSOLUTE_ERROR));
         assertFalse(m.equals(null, ABSOLUTE_ERROR));
     }
 
+    /**
+     * Checks that matrices with the same contents have the same hash code.
+     */
     @Test
-    void testElementByElementProductAndReturnNew() throws WrongSizeException {
+    void hashCode_whenSameContents_returnsSameHashCode() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
+
+        final var m = new Matrix(rows, columns);
+        final var equal = new Matrix(rows, columns);
+
+        for (var j = 0; j < columns; j++) {
+            for (var i = 0; i < rows; i++) {
+                final var value = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+                m.setElementAt(i, j, value);
+                equal.setElementAt(i, j, value);
+            }
+        }
+
+        assertEquals(equal.hashCode(), m.hashCode());
+    }
+
+    /**
+     * Checks that the element by element product of two matrices of the same size is returned as a new matrix.
+     */
+    @Test
+    void elementByElementProductAndReturnNew_whenSameSize_returnsProductInNewMatrix() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
@@ -746,7 +1075,7 @@ class MatrixTest {
             }
         }
 
-        var m3 = m1.elementByElementProductAndReturnNew(m2);
+        final var m3 = m1.elementByElementProductAndReturnNew(m2);
 
         // check correctness
         assertEquals(rows, m3.getRows());
@@ -757,18 +1086,43 @@ class MatrixTest {
                         ABSOLUTE_ERROR);
             }
         }
+    }
 
-        // Force WrongSizeException
+    /**
+     * Checks that the element by element product with a matrix of a different size throws a wrong size exception.
+     */
+    @Test
+    void elementByElementProductAndReturnNew_whenDifferentSize_throwsWrongSizeException() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
+
+        final var m1 = new Matrix(rows, columns);
         final var wrong = new Matrix(rows + 1, columns + 1);
-        assertThrows(WrongSizeException.class, () -> m1.elementByElementProductAndReturnNew(wrong));
 
-        // Force NullPointerException
+        assertThrows(WrongSizeException.class, () -> m1.elementByElementProductAndReturnNew(wrong));
+    }
+
+    /**
+     * Checks that the element by element product with a null matrix throws a null pointer exception.
+     */
+    @Test
+    void elementByElementProductAndReturnNew_whenNullMatrix_throwsNullPointerException() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
+
+        final var m1 = new Matrix(rows, columns);
+
         //noinspection DataFlowIssue
         assertThrows(NullPointerException.class, () -> m1.elementByElementProductAndReturnNew(null));
     }
 
+    /**
+     * Checks that the element by element product updates both the provided result and this instance.
+     */
     @Test
-    void testElementByElementProduct() throws WrongSizeException {
+    void elementByElementProduct_whenSameSize_updatesInstanceAndResult() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
@@ -801,18 +1155,43 @@ class MatrixTest {
             }
         }
         assertEquals(m3, m1);
+    }
 
-        // Force WrongSizeException
+    /**
+     * Checks that the element by element product with a matrix of a different size throws a wrong size exception.
+     */
+    @Test
+    void elementByElementProduct_whenDifferentSize_throwsWrongSizeException() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
+
+        final var m1 = new Matrix(rows, columns);
         final var wrong = new Matrix(rows + 1, columns + 1);
-        assertThrows(WrongSizeException.class, () -> m1.elementByElementProduct(wrong));
 
-        // Force NullPointerException
+        assertThrows(WrongSizeException.class, () -> m1.elementByElementProduct(wrong));
+    }
+
+    /**
+     * Checks that the element by element product with a null matrix throws a null pointer exception.
+     */
+    @Test
+    void elementByElementProduct_whenNullMatrix_throwsNullPointerException() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
+
+        final var m1 = new Matrix(rows, columns);
+
         //noinspection DataFlowIssue
         assertThrows(NullPointerException.class, () -> m1.elementByElementProduct(null));
     }
 
+    /**
+     * Checks that the transposed copy has swapped dimensions and the transposed values.
+     */
     @Test
-    void testTransposeAndReturnNEw() throws WrongSizeException {
+    void transposeAndReturnNew_whenFilled_returnsTransposedCopy() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -838,8 +1217,11 @@ class MatrixTest {
         }
     }
 
+    /**
+     * Checks that transposing updates both the provided result and this instance.
+     */
     @Test
-    void testTranspose() throws WrongSizeException {
+    void transpose_whenFilled_transposesInstanceAndResult() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -874,8 +1256,11 @@ class MatrixTest {
         assertEquals(m, m2);
     }
 
+    /**
+     * Checks that every element is set to the provided value.
+     */
     @Test
-    void testInitialize() throws WrongSizeException {
+    void initialize_whenValue_setsAllElementsToValue() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -904,8 +1289,11 @@ class MatrixTest {
         }
     }
 
+    /**
+     * Checks that resizing changes the number of rows and columns.
+     */
     @Test
-    void testResetAndResize() throws WrongSizeException {
+    void resize_whenValidSize_changesSize() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows1 = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var rows2 = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
@@ -922,13 +1310,37 @@ class MatrixTest {
         // check correctness
         assertEquals(rows2, m.getRows());
         assertEquals(columns2, m.getColumns());
+    }
 
-        // Force WrongSizeException
-        assertThrows(WrongSizeException.class, () -> m.resize(0, columns2));
-        assertThrows(WrongSizeException.class, () -> m.resize(rows2, 0));
+    /**
+     * Checks that resizing to zero rows or columns throws a wrong size exception.
+     */
+    @Test
+    void resize_whenZeroRowsOrColumns_throwsWrongSizeException() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
+
+        final var m = new Matrix(rows, columns);
+
+        assertThrows(WrongSizeException.class, () -> m.resize(0, columns));
+        assertThrows(WrongSizeException.class, () -> m.resize(rows, 0));
         assertThrows(WrongSizeException.class, () -> m.resize(0, 0));
+    }
 
-        // reset to new size and value
+    /**
+     * Checks that resetting resizes the matrix and sets every element to the initial value.
+     */
+    @Test
+    void reset_whenValidSize_resizesAndInitializesAllElements() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows1 = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var rows2 = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var columns1 = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
+        final var columns2 = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
+
+        final var m = new Matrix(rows2, columns2);
+
         final var initValue = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
         // reset to new size and value
@@ -943,15 +1355,30 @@ class MatrixTest {
                 assertEquals(initValue, m.getElementAt(i, j), 0.0);
             }
         }
+    }
 
-        // Force WrongSizeException
-        assertThrows(WrongSizeException.class, () -> m.reset(0, columns1, initValue));
-        assertThrows(WrongSizeException.class, () -> m.reset(rows1, 0, initValue));
+    /**
+     * Checks that resetting to zero rows or columns throws a wrong size exception.
+     */
+    @Test
+    void reset_whenZeroRowsOrColumns_throwsWrongSizeException() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
+
+        final var m = new Matrix(rows, columns);
+        final var initValue = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+
+        assertThrows(WrongSizeException.class, () -> m.reset(0, columns, initValue));
+        assertThrows(WrongSizeException.class, () -> m.reset(rows, 0, initValue));
         assertThrows(WrongSizeException.class, () -> m.reset(0, 0, initValue));
     }
 
+    /**
+     * Checks that converting to an array, with and without a provided array, uses the default order.
+     */
     @Test
-    void testToArray() throws WrongSizeException {
+    void toArray_whenDefaultOrder_returnsValuesInDefaultOrder() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -985,8 +1412,11 @@ class MatrixTest {
         }
     }
 
+    /**
+     * Checks that converting to an array with column order returns the values column by column.
+     */
     @Test
-    void testToArrayWithColumnOrder() throws WrongSizeException {
+    void toArray_whenColumnOrder_returnsValuesInColumnOrder() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -1017,8 +1447,11 @@ class MatrixTest {
         }
     }
 
+    /**
+     * Checks that converting to an array with row order returns the values row by row.
+     */
     @Test
-    void testToArrayWithRowOrder() throws WrongSizeException {
+    void toArray_whenRowOrder_returnsValuesInRowOrder() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -1049,11 +1482,14 @@ class MatrixTest {
         }
     }
 
+    /**
+     * Checks that the extracted submatrix has the expected size and values.
+     */
     @Test
-    void testGetSubmatrix() throws WrongSizeException {
+    void getSubmatrix_whenValidCorners_returnsSubmatrix() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
-        final var rows = randomizer.nextInt(MIN_ROWS + 2, MAX_ROWS + 2);
-        final var columns = randomizer.nextInt(MIN_COLUMNS + 2, MAX_COLUMNS + 2);
+        final var rows = randomizer.nextInt(MIN_ROWS + SUBMATRIX_MARGIN, MAX_ROWS + SUBMATRIX_MARGIN);
+        final var columns = randomizer.nextInt(MIN_COLUMNS + SUBMATRIX_MARGIN, MAX_COLUMNS + SUBMATRIX_MARGIN);
 
         final var topLeftColumn = randomizer.nextInt(MIN_COLUMNS, columns - 1);
         final var topLeftRow = randomizer.nextInt(MIN_ROWS, rows - 1);
@@ -1082,29 +1518,47 @@ class MatrixTest {
                         submatrix.getElementAt(i, j), 0.0);
             }
         }
-
-        // Force IllegalArgumentException
-        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrix(rows, topLeftColumn, bottomRightRow,
-                bottomRightColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrix(topLeftRow, columns, bottomRightRow,
-                bottomRightColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrix(topLeftRow, topLeftColumn, rows,
-                bottomRightColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                columns));
-        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrix(topLeftRow + 1, topLeftColumn,
-                topLeftRow, topLeftColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrix(topLeftRow, topLeftColumn + 1,
-                topLeftRow, topLeftColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrix(topLeftRow + 1,
-                topLeftColumn + 1, topLeftRow, topLeftColumn));
     }
 
+    /**
+     * Checks that corners outside the matrix or in the wrong order throw an illegal argument exception.
+     */
     @Test
-    void testGetSubmatrixAsArray() throws WrongSizeException {
+    void getSubmatrix_whenInvalidCorners_throwsIllegalArgumentException() throws WrongSizeException {
+        final var region = Region.random();
+        final var rows = region.rows();
+        final var columns = region.columns();
+        final var topLeftRow = region.topLeftRow();
+        final var topLeftColumn = region.topLeftColumn();
+        final var bottomRightRow = region.bottomRightRow();
+        final var bottomRightColumn = region.bottomRightColumn();
+
+        final var m = new Matrix(rows, columns);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> m.getSubmatrix(rows, topLeftColumn, bottomRightRow, bottomRightColumn));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.getSubmatrix(topLeftRow, columns, bottomRightRow, bottomRightColumn));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.getSubmatrix(topLeftRow, topLeftColumn, rows, bottomRightColumn));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.getSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, columns));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.getSubmatrix(topLeftRow + 1, topLeftColumn, topLeftRow, topLeftColumn));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.getSubmatrix(topLeftRow, topLeftColumn + 1, topLeftRow, topLeftColumn));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.getSubmatrix(topLeftRow + 1, topLeftColumn + 1, topLeftRow, topLeftColumn));
+    }
+
+    /**
+     * Checks that the extracted submatrix array follows the default order.
+     */
+    @Test
+    void getSubmatrixAsArray_whenDefaultOrder_returnsValuesInDefaultOrder() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
-        final var rows = randomizer.nextInt(MIN_ROWS + 2, MAX_ROWS + 2);
-        final var columns = randomizer.nextInt(MIN_COLUMNS + 2, MAX_COLUMNS + 2);
+        final var rows = randomizer.nextInt(MIN_ROWS + SUBMATRIX_MARGIN, MAX_ROWS + SUBMATRIX_MARGIN);
+        final var columns = randomizer.nextInt(MIN_COLUMNS + SUBMATRIX_MARGIN, MAX_COLUMNS + SUBMATRIX_MARGIN);
 
         final var topLeftColumn = randomizer.nextInt(MIN_COLUMNS, columns - 1);
         final var topLeftRow = randomizer.nextInt(MIN_ROWS, rows - 1);
@@ -1121,7 +1575,7 @@ class MatrixTest {
             }
         }
 
-        var array = m.getSubmatrixAsArray(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn);
+        final var array = m.getSubmatrixAsArray(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn);
         assertEquals((bottomRightRow - topLeftRow + 1) * (bottomRightColumn - topLeftColumn + 1),
                 array.length);
         var counter = 0;
@@ -1136,29 +1590,47 @@ class MatrixTest {
                 }
             }
         }
-
-        // Force IllegalArgumentException
-        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrixAsArray(rows, topLeftColumn, bottomRightRow,
-                bottomRightColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrixAsArray(topLeftRow, columns, bottomRightRow,
-                bottomRightColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrixAsArray(topLeftRow, topLeftColumn, rows,
-                bottomRightColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrixAsArray(topLeftRow, topLeftColumn,
-                bottomRightRow, columns));
-        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrixAsArray(topLeftRow + 1,
-                topLeftColumn, topLeftRow, topLeftColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrixAsArray(topLeftRow,
-                topLeftColumn + 1, topLeftRow, topLeftColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrixAsArray(topLeftRow + 1,
-                topLeftColumn + 1, topLeftRow, topLeftColumn));
     }
 
+    /**
+     * Checks that corners outside the matrix or in the wrong order throw an illegal argument exception.
+     */
     @Test
-    void testGetSubmatrixAsArrayWithColumnOrder() throws WrongSizeException {
+    void getSubmatrixAsArray_whenInvalidCorners_throwsIllegalArgumentException() throws WrongSizeException {
+        final var region = Region.random();
+        final var rows = region.rows();
+        final var columns = region.columns();
+        final var topLeftRow = region.topLeftRow();
+        final var topLeftColumn = region.topLeftColumn();
+        final var bottomRightRow = region.bottomRightRow();
+        final var bottomRightColumn = region.bottomRightColumn();
+
+        final var m = new Matrix(rows, columns);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> m.getSubmatrixAsArray(rows, topLeftColumn, bottomRightRow, bottomRightColumn));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.getSubmatrixAsArray(topLeftRow, columns, bottomRightRow, bottomRightColumn));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.getSubmatrixAsArray(topLeftRow, topLeftColumn, rows, bottomRightColumn));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.getSubmatrixAsArray(topLeftRow, topLeftColumn, bottomRightRow, columns));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.getSubmatrixAsArray(topLeftRow + 1, topLeftColumn, topLeftRow, topLeftColumn));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.getSubmatrixAsArray(topLeftRow, topLeftColumn + 1, topLeftRow, topLeftColumn));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.getSubmatrixAsArray(topLeftRow + 1, topLeftColumn + 1, topLeftRow, topLeftColumn));
+    }
+
+    /**
+     * Checks that the extracted submatrix array follows column order.
+     */
+    @Test
+    void getSubmatrixAsArray_whenColumnOrder_returnsValuesInColumnOrder() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
-        final var rows = randomizer.nextInt(MIN_ROWS + 2, MAX_ROWS + 2);
-        final var columns = randomizer.nextInt(MIN_COLUMNS + 2, MAX_COLUMNS + 2);
+        final var rows = randomizer.nextInt(MIN_ROWS + SUBMATRIX_MARGIN, MAX_ROWS + SUBMATRIX_MARGIN);
+        final var columns = randomizer.nextInt(MIN_COLUMNS + SUBMATRIX_MARGIN, MAX_COLUMNS + SUBMATRIX_MARGIN);
 
         final var topLeftColumn = randomizer.nextInt(MIN_COLUMNS, columns - 1);
         final var topLeftRow = randomizer.nextInt(MIN_ROWS, rows - 1);
@@ -1175,7 +1647,7 @@ class MatrixTest {
             }
         }
 
-        var array = m.getSubmatrixAsArray(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn,
+        final var array = m.getSubmatrixAsArray(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn,
                 true);
         assertEquals((bottomRightRow - topLeftRow + 1) * (bottomRightColumn - topLeftColumn + 1),
                 array.length);
@@ -1188,29 +1660,48 @@ class MatrixTest {
                 counter++;
             }
         }
-
-        // Force IllegalArgumentException
-        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrixAsArray(rows, topLeftColumn,
-                bottomRightRow, bottomRightColumn, true));
-        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrixAsArray(topLeftRow, columns,
-                bottomRightRow, bottomRightColumn, true));
-        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrixAsArray(topLeftRow, topLeftColumn, rows,
-                bottomRightColumn, true));
-        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrixAsArray(topLeftRow, topLeftColumn,
-                bottomRightRow, columns, true));
-        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrixAsArray(topLeftRow + 1,
-                topLeftColumn, topLeftRow, topLeftColumn, true));
-        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrixAsArray(topLeftRow,
-                topLeftColumn + 1, topLeftRow, topLeftColumn, true));
-        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrixAsArray(topLeftRow + 1,
-                topLeftColumn + 1, topLeftRow, topLeftColumn, true));
     }
 
+    /**
+     * Checks that corners outside the matrix or in the wrong order throw an illegal argument exception.
+     */
     @Test
-    void testGetSubmatrixAsArrayWithRowOrder() throws WrongSizeException {
+    void getSubmatrixAsArray_whenInvalidCornersAndColumnOrder_throwsIllegalArgumentException()
+            throws WrongSizeException {
+        final var region = Region.random();
+        final var rows = region.rows();
+        final var columns = region.columns();
+        final var topLeftRow = region.topLeftRow();
+        final var topLeftColumn = region.topLeftColumn();
+        final var bottomRightRow = region.bottomRightRow();
+        final var bottomRightColumn = region.bottomRightColumn();
+
+        final var m = new Matrix(rows, columns);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> m.getSubmatrixAsArray(rows, topLeftColumn, bottomRightRow, bottomRightColumn, true));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.getSubmatrixAsArray(topLeftRow, columns, bottomRightRow, bottomRightColumn, true));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.getSubmatrixAsArray(topLeftRow, topLeftColumn, rows, bottomRightColumn, true));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.getSubmatrixAsArray(topLeftRow, topLeftColumn, bottomRightRow, columns, true));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.getSubmatrixAsArray(topLeftRow + 1, topLeftColumn, topLeftRow, topLeftColumn, true));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.getSubmatrixAsArray(topLeftRow, topLeftColumn + 1, topLeftRow, topLeftColumn, true));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.getSubmatrixAsArray(topLeftRow + 1, topLeftColumn + 1, topLeftRow, topLeftColumn, true));
+    }
+
+    /**
+     * Checks that the extracted submatrix array follows row order.
+     */
+    @Test
+    void getSubmatrixAsArray_whenRowOrder_returnsValuesInRowOrder() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
-        final var rows = randomizer.nextInt(MIN_ROWS + 2, MAX_ROWS + 2);
-        final var columns = randomizer.nextInt(MIN_COLUMNS + 2, MAX_COLUMNS + 2);
+        final var rows = randomizer.nextInt(MIN_ROWS + SUBMATRIX_MARGIN, MAX_ROWS + SUBMATRIX_MARGIN);
+        final var columns = randomizer.nextInt(MIN_COLUMNS + SUBMATRIX_MARGIN, MAX_COLUMNS + SUBMATRIX_MARGIN);
 
         final var topLeftColumn = randomizer.nextInt(MIN_COLUMNS, columns - 1);
         final var topLeftRow = randomizer.nextInt(MIN_ROWS, rows - 1);
@@ -1227,7 +1718,7 @@ class MatrixTest {
             }
         }
 
-        var array = m.getSubmatrixAsArray(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn,
+        final var array = m.getSubmatrixAsArray(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn,
                 false);
         assertEquals( (bottomRightRow - topLeftRow + 1) * (bottomRightColumn - topLeftColumn + 1),
                 array.length);
@@ -1240,29 +1731,47 @@ class MatrixTest {
                 counter++;
             }
         }
-
-        // Force IllegalArgumentException
-        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrixAsArray(rows, topLeftColumn,
-                bottomRightRow, bottomRightColumn, false));
-        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrixAsArray(topLeftRow, columns,
-                bottomRightRow, bottomRightColumn, false));
-        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrixAsArray(topLeftRow, topLeftColumn, rows,
-                bottomRightColumn, false));
-        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrixAsArray(topLeftRow, topLeftColumn,
-                bottomRightRow, columns, false));
-        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrixAsArray(topLeftRow + 1,
-                topLeftColumn, topLeftRow, topLeftColumn, false));
-        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrixAsArray(topLeftRow,
-                topLeftColumn + 1, topLeftRow, topLeftColumn, false));
-        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrixAsArray(topLeftRow + 1,
-                topLeftColumn + 1, topLeftRow, topLeftColumn, false));
     }
 
+    /**
+     * Checks that corners outside the matrix or in the wrong order throw an illegal argument exception.
+     */
     @Test
-    void testSetSubmatrix() throws WrongSizeException {
+    void getSubmatrixAsArray_whenInvalidCornersAndRowOrder_throwsIllegalArgumentException() throws WrongSizeException {
+        final var region = Region.random();
+        final var rows = region.rows();
+        final var columns = region.columns();
+        final var topLeftRow = region.topLeftRow();
+        final var topLeftColumn = region.topLeftColumn();
+        final var bottomRightRow = region.bottomRightRow();
+        final var bottomRightColumn = region.bottomRightColumn();
+
+        final var m = new Matrix(rows, columns);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> m.getSubmatrixAsArray(rows, topLeftColumn, bottomRightRow, bottomRightColumn, false));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.getSubmatrixAsArray(topLeftRow, columns, bottomRightRow, bottomRightColumn, false));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.getSubmatrixAsArray(topLeftRow, topLeftColumn, rows, bottomRightColumn, false));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.getSubmatrixAsArray(topLeftRow, topLeftColumn, bottomRightRow, columns, false));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.getSubmatrixAsArray(topLeftRow + 1, topLeftColumn, topLeftRow, topLeftColumn, false));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.getSubmatrixAsArray(topLeftRow, topLeftColumn + 1, topLeftRow, topLeftColumn, false));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.getSubmatrixAsArray(topLeftRow + 1, topLeftColumn + 1, topLeftRow, topLeftColumn, false));
+    }
+
+    /**
+     * Checks that a submatrix is copied into the region defined by the corners.
+     */
+    @Test
+    void setSubmatrix_whenSubmatrix_setsValuesInRegion() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
-        final var rows = randomizer.nextInt(MIN_ROWS + 2, MAX_ROWS + 2);
-        final var columns = randomizer.nextInt(MIN_COLUMNS + 2, MAX_COLUMNS + 2);
+        final var rows = randomizer.nextInt(MIN_ROWS + SUBMATRIX_MARGIN, MAX_ROWS + SUBMATRIX_MARGIN);
+        final var columns = randomizer.nextInt(MIN_COLUMNS + SUBMATRIX_MARGIN, MAX_COLUMNS + SUBMATRIX_MARGIN);
 
         final var topLeftColumn = randomizer.nextInt(MIN_COLUMNS, columns - 1);
         final var topLeftRow = randomizer.nextInt(MIN_ROWS, rows - 1);
@@ -1293,47 +1802,67 @@ class MatrixTest {
                         m.getElementAt(i + topLeftRow, j + topLeftColumn), 0.0);
             }
         }
-
-        // Force IllegalArgumentException
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(-topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, submatrix));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(rows, topLeftColumn, bottomRightRow,
-                bottomRightColumn, submatrix));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, -topLeftColumn, bottomRightRow,
-                bottomRightColumn, submatrix));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, columns, bottomRightRow,
-                bottomRightColumn, submatrix));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, -bottomRightRow,
-                bottomRightColumn, submatrix));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, rows,
-                bottomRightColumn, submatrix));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                -bottomRightColumn, submatrix));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                columns, submatrix));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(bottomRightRow + 1, topLeftColumn,
-                topLeftRow, bottomRightColumn, submatrix));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow,
-                bottomRightColumn + 1, bottomRightRow, topLeftColumn, submatrix));
-
-        final var wrong = new Matrix(submatrixRows + 1, submatrixColumns);
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, wrong));
-
-        final var wrong2 = new Matrix(submatrixRows, submatrixColumns + 1);
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, wrong2));
-
-        final var wrong3 = new Matrix(submatrixRows + 1, submatrixColumns + 1);
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, wrong3));
     }
 
+    /**
+     * Checks that invalid corners or a submatrix of the wrong size throw an illegal argument exception.
+     */
     @Test
-    void testSetSubmatrix2() throws WrongSizeException {
+    void setSubmatrix_whenInvalidCornersOrSubmatrixSize_throwsIllegalArgumentException() throws WrongSizeException {
+        final var region = Region.random();
+        final var rows = region.rows();
+        final var columns = region.columns();
+        final var topLeftRow = region.topLeftRow();
+        final var topLeftColumn = region.topLeftColumn();
+        final var bottomRightRow = region.bottomRightRow();
+        final var bottomRightColumn = region.bottomRightColumn();
+
+        final var m = new Matrix(rows, columns);
+
+        final var submatrix = new Matrix(region.submatrixRows(), region.submatrixColumns());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(-topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, submatrix));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(rows, topLeftColumn, bottomRightRow, bottomRightColumn, submatrix));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, -topLeftColumn, bottomRightRow, bottomRightColumn, submatrix));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, columns, bottomRightRow, bottomRightColumn, submatrix));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, -bottomRightRow, bottomRightColumn, submatrix));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, rows, bottomRightColumn, submatrix));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, -bottomRightColumn, submatrix));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, columns, submatrix));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(bottomRightRow + 1, topLeftColumn, topLeftRow, bottomRightColumn, submatrix));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, bottomRightColumn + 1, bottomRightRow, topLeftColumn, submatrix));
+
+        final var wrong = new Matrix(region.submatrixRows() + 1, region.submatrixColumns());
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, wrong));
+
+        final var wrong2 = new Matrix(region.submatrixRows(), region.submatrixColumns() + 1);
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, wrong2));
+
+        final var wrong3 = new Matrix(region.submatrixRows() + 1, region.submatrixColumns() + 1);
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, wrong3));
+    }
+
+    /**
+     * Checks that the region of a source matrix defined by its own corners is copied into the region of this matrix.
+     */
+    @Test
+    void setSubmatrix_whenSubmatrixCorners_setsValuesInRegion() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
-        final var rows = randomizer.nextInt(MIN_ROWS + 2, MAX_ROWS + 2);
-        final var columns = randomizer.nextInt(MIN_COLUMNS + 2, MAX_COLUMNS + 2);
+        final var rows = randomizer.nextInt(MIN_ROWS + SUBMATRIX_MARGIN, MAX_ROWS + SUBMATRIX_MARGIN);
+        final var columns = randomizer.nextInt(MIN_COLUMNS + SUBMATRIX_MARGIN, MAX_COLUMNS + SUBMATRIX_MARGIN);
 
         final var topLeftColumn = randomizer.nextInt(MIN_COLUMNS, columns - 1);
         final var topLeftRow = randomizer.nextInt(MIN_ROWS, rows - 1);
@@ -1362,68 +1891,99 @@ class MatrixTest {
                 assertEquals(submatrix.getElementAt(i, j), m.getElementAt(i, j), 0.0);
             }
         }
-
-        // Force IllegalArgumentException
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(-topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, submatrix, topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(rows, topLeftColumn, bottomRightRow,
-                bottomRightColumn, submatrix, topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, -topLeftColumn, bottomRightRow,
-                bottomRightColumn, submatrix, topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, columns, bottomRightRow,
-                bottomRightColumn, submatrix, topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, -bottomRightRow,
-                bottomRightColumn, submatrix, topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, rows,
-                bottomRightColumn, submatrix, topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                -bottomRightColumn, submatrix, topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                columns, submatrix, topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(bottomRightRow + 1, topLeftColumn,
-                topLeftRow, bottomRightColumn, submatrix, topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow,
-                bottomRightColumn + 1, bottomRightRow, topLeftColumn, submatrix, topLeftRow, topLeftColumn,
-                bottomRightRow, bottomRightColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, submatrix, -topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, submatrix, rows, topLeftColumn, bottomRightRow, bottomRightColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, submatrix, topLeftRow, -topLeftColumn, bottomRightRow, bottomRightColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, submatrix, topLeftRow, columns, bottomRightRow, bottomRightColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, submatrix, topLeftRow, topLeftColumn, -bottomRightRow, bottomRightColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, submatrix, topLeftRow, topLeftColumn, rows, bottomRightColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, submatrix, topLeftRow, topLeftColumn, bottomRightRow, -bottomRightColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, submatrix, topLeftRow, topLeftColumn, bottomRightRow, columns));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(bottomRightRow + 1, topLeftColumn,
-                topLeftRow, bottomRightColumn, submatrix, topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow,
-                bottomRightColumn + 1, bottomRightRow, topLeftColumn, submatrix, topLeftRow, topLeftColumn,
-                bottomRightRow, bottomRightColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, m, topLeftRow, topLeftColumn, bottomRightRow + 1,
-                bottomRightColumn));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, m, topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn + 1));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, m, topLeftRow, topLeftColumn, bottomRightRow + 1,
-                bottomRightColumn + 1));
     }
 
+    /**
+     * Checks that invalid destination corners, invalid source corners or oversized source regions throw an illegal
+     * argument exception.
+     */
     @Test
-    void testSetSubmatrixWithValue() throws WrongSizeException {
+    void setSubmatrix_whenInvalidCornersOrSourceCorners_throwsIllegalArgumentException() throws WrongSizeException {
+        final var region = Region.random();
+        final var rows = region.rows();
+        final var columns = region.columns();
+        final var topLeftRow = region.topLeftRow();
+        final var topLeftColumn = region.topLeftColumn();
+        final var bottomRightRow = region.bottomRightRow();
+        final var bottomRightColumn = region.bottomRightColumn();
+
+        final var m = new Matrix(rows, columns);
+
+        final var submatrix = new Matrix(rows, columns);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(-topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, submatrix,
+                        topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(rows, topLeftColumn, bottomRightRow, bottomRightColumn, submatrix, topLeftRow,
+                        topLeftColumn, bottomRightRow, bottomRightColumn));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, -topLeftColumn, bottomRightRow, bottomRightColumn, submatrix,
+                        topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, columns, bottomRightRow, bottomRightColumn, submatrix, topLeftRow,
+                        topLeftColumn, bottomRightRow, bottomRightColumn));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, -bottomRightRow, bottomRightColumn, submatrix,
+                        topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, rows, bottomRightColumn, submatrix, topLeftRow,
+                        topLeftColumn, bottomRightRow, bottomRightColumn));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, -bottomRightColumn, submatrix,
+                        topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, columns, submatrix, topLeftRow,
+                        topLeftColumn, bottomRightRow, bottomRightColumn));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(bottomRightRow + 1, topLeftColumn, topLeftRow, bottomRightColumn, submatrix,
+                        topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, bottomRightColumn + 1, bottomRightRow, topLeftColumn, submatrix,
+                        topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, submatrix,
+                        -topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, submatrix, rows,
+                        topLeftColumn, bottomRightRow, bottomRightColumn));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, submatrix,
+                        topLeftRow, -topLeftColumn, bottomRightRow, bottomRightColumn));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, submatrix,
+                        topLeftRow, columns, bottomRightRow, bottomRightColumn));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, submatrix,
+                        topLeftRow, topLeftColumn, -bottomRightRow, bottomRightColumn));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, submatrix,
+                        topLeftRow, topLeftColumn, rows, bottomRightColumn));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, submatrix,
+                        topLeftRow, topLeftColumn, bottomRightRow, -bottomRightColumn));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, submatrix,
+                        topLeftRow, topLeftColumn, bottomRightRow, columns));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, m, topLeftRow,
+                        topLeftColumn, bottomRightRow + 1, bottomRightColumn));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, m, topLeftRow,
+                        topLeftColumn, bottomRightRow, bottomRightColumn + 1));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, m, topLeftRow,
+                        topLeftColumn, bottomRightRow + 1, bottomRightColumn + 1));
+    }
+
+    /**
+     * Checks that only the elements inside the region are set to the provided value.
+     */
+    @Test
+    void setSubmatrix_whenValue_setsValueInRegion() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
-        final var rows = randomizer.nextInt(MIN_ROWS + 2, MAX_ROWS + 2);
-        final var columns = randomizer.nextInt(MIN_COLUMNS + 2, MAX_COLUMNS + 2);
+        final var rows = randomizer.nextInt(MIN_ROWS + SUBMATRIX_MARGIN, MAX_ROWS + SUBMATRIX_MARGIN);
+        final var columns = randomizer.nextInt(MIN_COLUMNS + SUBMATRIX_MARGIN, MAX_COLUMNS + SUBMATRIX_MARGIN);
 
         final var topLeftColumn = randomizer.nextInt(MIN_COLUMNS, columns - 1);
         final var topLeftRow = randomizer.nextInt(MIN_ROWS, rows - 1);
@@ -1455,35 +2015,55 @@ class MatrixTest {
                 }
             }
         }
-
-        // Force IllegalArgumentException
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(-topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, value));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(rows, topLeftColumn, bottomRightRow,
-                bottomRightColumn, value));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, -topLeftColumn, bottomRightRow,
-                bottomRightColumn, value));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, columns, bottomRightRow,
-                bottomRightColumn, value));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, -bottomRightRow,
-                bottomRightColumn, value));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, rows,
-                bottomRightColumn, value));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                -bottomRightColumn, value));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                columns, value));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(bottomRightRow + 1, topLeftColumn,
-                topLeftRow, bottomRightColumn, value));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow,
-                bottomRightColumn + 1, bottomRightRow, topLeftColumn, value));
     }
 
+    /**
+     * Checks that invalid corners throw an illegal argument exception when setting a value.
+     */
     @Test
-    void testSetSubmatrixWithArray() throws WrongSizeException {
+    void setSubmatrix_whenValueAndInvalidCorners_throwsIllegalArgumentException() throws WrongSizeException {
+        final var region = Region.random();
+        final var rows = region.rows();
+        final var columns = region.columns();
+        final var topLeftRow = region.topLeftRow();
+        final var topLeftColumn = region.topLeftColumn();
+        final var bottomRightRow = region.bottomRightRow();
+        final var bottomRightColumn = region.bottomRightColumn();
+
+        final var value = new UniformRandomizer().nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+
+        final var m = new Matrix(rows, columns);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(-topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, value));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(rows, topLeftColumn, bottomRightRow, bottomRightColumn, value));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, -topLeftColumn, bottomRightRow, bottomRightColumn, value));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, columns, bottomRightRow, bottomRightColumn, value));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, -bottomRightRow, bottomRightColumn, value));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, rows, bottomRightColumn, value));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, -bottomRightColumn, value));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, columns, value));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(bottomRightRow + 1, topLeftColumn, topLeftRow, bottomRightColumn, value));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, bottomRightColumn + 1, bottomRightRow, topLeftColumn, value));
+    }
+
+    /**
+     * Checks that an array is copied into the region following the default order.
+     */
+    @Test
+    void setSubmatrix_whenArray_setsValuesInDefaultOrder() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
-        final var rows = randomizer.nextInt(MIN_ROWS + 2, MAX_ROWS + 2);
-        final var columns = randomizer.nextInt(MIN_COLUMNS + 2, MAX_COLUMNS + 2);
+        final var rows = randomizer.nextInt(MIN_ROWS + SUBMATRIX_MARGIN, MAX_ROWS + SUBMATRIX_MARGIN);
+        final var columns = randomizer.nextInt(MIN_COLUMNS + SUBMATRIX_MARGIN, MAX_COLUMNS + SUBMATRIX_MARGIN);
 
         final var topLeftColumn = randomizer.nextInt(MIN_COLUMNS, columns - 1);
         final var topLeftRow = randomizer.nextInt(MIN_ROWS, rows - 1);
@@ -1518,39 +2098,60 @@ class MatrixTest {
                 }
             }
         }
-
-        // Force IllegalArgumentException
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(-topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, array));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(rows, topLeftColumn, bottomRightRow,
-                bottomRightColumn, array));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, -topLeftColumn, bottomRightRow,
-                bottomRightColumn, array));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, columns, bottomRightRow,
-                bottomRightColumn, array));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, -bottomRightRow,
-                bottomRightColumn, array));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, rows,
-                bottomRightColumn, array));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                -bottomRightColumn, array));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                columns, array));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(bottomRightRow + 1, topLeftColumn,
-                topLeftRow, bottomRightColumn, array));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow,
-                bottomRightColumn + 1, bottomRightRow, topLeftColumn, array));
-
-        final var wrong = new double[length + 1];
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, wrong));
     }
 
+    /**
+     * Checks that invalid corners or an array with the wrong length throw an illegal argument exception.
+     */
     @Test
-    void testSetSubmatrixWithArrayColumnOrder() throws WrongSizeException {
+    void setSubmatrix_whenArrayInvalidCornersOrLength_throwsIllegalArgumentException() throws WrongSizeException {
+        final var region = Region.random();
+        final var rows = region.rows();
+        final var columns = region.columns();
+        final var topLeftRow = region.topLeftRow();
+        final var topLeftColumn = region.topLeftColumn();
+        final var bottomRightRow = region.bottomRightRow();
+        final var bottomRightColumn = region.bottomRightColumn();
+
+        final var length = region.submatrixRows() * region.submatrixColumns();
+        final var array = new double[length];
+
+        final var m = new Matrix(rows, columns);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(-topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, array));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(rows, topLeftColumn, bottomRightRow, bottomRightColumn, array));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, -topLeftColumn, bottomRightRow, bottomRightColumn, array));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, columns, bottomRightRow, bottomRightColumn, array));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, -bottomRightRow, bottomRightColumn, array));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, rows, bottomRightColumn, array));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, -bottomRightColumn, array));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, columns, array));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(bottomRightRow + 1, topLeftColumn, topLeftRow, bottomRightColumn, array));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, bottomRightColumn + 1, bottomRightRow, topLeftColumn, array));
+
+        final var wrong = new double[length + 1];
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, wrong));
+    }
+
+    /**
+     * Checks that an array is copied into the region following column order.
+     */
+    @Test
+    void setSubmatrix_whenArrayAndColumnOrder_setsValuesInColumnOrder() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
-        final var rows = randomizer.nextInt(MIN_ROWS + 2, MAX_ROWS + 2);
-        final var columns = randomizer.nextInt(MIN_COLUMNS + 2, MAX_COLUMNS + 2);
+        final var rows = randomizer.nextInt(MIN_ROWS + SUBMATRIX_MARGIN, MAX_ROWS + SUBMATRIX_MARGIN);
+        final var columns = randomizer.nextInt(MIN_COLUMNS + SUBMATRIX_MARGIN, MAX_COLUMNS + SUBMATRIX_MARGIN);
 
         final var topLeftColumn = randomizer.nextInt(MIN_COLUMNS, columns - 1);
         final var topLeftRow = randomizer.nextInt(MIN_ROWS, rows - 1);
@@ -1581,39 +2182,61 @@ class MatrixTest {
                 counter++;
             }
         }
-
-        // Force IllegalArgumentException
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(-topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, array, true));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(rows, topLeftColumn, bottomRightRow,
-                bottomRightColumn, array, true));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, -topLeftColumn, bottomRightRow,
-                bottomRightColumn, array, true));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, columns, bottomRightRow,
-                bottomRightColumn, array, true));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, -bottomRightRow,
-                bottomRightColumn, array, true));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, rows,
-                bottomRightColumn, array, true));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                -bottomRightColumn, array, true));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                columns, array, true));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(bottomRightRow + 1, topLeftColumn,
-                topLeftRow, bottomRightColumn, array, true));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow,
-                bottomRightColumn + 1, bottomRightRow, topLeftColumn, array, true));
-
-        final var wrong = new double[length + 1];
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, wrong, true));
     }
 
+    /**
+     * Checks that invalid corners or an array with the wrong length throw an illegal argument exception.
+     */
     @Test
-    void testSetSubmatrixWithArrayRowOrder() throws WrongSizeException {
+    void setSubmatrix_whenArrayInvalidCornersOrLengthAndColumnOrder_throwsIllegalArgumentException()
+            throws WrongSizeException {
+        final var region = Region.random();
+        final var rows = region.rows();
+        final var columns = region.columns();
+        final var topLeftRow = region.topLeftRow();
+        final var topLeftColumn = region.topLeftColumn();
+        final var bottomRightRow = region.bottomRightRow();
+        final var bottomRightColumn = region.bottomRightColumn();
+
+        final var length = region.submatrixRows() * region.submatrixColumns();
+        final var array = new double[length];
+
+        final var m = new Matrix(rows, columns);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(-topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, array, true));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(rows, topLeftColumn, bottomRightRow, bottomRightColumn, array, true));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, -topLeftColumn, bottomRightRow, bottomRightColumn, array, true));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, columns, bottomRightRow, bottomRightColumn, array, true));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, -bottomRightRow, bottomRightColumn, array, true));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, rows, bottomRightColumn, array, true));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, -bottomRightColumn, array, true));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, columns, array, true));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(bottomRightRow + 1, topLeftColumn, topLeftRow, bottomRightColumn, array, true));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, bottomRightColumn + 1, bottomRightRow, topLeftColumn, array, true));
+
+        final var wrong = new double[length + 1];
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, wrong, true));
+    }
+
+    /**
+     * Checks that an array is copied into the region following row order.
+     */
+    @Test
+    void setSubmatrix_whenArrayAndRowOrder_setsValuesInRowOrder() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
-        final var rows = randomizer.nextInt(MIN_ROWS + 2, MAX_ROWS + 2);
-        final var columns = randomizer.nextInt(MIN_COLUMNS + 2, MAX_COLUMNS + 2);
+        final var rows = randomizer.nextInt(MIN_ROWS + SUBMATRIX_MARGIN, MAX_ROWS + SUBMATRIX_MARGIN);
+        final var columns = randomizer.nextInt(MIN_COLUMNS + SUBMATRIX_MARGIN, MAX_COLUMNS + SUBMATRIX_MARGIN);
 
         final var topLeftColumn = randomizer.nextInt(MIN_COLUMNS, columns - 1);
         final var topLeftRow = randomizer.nextInt(MIN_ROWS, rows - 1);
@@ -1644,39 +2267,61 @@ class MatrixTest {
                 counter++;
             }
         }
-
-        // Force IllegalArgumentException
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(-topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, array, false));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(rows, topLeftColumn, bottomRightRow,
-                bottomRightColumn, array, false));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, -topLeftColumn, bottomRightRow,
-                bottomRightColumn, array, false));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, columns, bottomRightRow,
-                bottomRightColumn, array, false));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, -bottomRightRow,
-                bottomRightColumn, array, false));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, rows,
-                bottomRightColumn, array, false));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                -bottomRightColumn, array, false));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                columns, array, false));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(bottomRightRow + 1, topLeftColumn,
-                topLeftRow, bottomRightColumn, array, false));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow,
-                bottomRightColumn + 1, bottomRightRow, topLeftColumn, array, false));
-
-        final var wrong = new double[length + 1];
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, wrong, false));
     }
 
+    /**
+     * Checks that invalid corners or an array with the wrong length throw an illegal argument exception.
+     */
     @Test
-    void testSetSubmatrixWithArray2() throws WrongSizeException {
+    void setSubmatrix_whenArrayInvalidCornersOrLengthAndRowOrder_throwsIllegalArgumentException()
+            throws WrongSizeException {
+        final var region = Region.random();
+        final var rows = region.rows();
+        final var columns = region.columns();
+        final var topLeftRow = region.topLeftRow();
+        final var topLeftColumn = region.topLeftColumn();
+        final var bottomRightRow = region.bottomRightRow();
+        final var bottomRightColumn = region.bottomRightColumn();
+
+        final var length = region.submatrixRows() * region.submatrixColumns();
+        final var array = new double[length];
+
+        final var m = new Matrix(rows, columns);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(-topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, array, false));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(rows, topLeftColumn, bottomRightRow, bottomRightColumn, array, false));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, -topLeftColumn, bottomRightRow, bottomRightColumn, array, false));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, columns, bottomRightRow, bottomRightColumn, array, false));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, -bottomRightRow, bottomRightColumn, array, false));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, rows, bottomRightColumn, array, false));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, -bottomRightColumn, array, false));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, columns, array, false));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(bottomRightRow + 1, topLeftColumn, topLeftRow, bottomRightColumn, array, false));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, bottomRightColumn + 1, bottomRightRow, topLeftColumn, array, false));
+
+        final var wrong = new double[length + 1];
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, wrong, false));
+    }
+
+    /**
+     * Checks that a range of an array is copied into the region following the default order.
+     */
+    @Test
+    void setSubmatrix_whenArrayRange_setsValuesInDefaultOrder() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
-        final var rows = randomizer.nextInt(MIN_ROWS + 2, MAX_ROWS + 2);
-        final var columns = randomizer.nextInt(MIN_COLUMNS + 2, MAX_COLUMNS + 2);
+        final var rows = randomizer.nextInt(MIN_ROWS + SUBMATRIX_MARGIN, MAX_ROWS + SUBMATRIX_MARGIN);
+        final var columns = randomizer.nextInt(MIN_COLUMNS + SUBMATRIX_MARGIN, MAX_COLUMNS + SUBMATRIX_MARGIN);
 
         final var topLeftColumn = randomizer.nextInt(MIN_COLUMNS, columns - 1);
         final var topLeftRow = randomizer.nextInt(MIN_ROWS, rows - 1);
@@ -1694,7 +2339,7 @@ class MatrixTest {
         final var array = new double[length + offset];
 
         // fill array with random values
-        for (int i = 0; i < length; i++) {
+        for (var i = 0; i < length; i++) {
             array[i + offset] = randomizer.nextDouble(MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         }
 
@@ -1714,38 +2359,70 @@ class MatrixTest {
                 }
             }
         }
-
-        // Force IllegalArgumentException
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(-topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, array, offset, offset + length - 1));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(rows, topLeftColumn, bottomRightRow,
-                bottomRightColumn, array, offset, offset + length - 1));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, -topLeftColumn, bottomRightRow,
-                bottomRightColumn, array, offset, offset + length - 1));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, columns, bottomRightRow,
-                bottomRightColumn, array, offset, offset + length - 1));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, -bottomRightRow,
-                bottomRightColumn, array, offset, offset + length - 1));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, rows,
-                bottomRightColumn, array, offset, offset + length - 1));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                -bottomRightColumn, array, offset, offset + length - 1));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                columns, array, offset, offset + length - 1));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(bottomRightRow + 1, topLeftColumn,
-                topLeftRow, bottomRightColumn, array, offset, offset + length - 1));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow,
-                bottomRightColumn + 1, bottomRightRow, topLeftColumn, array, offset,
-                offset + length - 1));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, array, offset, offset + length));
     }
 
+    /**
+     * Checks that invalid corners or an array range ending out of the region throw an illegal argument exception.
+     */
     @Test
-    void testSetSubmatrixWithArrayColumnOrder2() throws WrongSizeException {
+    void setSubmatrix_whenArrayRangeInvalidCornersOrEnd_throwsIllegalArgumentException() throws WrongSizeException {
+        final var region = Region.random();
+        final var rows = region.rows();
+        final var columns = region.columns();
+        final var topLeftRow = region.topLeftRow();
+        final var topLeftColumn = region.topLeftColumn();
+        final var bottomRightRow = region.bottomRightRow();
+        final var bottomRightColumn = region.bottomRightColumn();
+
+        final var offset = new UniformRandomizer().nextInt(MIN_ROWS, MAX_ROWS);
+        final var length = region.submatrixRows() * region.submatrixColumns();
+        final var array = new double[length + offset];
+
+        final var m = new Matrix(rows, columns);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(-topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, array, offset,
+                        offset + length - 1));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(rows, topLeftColumn, bottomRightRow, bottomRightColumn, array, offset,
+                        offset + length - 1));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, -topLeftColumn, bottomRightRow, bottomRightColumn, array, offset,
+                        offset + length - 1));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, columns, bottomRightRow, bottomRightColumn, array, offset,
+                        offset + length - 1));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, -bottomRightRow, bottomRightColumn, array, offset,
+                        offset + length - 1));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, rows, bottomRightColumn, array, offset,
+                        offset + length - 1));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, -bottomRightColumn, array, offset,
+                        offset + length - 1));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, columns, array, offset,
+                        offset + length - 1));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(bottomRightRow + 1, topLeftColumn, topLeftRow, bottomRightColumn, array, offset,
+                        offset + length - 1));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, bottomRightColumn + 1, bottomRightRow, topLeftColumn, array, offset,
+                        offset + length - 1));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, array, offset,
+                        offset + length));
+    }
+
+    /**
+     * Checks that a range of an array is copied into the region following column order.
+     */
+    @Test
+    void setSubmatrix_whenArrayRangeAndColumnOrder_setsValuesInColumnOrder() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
-        final var rows = randomizer.nextInt(MIN_ROWS + 2, MAX_ROWS + 2);
-        final var columns = randomizer.nextInt(MIN_COLUMNS + 2, MAX_COLUMNS + 2);
+        final var rows = randomizer.nextInt(MIN_ROWS + SUBMATRIX_MARGIN, MAX_ROWS + SUBMATRIX_MARGIN);
+        final var columns = randomizer.nextInt(MIN_COLUMNS + SUBMATRIX_MARGIN, MAX_COLUMNS + SUBMATRIX_MARGIN);
 
         final var topLeftColumn = randomizer.nextInt(MIN_COLUMNS, columns - 1);
         final var topLeftRow = randomizer.nextInt(MIN_ROWS, rows - 1);
@@ -1779,38 +2456,71 @@ class MatrixTest {
                 counter++;
             }
         }
-
-        // Force IllegalArgumentException
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(-topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, array, offset, offset + length - 1, true));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(rows, topLeftColumn, bottomRightRow,
-                bottomRightColumn, array, offset, offset + length - 1, true));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, -topLeftColumn, bottomRightRow,
-                bottomRightColumn, array, offset, offset + length - 1, true));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, columns, bottomRightRow,
-                bottomRightColumn, array, offset, offset + length - 1, true));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, -bottomRightRow,
-                bottomRightColumn, array, offset, offset + length - 1, true));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, rows,
-                bottomRightColumn, array, offset, offset + length - 1, true));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                -bottomRightColumn, array, offset, offset + length - 1, true));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                columns, array, offset, offset + length - 1, true));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(bottomRightRow + 1, topLeftColumn,
-                topLeftRow, bottomRightColumn, array, offset, offset + length - 1, true));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow,
-                bottomRightColumn + 1, bottomRightRow, topLeftColumn, array, offset,
-                offset + length - 1, true));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, array, offset, offset + length, true));
     }
 
+    /**
+     * Checks that invalid corners or an array range ending out of the region throw an illegal argument exception.
+     */
     @Test
-    void testSetSubmatrixWithArrayRowOrder2() throws WrongSizeException {
+    void setSubmatrix_whenArrayRangeInvalidCornersOrEndAndColumnOrder_throwsIllegalArgumentException()
+            throws WrongSizeException {
+        final var region = Region.random();
+        final var rows = region.rows();
+        final var columns = region.columns();
+        final var topLeftRow = region.topLeftRow();
+        final var topLeftColumn = region.topLeftColumn();
+        final var bottomRightRow = region.bottomRightRow();
+        final var bottomRightColumn = region.bottomRightColumn();
+
+        final var offset = new UniformRandomizer().nextInt(MIN_ROWS, MAX_ROWS);
+        final var length = region.submatrixRows() * region.submatrixColumns();
+        final var array = new double[length + offset];
+
+        final var m = new Matrix(rows, columns);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(-topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, array, offset,
+                        offset + length - 1, true));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(rows, topLeftColumn, bottomRightRow, bottomRightColumn, array, offset,
+                        offset + length - 1, true));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, -topLeftColumn, bottomRightRow, bottomRightColumn, array, offset,
+                        offset + length - 1, true));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, columns, bottomRightRow, bottomRightColumn, array, offset,
+                        offset + length - 1, true));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, -bottomRightRow, bottomRightColumn, array, offset,
+                        offset + length - 1, true));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, rows, bottomRightColumn, array, offset,
+                        offset + length - 1, true));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, -bottomRightColumn, array, offset,
+                        offset + length - 1, true));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, columns, array, offset,
+                        offset + length - 1, true));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(bottomRightRow + 1, topLeftColumn, topLeftRow, bottomRightColumn, array, offset,
+                        offset + length - 1, true));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, bottomRightColumn + 1, bottomRightRow, topLeftColumn, array, offset,
+                        offset + length - 1, true));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, array, offset,
+                        offset + length, true));
+    }
+
+    /**
+     * Checks that a range of an array is copied into the region following row order.
+     */
+    @Test
+    void setSubmatrix_whenArrayRangeAndRowOrder_setsValuesInRowOrder() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
-        final var rows = randomizer.nextInt(MIN_ROWS + 2, MAX_ROWS + 2);
-        final var columns = randomizer.nextInt(MIN_COLUMNS + 2, MAX_COLUMNS + 2);
+        final var rows = randomizer.nextInt(MIN_ROWS + SUBMATRIX_MARGIN, MAX_ROWS + SUBMATRIX_MARGIN);
+        final var columns = randomizer.nextInt(MIN_COLUMNS + SUBMATRIX_MARGIN, MAX_COLUMNS + SUBMATRIX_MARGIN);
 
         final var topLeftColumn = randomizer.nextInt(MIN_COLUMNS, columns - 1);
         final var topLeftRow = randomizer.nextInt(MIN_ROWS, rows - 1);
@@ -1844,35 +2554,68 @@ class MatrixTest {
                 counter++;
             }
         }
-
-        // Force IllegalArgumentException
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(-topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, array, offset, offset + length - 1, false));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(rows, topLeftColumn, bottomRightRow,
-                bottomRightColumn, array, offset, offset + length - 1, false));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, -topLeftColumn, bottomRightRow,
-                bottomRightColumn, array, offset, offset + length - 1, false));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, columns, bottomRightRow,
-                bottomRightColumn, array, offset, offset + length - 1, false));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, -bottomRightRow,
-                bottomRightColumn, array, offset, offset + length - 1, false));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, rows,
-                bottomRightColumn, array, offset, offset + length - 1, false));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                -bottomRightColumn, array, offset, offset + length - 1, false));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                columns, array, offset, offset + length - 1, false));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(bottomRightRow + 1, topLeftColumn,
-                topLeftRow, bottomRightColumn, array, offset, offset + length - 1, false));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow,
-                bottomRightColumn + 1, bottomRightRow, topLeftColumn, array, offset,
-                offset + length - 1, false));
-        assertThrows(IllegalArgumentException.class, () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow,
-                bottomRightColumn, array, offset, offset + length, false));
     }
 
+    /**
+     * Checks that invalid corners or an array range ending out of the region throw an illegal argument exception.
+     */
     @Test
-    void testIdentity() throws WrongSizeException {
+    void setSubmatrix_whenArrayRangeInvalidCornersOrEndAndRowOrder_throwsIllegalArgumentException()
+            throws WrongSizeException {
+        final var region = Region.random();
+        final var rows = region.rows();
+        final var columns = region.columns();
+        final var topLeftRow = region.topLeftRow();
+        final var topLeftColumn = region.topLeftColumn();
+        final var bottomRightRow = region.bottomRightRow();
+        final var bottomRightColumn = region.bottomRightColumn();
+
+        final var offset = new UniformRandomizer().nextInt(MIN_ROWS, MAX_ROWS);
+        final var length = region.submatrixRows() * region.submatrixColumns();
+        final var array = new double[length + offset];
+
+        final var m = new Matrix(rows, columns);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(-topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, array, offset,
+                        offset + length - 1, false));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(rows, topLeftColumn, bottomRightRow, bottomRightColumn, array, offset,
+                        offset + length - 1, false));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, -topLeftColumn, bottomRightRow, bottomRightColumn, array, offset,
+                        offset + length - 1, false));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, columns, bottomRightRow, bottomRightColumn, array, offset,
+                        offset + length - 1, false));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, -bottomRightRow, bottomRightColumn, array, offset,
+                        offset + length - 1, false));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, rows, bottomRightColumn, array, offset,
+                        offset + length - 1, false));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, -bottomRightColumn, array, offset,
+                        offset + length - 1, false));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, columns, array, offset,
+                        offset + length - 1, false));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(bottomRightRow + 1, topLeftColumn, topLeftRow, bottomRightColumn, array, offset,
+                        offset + length - 1, false));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, bottomRightColumn + 1, bottomRightRow, topLeftColumn, array, offset,
+                        offset + length - 1, false));
+        assertThrows(IllegalArgumentException.class,
+                () -> m.setSubmatrix(topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn, array, offset,
+                        offset + length, false));
+    }
+
+    /**
+     * Checks that the identity matrix has ones in its diagonal and zeros elsewhere.
+     */
+    @Test
+    void identity_whenValidSize_returnsIdentityMatrix() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -1892,15 +2635,27 @@ class MatrixTest {
                 }
             }
         }
+    }
 
-        // force WrongSizeException
+    /**
+     * Checks that creating an identity matrix with zero rows or columns throws a wrong size exception.
+     */
+    @Test
+    void identity_whenZeroRowsOrColumns_throwsWrongSizeException() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
+
         assertThrows(WrongSizeException.class, () -> Matrix.identity(0, columns));
         assertThrows(WrongSizeException.class, () -> Matrix.identity(rows, 0));
         assertThrows(WrongSizeException.class, () -> Matrix.identity(0, 0));
     }
 
+    /**
+     * Checks that filled values are within the range and have the mean and variance of a uniform distribution.
+     */
     @Test
-    void testFillWithUniformRandomValues() throws WrongSizeException {
+    void fillWithUniformRandomValues_whenRange_fillsWithUniformDistribution() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -1936,26 +2691,20 @@ class MatrixTest {
                 estimatedMeanValue * estimatedMeanValue) / ((double) numSamples - 1.0);
 
         // mean and variance of uniform distribution
-        final var meanValue = 0.5 * (MIN_RANDOM_VALUE + MAX_RANDOM_VALUE);
-        final var variance = (MAX_RANDOM_VALUE - MIN_RANDOM_VALUE) * (MAX_RANDOM_VALUE - MIN_RANDOM_VALUE) / 12.0;
+        final var meanValue = HALF * (MIN_RANDOM_VALUE + MAX_RANDOM_VALUE);
+        final var variance = (MAX_RANDOM_VALUE - MIN_RANDOM_VALUE) * (MAX_RANDOM_VALUE - MIN_RANDOM_VALUE)
+                / UNIFORM_VARIANCE_DIVISOR;
 
         // check correctness of results
         assertEquals(estimatedMeanValue, meanValue, estimatedMeanValue * RELATIVE_ERROR);
         assertEquals(estimatedVariance, variance, estimatedVariance * RELATIVE_ERROR);
-
-        // Force WrongSizeException
-        assertThrows(WrongSizeException.class, () -> Matrix.createWithUniformRandomValues(0, columns,
-                MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
-        assertThrows(WrongSizeException.class, () -> Matrix.createWithUniformRandomValues(rows, 0,
-                MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
-
-        // Force IllegalArgumentException
-        assertThrows(IllegalArgumentException.class, () -> Matrix.createWithUniformRandomValues(rows, columns,
-                MAX_RANDOM_VALUE, MIN_RANDOM_VALUE));
     }
 
+    /**
+     * Checks that created values are within the range and have the mean and variance of a uniform distribution.
+     */
     @Test
-    void testCreateWithUniformRandomValues() throws WrongSizeException {
+    void createWithUniformRandomValues_whenRange_createsWithUniformDistribution() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -1989,26 +2738,51 @@ class MatrixTest {
                 estimatedMeanValue * estimatedMeanValue) / ((double) numSamples - 1.0);
 
         // mean and variance of uniform distribution
-        final var meanValue = 0.5 * (MIN_RANDOM_VALUE + MAX_RANDOM_VALUE);
-        final var variance = (MAX_RANDOM_VALUE - MIN_RANDOM_VALUE) * (MAX_RANDOM_VALUE - MIN_RANDOM_VALUE) / 12.0;
+        final var meanValue = HALF * (MIN_RANDOM_VALUE + MAX_RANDOM_VALUE);
+        final var variance = (MAX_RANDOM_VALUE - MIN_RANDOM_VALUE) * (MAX_RANDOM_VALUE - MIN_RANDOM_VALUE)
+                / UNIFORM_VARIANCE_DIVISOR;
 
         // check correctness of results
         assertEquals(estimatedMeanValue, meanValue, estimatedMeanValue * RELATIVE_ERROR);
         assertEquals(estimatedVariance, variance, estimatedVariance * RELATIVE_ERROR);
-
-        // Force WrongSizeException
-        assertThrows(WrongSizeException.class, () -> Matrix.createWithUniformRandomValues(0, columns,
-                MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
-        assertThrows(WrongSizeException.class, () -> Matrix.createWithUniformRandomValues(rows, 0,
-                MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
-
-        // Force IllegalArgumentException
-        assertThrows(IllegalArgumentException.class, () -> Matrix.createWithUniformRandomValues(rows, columns,
-                MAX_RANDOM_VALUE, MIN_RANDOM_VALUE));
     }
 
+    /**
+     * Checks that creating a matrix with zero rows or columns throws a wrong size exception.
+     */
     @Test
-    void testCreateWithUniformRandomValues2() throws WrongSizeException {
+    void createWithUniformRandomValues_whenZeroRowsOrColumns_throwsWrongSizeException() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
+
+        assertThrows(WrongSizeException.class,
+                () -> Matrix.createWithUniformRandomValues(0, columns, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+        assertThrows(WrongSizeException.class,
+                () -> Matrix.createWithUniformRandomValues(rows, 0, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+    }
+
+    /**
+     * Checks that creating a matrix with a minimum value greater than the maximum one throws an illegal argument
+     * exception.
+     */
+    @Test
+    void createWithUniformRandomValues_whenMinimumGreaterThanMaximum_throwsIllegalArgumentException()
+            throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> Matrix.createWithUniformRandomValues(rows, columns, MAX_RANDOM_VALUE, MIN_RANDOM_VALUE));
+    }
+
+    /**
+     * Checks that values created using a provided random generator are within the range and have the mean and
+     * variance of a uniform distribution.
+     */
+    @Test
+    void createWithUniformRandomValues_whenRandomProvided_createsWithUniformDistribution() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -2043,26 +2817,21 @@ class MatrixTest {
                 / ((double) numSamples - 1.0);
 
         // mean and variance of uniform distribution
-        final var meanValue = 0.5 * (MIN_RANDOM_VALUE + MAX_RANDOM_VALUE);
-        final var variance = (MAX_RANDOM_VALUE - MIN_RANDOM_VALUE) * (MAX_RANDOM_VALUE - MIN_RANDOM_VALUE) / 12.0;
+        final var meanValue = HALF * (MIN_RANDOM_VALUE + MAX_RANDOM_VALUE);
+        final var variance = (MAX_RANDOM_VALUE - MIN_RANDOM_VALUE) * (MAX_RANDOM_VALUE - MIN_RANDOM_VALUE)
+                / UNIFORM_VARIANCE_DIVISOR;
 
         // check correctness of results
         assertEquals(estimatedMeanValue, meanValue, estimatedMeanValue * RELATIVE_ERROR);
         assertEquals(estimatedVariance, variance, estimatedVariance * RELATIVE_ERROR);
-
-        // Force WrongSizeException
-        assertThrows(WrongSizeException.class, () -> Matrix.createWithUniformRandomValues(0, columns,
-                MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
-        assertThrows(WrongSizeException.class, () -> Matrix.createWithUniformRandomValues(rows, 0,
-                MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
-
-        //Force IllegalArgumentException
-        assertThrows(IllegalArgumentException.class, () -> Matrix.createWithUniformRandomValues(rows, columns,
-                MAX_RANDOM_VALUE, MIN_RANDOM_VALUE));
     }
 
+    /**
+     * Checks that filled values have the mean and standard deviation of a Gaussian distribution.
+     */
     @Test
-    void testFillWithGaussianRandomValues() throws WrongSizeException {
+    void fillWithGaussianRandomValues_whenMeanAndStandardDeviation_fillsWithGaussianDistribution()
+            throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -2095,18 +2864,14 @@ class MatrixTest {
         // check correctness of results
         assertEquals(MEAN, mean, mean * RELATIVE_ERROR);
         assertEquals(STANDARD_DEVIATION, standardDeviation, standardDeviation * RELATIVE_ERROR);
-
-        // Force WrongSizeException
-        assertThrows(WrongSizeException.class, () -> Matrix.createWithGaussianRandomValues(0, columns, MEAN,
-                STANDARD_DEVIATION));
-        assertThrows(WrongSizeException.class, () -> Matrix.createWithGaussianRandomValues(rows, 0, MEAN,
-                STANDARD_DEVIATION));
-        assertThrows(IllegalArgumentException.class, () -> Matrix.createWithGaussianRandomValues(rows, columns,
-                MEAN, -STANDARD_DEVIATION));
     }
 
+    /**
+     * Checks that created values have the mean and standard deviation of a Gaussian distribution.
+     */
     @Test
-    void testCreateWithGaussianRandomValues() throws WrongSizeException {
+    void createWithGaussianRandomValues_whenMeanAndStandardDeviation_createsWithGaussianDistribution()
+            throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -2137,18 +2902,42 @@ class MatrixTest {
         // check correctness of results
         assertEquals(MEAN, mean, mean * RELATIVE_ERROR);
         assertEquals(STANDARD_DEVIATION, standardDeviation, standardDeviation * RELATIVE_ERROR);
-
-        // Force WrongSizeException
-        assertThrows(WrongSizeException.class, () -> Matrix.createWithGaussianRandomValues(0, columns, MEAN,
-                STANDARD_DEVIATION));
-        assertThrows(WrongSizeException.class, () -> Matrix.createWithGaussianRandomValues(rows, 0, MEAN,
-                STANDARD_DEVIATION));
-        assertThrows(IllegalArgumentException.class, () -> Matrix.createWithGaussianRandomValues(rows, columns, MEAN,
-                -STANDARD_DEVIATION));
     }
 
+    /**
+     * Checks that creating a matrix with zero rows or columns throws a wrong size exception.
+     */
     @Test
-    void testDiagonal() {
+    void createWithGaussianRandomValues_whenZeroRowsOrColumns_throwsWrongSizeException() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
+
+        assertThrows(WrongSizeException.class,
+                () -> Matrix.createWithGaussianRandomValues(0, columns, MEAN, STANDARD_DEVIATION));
+        assertThrows(WrongSizeException.class,
+                () -> Matrix.createWithGaussianRandomValues(rows, 0, MEAN, STANDARD_DEVIATION));
+    }
+
+    /**
+     * Checks that creating a matrix with a negative standard deviation throws an illegal argument exception.
+     */
+    @Test
+    void createWithGaussianRandomValues_whenNegativeStandardDeviation_throwsIllegalArgumentException()
+            throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> Matrix.createWithGaussianRandomValues(rows, columns, MEAN, -STANDARD_DEVIATION));
+    }
+
+    /**
+     * Checks that the matrix has the array in its diagonal and zeros elsewhere.
+     */
+    @Test
+    void diagonal_whenArray_returnsDiagonalMatrix() {
         final var randomizer = new UniformRandomizer();
         final var length = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
 
@@ -2176,8 +2965,22 @@ class MatrixTest {
         }
     }
 
+    /**
+     * Checks that creating a diagonal matrix from an empty array throws an IllegalArgumentException.
+     */
     @Test
-    void testNewFromArray() {
+    void diagonal_whenEmptyArray_throwsIllegalArgumentException() {
+        final var empty = new double[0];
+
+        assertThrows(IllegalArgumentException.class, () -> Matrix.diagonal(empty));
+    }
+
+    /**
+     * Checks that a matrix created from an array has a single column for default and column order, and a single row
+     * for row order.
+     */
+    @Test
+    void newFromArray_whenDefaultColumnAndRowOrder_returnsColumnOrRowMatrix() {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var cols = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -2214,8 +3017,41 @@ class MatrixTest {
         assertArrayEquals(array2, array, 0.0);
     }
 
+    /**
+     * Checks that creating a matrix from an empty array using the default order throws an IllegalArgumentException.
+     */
     @Test
-    void testFromArray() throws AlgebraException {
+    void newFromArray_whenEmptyArrayAndDefaultOrder_throwsIllegalArgumentException() {
+        final var empty = new double[0];
+
+        assertThrows(IllegalArgumentException.class, () -> Matrix.newFromArray(empty));
+    }
+
+    /**
+     * Checks that creating a matrix from an empty array using column order throws an IllegalArgumentException.
+     */
+    @Test
+    void newFromArray_whenEmptyArrayAndColumnOrder_throwsIllegalArgumentException() {
+        final var empty = new double[0];
+
+        assertThrows(IllegalArgumentException.class, () -> Matrix.newFromArray(empty, true));
+    }
+
+    /**
+     * Checks that creating a matrix from an empty array using row order throws an IllegalArgumentException.
+     */
+    @Test
+    void newFromArray_whenEmptyArrayAndRowOrder_throwsIllegalArgumentException() {
+        final var empty = new double[0];
+
+        assertThrows(IllegalArgumentException.class, () -> Matrix.newFromArray(empty, false));
+    }
+
+    /**
+     * Checks that an array is copied into the matrix using the default order.
+     */
+    @Test
+    void fromArray_whenDefaultOrder_setsValuesInDefaultOrder() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var cols = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -2228,43 +3064,89 @@ class MatrixTest {
 
         // use default column order
         m.fromArray(array);
-        var array2 = m.toArray();
+        final var array2 = m.toArray();
 
         // check correctness
         assertEquals(rows, m.getRows());
         assertEquals(cols, m.getColumns());
         assertArrayEquals(array2, array, 0.0);
+    }
 
-        // Force WrongSizeException
-        assertThrows(WrongSizeException.class, () -> m.fromArray(new double[length + 1]));
+    /**
+     * Checks that an array is copied into the matrix using column order.
+     */
+    @Test
+    void fromArray_whenColumnOrder_setsValuesInColumnOrder() throws AlgebraException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var cols = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
+        final var length = rows * cols;
+
+        final var array = new double[length];
+        randomizer.fill(array, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+
+        final var m = new Matrix(rows, cols);
 
         // use column order
         m.fromArray(array, true);
-        array2 = m.toArray(true);
+        final var array2 = m.toArray(true);
 
         // check correctness
         assertEquals(rows, m.getRows());
         assertEquals(cols, m.getColumns());
         assertArrayEquals(array2, array, 0.0);
+    }
 
-        // Force WrongSizeException
-        assertThrows(WrongSizeException.class, () -> m.fromArray(new double[length + 1], true));
+    /**
+     * Checks that an array is copied into the matrix using row order.
+     */
+    @Test
+    void fromArray_whenRowOrder_setsValuesInRowOrder() throws AlgebraException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var cols = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
+        final var length = rows * cols;
+
+        final var array = new double[length];
+        randomizer.fill(array, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+
+        final var m = new Matrix(rows, cols);
 
         // use row order
         m.fromArray(array, false);
-        array2 = m.toArray(false);
+        final var array2 = m.toArray(false);
 
         // check correctness
         assertEquals(rows, m.getRows());
         assertEquals(cols, m.getColumns());
         assertArrayEquals(array2, array, 0.0);
+    }
 
-        // Force WrongSizeException
+    /**
+     * Checks that an array with a wrong length throws a wrong size exception using any order.
+     */
+    @Test
+    void fromArray_whenWrongLength_throwsWrongSizeException() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var cols = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
+        final var length = rows * cols;
+
+        final var array = new double[length];
+        randomizer.fill(array, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+
+        final var m = new Matrix(rows, cols);
+
+        assertThrows(WrongSizeException.class, () -> m.fromArray(new double[length + 1]));
+        assertThrows(WrongSizeException.class, () -> m.fromArray(new double[length + 1], true));
         assertThrows(WrongSizeException.class, () -> m.fromArray(new double[length + 1], false));
     }
 
+    /**
+     * Checks that symmetrizing stores the average of each matrix and its transpose in the provided result.
+     */
     @Test
-    void testSymmetrize() throws AlgebraException {
+    void symmetrize_whenResultMatrix_storesSymmetrizedValuesInResult() throws AlgebraException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             final var randomizer = new UniformRandomizer();
@@ -2306,12 +3188,12 @@ class MatrixTest {
             var failed = false;
             for (var i = 0; i < symmetric2.getColumns(); i++) {
                 for (var j = 0; j < symmetric2.getRows(); j++) {
-                    if (Math.abs(symmetric2.getElementAt(i, j) - 0.5 * (symmetric.getElementAt(j, i)
+                    if (Math.abs(symmetric2.getElementAt(i, j) - HALF * (symmetric.getElementAt(j, i)
                             + symmetric.getElementAt(j, i))) > ABSOLUTE_ERROR) {
                         failed = true;
                         break;
                     }
-                    assertEquals(0.5 * (symmetric.getElementAt(i, j) + symmetric.getElementAt(j, i)),
+                    assertEquals(HALF * (symmetric.getElementAt(i, j) + symmetric.getElementAt(j, i)),
                             symmetric2.getElementAt(i, j), ABSOLUTE_ERROR);
                 }
             }
@@ -2322,12 +3204,12 @@ class MatrixTest {
 
             for (var i = 0; i < nonSymmetric2.getColumns(); i++) {
                 for (var j = 0; j < nonSymmetric2.getRows(); j++) {
-                    if (Math.abs(nonSymmetric2.getElementAt(i, j) - 0.5 * (nonSymmetric.getElementAt(i, j)
+                    if (Math.abs(nonSymmetric2.getElementAt(i, j) - HALF * (nonSymmetric.getElementAt(i, j)
                             + nonSymmetric.getElementAt(j, i))) > ABSOLUTE_ERROR) {
                         failed = true;
                         break;
                     }
-                    assertEquals(0.5 * (nonSymmetric.getElementAt(i, j) + nonSymmetric.getElementAt(j, i)),
+                    assertEquals(HALF * (nonSymmetric.getElementAt(i, j) + nonSymmetric.getElementAt(j, i)),
                             nonSymmetric2.getElementAt(i, j), ABSOLUTE_ERROR);
                 }
             }
@@ -2336,11 +3218,42 @@ class MatrixTest {
                 continue;
             }
 
+            numValid++;
+            break;
+        }
 
-            // Force WrongSizeException
-            final var wrong = new Matrix(1, 2);
-            assertThrows(WrongSizeException.class, () -> wrong.symmetrize(wrong));
-            assertThrows(WrongSizeException.class, () -> symmetric.symmetrize(wrong));
+        assertTrue(numValid > 0);
+    }
+
+    /**
+     * Checks that symmetrizing a non square matrix or into a result with a wrong size throws a wrong size exception.
+     */
+    @Test
+    void symmetrize_whenResultHasWrongSize_throwsWrongSizeException() throws WrongSizeException {
+        final var rows = new UniformRandomizer().nextInt(MIN_ROWS, MAX_ROWS);
+        final var symmetric = DecomposerHelper.getSymmetricMatrix(rows);
+
+        final var wrong = new Matrix(1, NON_SQUARE_COLUMNS);
+        assertThrows(WrongSizeException.class, () -> wrong.symmetrize(wrong));
+        assertThrows(WrongSizeException.class, () -> symmetric.symmetrize(wrong));
+    }
+
+    /**
+     * Checks that symmetrizing and returning a new matrix produces symmetric matrices.
+     */
+    @Test
+    void symmetrizeAndReturnNew_whenSquareMatrix_returnsSymmetrizedCopy() throws AlgebraException {
+        var numValid = 0;
+        for (var t = 0; t < TIMES; t++) {
+            final var randomizer = new UniformRandomizer();
+            final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+
+            final var symmetric = DecomposerHelper.getSymmetricMatrix(rows);
+
+            final var nonSymmetric = new Matrix(rows, rows);
+            nonSymmetric.copyFrom(symmetric);
+            nonSymmetric.setElementAt(0, rows - 1,
+                    nonSymmetric.getElementAt(0, rows - 1) + 1.0);
 
             // symmetrize and return new
             final var symmetric3 = symmetric.symmetrizeAndReturnNew();
@@ -2365,8 +3278,39 @@ class MatrixTest {
             }
             assertTrue(Utils.isSymmetric(nonSymmetric3));
 
-            // Force WrongSizeException
-            assertThrows(WrongSizeException.class, wrong::symmetrizeAndReturnNew);
+            numValid++;
+            break;
+        }
+
+        assertTrue(numValid > 0);
+    }
+
+    /**
+     * Checks that symmetrizing a non square matrix and returning a new one throws a wrong size exception.
+     */
+    @Test
+    void symmetrizeAndReturnNew_whenNonSquareMatrix_throwsWrongSizeException() throws WrongSizeException {
+        final var wrong = new Matrix(1, NON_SQUARE_COLUMNS);
+
+        assertThrows(WrongSizeException.class, wrong::symmetrizeAndReturnNew);
+    }
+
+    /**
+     * Checks that symmetrizing in place leaves symmetric matrices.
+     */
+    @Test
+    void symmetrize_whenSquareMatrix_updatesInstanceWithSymmetrizedValues() throws AlgebraException {
+        var numValid = 0;
+        for (var t = 0; t < TIMES; t++) {
+            final var randomizer = new UniformRandomizer();
+            final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+
+            final var symmetric = DecomposerHelper.getSymmetricMatrix(rows);
+
+            final var nonSymmetric = new Matrix(rows, rows);
+            nonSymmetric.copyFrom(symmetric);
+            nonSymmetric.setElementAt(0, rows - 1,
+                    nonSymmetric.getElementAt(0, rows - 1) + 1.0);
 
             // symmetrize and update
             symmetric.symmetrize();
@@ -2382,9 +3326,6 @@ class MatrixTest {
             }
             assertTrue(Utils.isSymmetric(nonSymmetric));
 
-            // Force WrongSizeException
-            assertThrows(WrongSizeException.class, wrong::symmetrize);
-
             numValid++;
             break;
         }
@@ -2392,8 +3333,22 @@ class MatrixTest {
         assertTrue(numValid > 0);
     }
 
+    /**
+     * Checks that symmetrizing in place a non square matrix throws a wrong size exception.
+     */
     @Test
-    void testSerializeDeserialize() throws WrongSizeException, IOException, ClassNotFoundException {
+    void symmetrize_whenNonSquareMatrix_throwsWrongSizeException() throws WrongSizeException {
+        final var wrong = new Matrix(1, NON_SQUARE_COLUMNS);
+
+        assertThrows(WrongSizeException.class, wrong::symmetrize);
+    }
+
+    /**
+     * Checks that a serialized and deserialized matrix is equal to, but is not the same instance as, the original one.
+     */
+    @Test
+    void serialize_whenSerializedAndDeserialized_returnsEqualButNotSameInstance()
+            throws WrongSizeException, IOException, ClassNotFoundException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -2411,5 +3366,263 @@ class MatrixTest {
 
         assertEquals(m2, m1);
         assertNotSame(m2, m1);
+    }
+
+    /**
+     * Verifies that add with a result matrix throws {@link WrongSizeException} when the other matrix has a different
+     * size.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void add_whenOtherHasWrongSizeAndResultProvided_throwsWrongSizeException() throws WrongSizeException {
+        final var m = new Matrix(SQUARE_SIZE, SQUARE_SIZE);
+        final var other = new Matrix(NON_SQUARE_COLUMNS, SQUARE_SIZE);
+        final var result = new Matrix(SQUARE_SIZE, SQUARE_SIZE);
+
+        assertThrows(WrongSizeException.class, () -> m.add(other, result));
+    }
+
+    /**
+     * Verifies that add resizes the result matrix when it does not have the size of the operands.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void add_whenResultHasWrongSize_resizesResult() throws WrongSizeException {
+        final var m = Matrix.identity(SQUARE_SIZE, SQUARE_SIZE);
+        final var result = new Matrix(1, 1);
+
+        m.add(m, result);
+
+        assertEquals(SQUARE_SIZE, result.getRows());
+        assertEquals(SQUARE_SIZE, result.getColumns());
+        assertEquals(2.0, result.getElementAt(0, 0), ABSOLUTE_ERROR);
+    }
+
+    /**
+     * Verifies that subtract with a result matrix throws {@link WrongSizeException} when the other matrix has a
+     * different size.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void subtract_whenOtherHasWrongSizeAndResultProvided_throwsWrongSizeException() throws WrongSizeException {
+        final var m = new Matrix(SQUARE_SIZE, SQUARE_SIZE);
+        final var other = new Matrix(NON_SQUARE_COLUMNS, SQUARE_SIZE);
+        final var result = new Matrix(SQUARE_SIZE, SQUARE_SIZE);
+
+        assertThrows(WrongSizeException.class, () -> m.subtract(other, result));
+    }
+
+    /**
+     * Verifies that subtract resizes the result matrix when it does not have the size of the operands.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void subtract_whenResultHasWrongSize_resizesResult() throws WrongSizeException {
+        final var m = Matrix.identity(SQUARE_SIZE, SQUARE_SIZE);
+        final var result = new Matrix(1, 1);
+
+        m.subtract(m, result);
+
+        assertEquals(SQUARE_SIZE, result.getRows());
+        assertEquals(SQUARE_SIZE, result.getColumns());
+        assertEquals(0.0, result.getElementAt(0, 0), ABSOLUTE_ERROR);
+    }
+
+    /**
+     * Verifies that multiply with a result matrix throws {@link WrongSizeException} when the sizes of the operands are
+     * incompatible.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void multiply_whenOtherHasIncompatibleSizeAndResultProvided_throwsWrongSizeException() throws WrongSizeException {
+        final var m = new Matrix(SQUARE_SIZE, SQUARE_SIZE);
+        final var other = new Matrix(NON_SQUARE_COLUMNS, SQUARE_SIZE);
+        final var result = new Matrix(SQUARE_SIZE, SQUARE_SIZE);
+
+        assertThrows(WrongSizeException.class, () -> m.multiply(other, result));
+    }
+
+    /**
+     * Verifies that elementByElementProduct with a result matrix throws {@link WrongSizeException} when the other
+     * matrix has a different size.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void elementByElementProduct_whenOtherHasWrongSizeAndResultProvided_throwsWrongSizeException()
+            throws WrongSizeException {
+        final var m = new Matrix(SQUARE_SIZE, SQUARE_SIZE);
+        final var other = new Matrix(NON_SQUARE_COLUMNS, SQUARE_SIZE);
+        final var result = new Matrix(SQUARE_SIZE, SQUARE_SIZE);
+
+        assertThrows(WrongSizeException.class, () -> m.elementByElementProduct(other, result));
+    }
+
+    /**
+     * Verifies that elementByElementProduct resizes the result matrix when it does not have the size of the operands.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void elementByElementProduct_whenResultHasWrongSize_resizesResult() throws WrongSizeException {
+        final var m = Matrix.identity(SQUARE_SIZE, SQUARE_SIZE);
+        final var result = new Matrix(1, 1);
+
+        m.elementByElementProduct(m, result);
+
+        assertEquals(SQUARE_SIZE, result.getRows());
+        assertEquals(SQUARE_SIZE, result.getColumns());
+    }
+
+    /**
+     * Verifies that a matrix is not equal to a null object.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void equals_whenNullObject_returnsFalse() throws WrongSizeException {
+        final var m = new Matrix(SQUARE_SIZE, SQUARE_SIZE);
+
+        assertFalse(m.equals((Object) null));
+    }
+
+    /**
+     * Verifies that a matrix is not equal to an object of a different type.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void equals_whenDifferentType_returnsFalse() throws WrongSizeException {
+        final var m = new Matrix(SQUARE_SIZE, SQUARE_SIZE);
+
+        assertFalse(m.equals(new Object()));
+    }
+
+    /**
+     * Verifies that two matrices having a different number of columns are not equal when a threshold is provided.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void equals_whenDifferentColumnsAndThreshold_returnsFalse() throws WrongSizeException {
+        final var m = new Matrix(SQUARE_SIZE, SQUARE_SIZE);
+        final var other = new Matrix(SQUARE_SIZE, NON_SQUARE_COLUMNS);
+
+        assertFalse(m.equals(other, ABSOLUTE_ERROR));
+    }
+
+    /**
+     * Verifies that toArray throws {@link WrongSizeException} when the result array has a wrong length.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void toArray_whenResultHasWrongLength_throwsWrongSizeException() throws WrongSizeException {
+        final var m = new Matrix(SQUARE_SIZE, SQUARE_SIZE);
+        final var result = new double[1];
+
+        assertThrows(WrongSizeException.class, () -> m.toArray(result, true));
+    }
+
+    /**
+     * Verifies that getSubmatrix with a result matrix throws {@link IllegalArgumentException} when the top-left row is
+     * negative.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void getSubmatrix_whenNegativeTopLeftRowAndResultProvided_throwsIllegalArgumentException()
+            throws WrongSizeException {
+        final var m = new Matrix(SQUARE_SIZE, SQUARE_SIZE);
+        final var result = new Matrix(1, 1);
+
+        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrix(-1, 0, 1, 1, result));
+    }
+
+    /**
+     * Verifies that getSubmatrixAsArray with a result array throws {@link IllegalArgumentException} when the top-left
+     * row is negative.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void getSubmatrixAsArray_whenNegativeTopLeftRowAndResultProvided_throwsIllegalArgumentException()
+            throws WrongSizeException {
+        final var m = new Matrix(SQUARE_SIZE, SQUARE_SIZE);
+        final var array = new double[1];
+
+        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrixAsArray(-1, 0, 1, 1, array));
+        assertThrows(IllegalArgumentException.class, () -> m.getSubmatrixAsArray(-1, 0, 1, 1, true, array));
+    }
+
+    /**
+     * Verifies that getSubmatrixAsArray with a result array throws {@link WrongSizeException} when the array has a
+     * wrong length.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void getSubmatrixAsArray_whenResultHasWrongLength_throwsWrongSizeException() throws WrongSizeException {
+        final var m = new Matrix(SQUARE_SIZE, SQUARE_SIZE);
+        final var array = new double[1];
+
+        assertThrows(WrongSizeException.class, () -> m.getSubmatrixAsArray(0, 0, 1, 1, array));
+        assertThrows(WrongSizeException.class, () -> m.getSubmatrixAsArray(0, 0, 1, 1, true, array));
+    }
+
+    /**
+     * Random matrix size together with a random region (top-left and bottom-right corners) that fits inside it.
+     *
+     * @param rows              number of rows of the matrix.
+     * @param columns           number of columns of the matrix.
+     * @param topLeftRow        top-left row of the region (inclusive).
+     * @param topLeftColumn     top-left column of the region (inclusive).
+     * @param bottomRightRow    bottom-right row of the region (inclusive).
+     * @param bottomRightColumn bottom-right column of the region (inclusive).
+     */
+    private record Region(int rows, int columns, int topLeftRow, int topLeftColumn, int bottomRightRow,
+                          int bottomRightColumn) {
+
+        /**
+         * Creates a random matrix size and a random region that fits inside it.
+         *
+         * @return a new random region.
+         */
+        private static Region random() {
+            final var randomizer = new UniformRandomizer();
+            final var rows = randomizer.nextInt(MIN_ROWS + SUBMATRIX_MARGIN, MAX_ROWS + SUBMATRIX_MARGIN);
+            final var columns = randomizer.nextInt(MIN_COLUMNS + SUBMATRIX_MARGIN, MAX_COLUMNS + SUBMATRIX_MARGIN);
+
+            final var topLeftColumn = randomizer.nextInt(MIN_COLUMNS, columns - 1);
+            final var topLeftRow = randomizer.nextInt(MIN_ROWS, rows - 1);
+
+            final var bottomRightColumn = randomizer.nextInt(topLeftColumn, columns - 1);
+            final var bottomRightRow = randomizer.nextInt(topLeftRow, rows - 1);
+
+            return new Region(rows, columns, topLeftRow, topLeftColumn, bottomRightRow, bottomRightColumn);
+        }
+
+        /**
+         * Gets the number of rows of the region.
+         *
+         * @return number of rows of the region.
+         */
+        private int submatrixRows() {
+            return bottomRightRow - topLeftRow + 1;
+        }
+
+        /**
+         * Gets the number of columns of the region.
+         *
+         * @return number of columns of the region.
+         */
+        private int submatrixColumns() {
+            return bottomRightColumn - topLeftColumn + 1;
+        }
     }
 }

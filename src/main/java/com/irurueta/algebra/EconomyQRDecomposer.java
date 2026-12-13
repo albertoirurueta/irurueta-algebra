@@ -138,13 +138,11 @@ public class EconomyQRDecomposer extends Decomposer {
         qr = new Matrix(inputMatrix);
 
         rDiag = new double[columns];
-        double nrm;
-        double s;
 
         // Main loop
         for (var k = 0; k < columns; k++) {
             // Compute 2-norm of k-th column without under/overflow
-            nrm = 0.0;
+            var nrm = 0.0;
 
             for (var i = k; i < rows; i++) {
                 nrm = Math.sqrt(nrm * nrm + Math.pow(qr.getElementAt(i, k), 2.0));
@@ -163,7 +161,7 @@ public class EconomyQRDecomposer extends Decomposer {
 
                 // Apply transformation to remaining columns
                 for (var j = k + 1; j < columns; j++) {
-                    s = 0.0;
+                    var s = 0.0;
                     for (var i = k; i < rows; i++) {
                         s += qr.getElementAt(i, k) * qr.getElementAt(i, j);
                     }
@@ -272,8 +270,8 @@ public class EconomyQRDecomposer extends Decomposer {
         if (h.getRows() != rows || h.getColumns() != columns) {
             try {
                 h.resize(rows, columns);
-            } catch (final WrongSizeException ignored) {
-                // never happens
+            } catch (final WrongSizeException e) {
+                throw new IllegalStateException(e);
             }
         }
 
@@ -300,14 +298,13 @@ public class EconomyQRDecomposer extends Decomposer {
     public Matrix getH() throws NotAvailableException {
         final var rows = inputMatrix.getRows();
         final var columns = inputMatrix.getColumns();
-        Matrix out = null;
         try {
-            out = new Matrix(rows, columns);
-        } catch (final WrongSizeException ignored) {
-            // never happens
+            final var out = new Matrix(rows, columns);
+            getH(out);
+            return out;
+        } catch (final WrongSizeException e) {
+            throw new IllegalStateException(e);
         }
-        getH(out);
-        return out;
     }
 
     /**
@@ -332,8 +329,8 @@ public class EconomyQRDecomposer extends Decomposer {
         if (r.getRows() != columns || r.getColumns() != columns) {
             try {
                 r.resize(columns, columns);
-            } catch (final WrongSizeException ignored) {
-                // never happens
+            } catch (final WrongSizeException e) {
+                throw new IllegalStateException(e);
             }
         }
 
@@ -369,14 +366,13 @@ public class EconomyQRDecomposer extends Decomposer {
      */
     public Matrix getR() throws NotAvailableException {
         final var columns = inputMatrix.getColumns();
-        Matrix out = null;
         try {
-            out = new Matrix(columns, columns);
-        } catch (final WrongSizeException ignored) {
-            // never happens
+            final var out = new Matrix(columns, columns);
+            getR(out);
+            return out;
+        } catch (final WrongSizeException e) {
+            throw new IllegalStateException(e);
         }
-        getR(out);
-        return out;
     }
 
     /**
@@ -398,7 +394,6 @@ public class EconomyQRDecomposer extends Decomposer {
 
         final var rows = inputMatrix.getRows();
         final var columns = inputMatrix.getColumns();
-        double s;
 
         if (rows < columns) {
             throw new WrongSizeException();
@@ -407,8 +402,8 @@ public class EconomyQRDecomposer extends Decomposer {
         if (q.getRows() != rows || q.getColumns() != columns) {
             try {
                 q.resize(rows, columns);
-            } catch (final WrongSizeException ignored) {
-                // never happens
+            } catch (final WrongSizeException e) {
+                throw new IllegalStateException(e);
             }
         }
 
@@ -419,7 +414,7 @@ public class EconomyQRDecomposer extends Decomposer {
             q.setElementAt(k, k, 1.0);
             for (var j = k; j < columns; j++) {
                 if (qr.getElementAt(k, k) != 0) {
-                    s = 0.0;
+                    var s = 0.0;
                     for (var i = k; i < rows; i++) {
                         s += qr.getElementAt(i, k) * q.getElementAt(i, j);
                     }
@@ -547,7 +542,6 @@ public class EconomyQRDecomposer extends Decomposer {
         final var rows = inputMatrix.getRows();
         final var columns = inputMatrix.getColumns();
         final var colsB = b.getColumns();
-        double s;
 
         QRSolver.checkSolveArguments(rows, columns, b.getRows(), roundingError, MIN_ROUND_ERROR);
         if (!isFullRank(roundingError)) {
@@ -560,7 +554,7 @@ public class EconomyQRDecomposer extends Decomposer {
         // Compute Y = transpose(Q) * B
         for (var k = 0; k < columns; k++) {
             for (var j = 0; j < colsB; j++) {
-                s = 0.0;
+                var s = 0.0;
                 for (var i = k; i < rows; i++) {
                     s += qr.getElementAt(i, k) * x.getElementAt(i, j);
                 }

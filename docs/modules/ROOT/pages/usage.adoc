@@ -161,6 +161,49 @@ The overloads without a threshold use `Utils.DEFAULT_SYMMETRIC_THRESHOLD`,
 `Utils.DEFAULT_TRIANGULAR_THRESHOLD` and `Utils.DEFAULT_TOEPLITZ_THRESHOLD` respectively (all `1e-12`).
 A diagonal matrix is both upper and lower triangular.
 
+=== Finite values and covariance matrices
+
+`Utils.isFinite` checks that no element is `NaN` or infinite. `Utils` can also check whether a matrix is a
+valid covariance matrix, that is, square, finite, symmetric and positive definite or positive
+semi-definite. None of these checks throws when the matrix contains `NaN` or infinite values: they return
+`false`.
+
+[source,java]
+----
+boolean finite = Utils.isFinite(a);  // no NaN or infinite elements
+
+// covariance checks
+boolean valid = Utils.isValidCovariance(cov);                            // symmetric, positive semi-definite
+boolean positiveDefinite = Utils.isSymmetricPositiveDefinite(cov);       // rejects singular matrices
+boolean semiDefinite = Utils.isSymmetricPositiveSemiDefinite(cov);       // accepts singular matrices
+
+// custom relative threshold (must not be negative or NaN, otherwise IllegalArgumentException is thrown)
+boolean validLoose = Utils.isValidCovariance(cov, 1e-6);
+----
+
+The threshold is relative to the variances, so the result does not depend on the units of each component
+(for example a covariance mixing m² and rad² values that differ by many orders of magnitude): two elements
+`a_ij` and `a_ji` are considered equal when `|a_ij - a_ji| <= threshold * sqrt(a_ii * a_jj)`, and
+definiteness is checked on the correlation matrix (the covariance normalized by its standard deviations)
+with a pivoted Cholesky factorization that uses the threshold as tolerance. The rows and columns of zero
+variances must be exactly zero. The default is `Utils.DEFAULT_COVARIANCE_THRESHOLD` (`1e-9`). Variances (diagonal
+elements) must not be negative. Covariances can be singular (for example when a component is exactly known),
+which is why `isValidCovariance` accepts positive semi-definite matrices; use `isSymmetricPositiveDefinite`
+when singular matrices must be rejected.
+
+To check the leading `n x n` block of a matrix without allocating memory (for example in code that runs once
+per measurement), provide a reusable workspace of at least `n * n` elements:
+
+[source,java]
+----
+final var workspace = new double[2 * 2];  // allocate once and reuse it across calls
+
+// 2D covariance stored in the upper-left block of a 3x3 matrix
+boolean valid2d = Utils.isValidCovariance(cov3x3, 2, Utils.DEFAULT_COVARIANCE_THRESHOLD, workspace);
+----
+
+The contents of the workspace are overwritten by each call.
+
 == Exact determinant signs and geometric predicates
 
 When only the sign of a small determinant matters, and it must be exact (orientation and in-sphere

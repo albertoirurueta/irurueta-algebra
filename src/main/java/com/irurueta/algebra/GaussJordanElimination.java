@@ -22,7 +22,7 @@ package com.irurueta.algebra;
  * solve linear systems of equations of the form A * x = b, where Gauss-Jordan
  * elimination both inverts matrix A and finds solution x at the same time.
  */
-public class GaussJordanElimination {
+public final class GaussJordanElimination {
 
     /**
      * Constructor.

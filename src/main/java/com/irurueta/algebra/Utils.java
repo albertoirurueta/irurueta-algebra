@@ -22,7 +22,7 @@ package com.irurueta.algebra;
  * to use methods implemented in Decomposer subclasses.
  */
 @SuppressWarnings("DuplicatedCode")
-public class Utils {
+public final class Utils {
 
     /**
      * Constant defining the default threshold to compare the different content
@@ -47,6 +47,14 @@ public class Utils {
      * Toeplitz (has constant diagonals).
      */
     public static final double DEFAULT_TOEPLITZ_THRESHOLD = 1e-12;
+
+    /**
+     * Constant defining the default threshold to determine whether a matrix is a valid covariance
+     * matrix (symmetric and positive definite or positive semi-definite). This is a relative
+     * tolerance: asymmetries are scaled by {@code sqrt(a_ii * a_jj)}, and definiteness is checked on
+     * the correlation matrix, so that the result does not depend on the units of each component.
+     */
+    public static final double DEFAULT_COVARIANCE_THRESHOLD = 1e-9;
 
     /**
      * Constant defining machine precision.
@@ -112,6 +120,22 @@ public class Utils {
      * Error message used when a matrix is not square.
      */
     private static final String MATRIX_NOT_SQUARE_MESSAGE = "matrix must be square";
+
+    /**
+     * Error message used when a threshold is negative or NaN.
+     */
+    private static final String INVALID_THRESHOLD_MESSAGE = "threshold must be zero or positive";
+
+    /**
+     * Error message used when the size of a leading block is not valid for a matrix.
+     */
+    private static final String INVALID_BLOCK_SIZE_MESSAGE =
+            "n must be between 1 and the number of rows and columns of the matrix";
+
+    /**
+     * Error message used when a workspace is too small.
+     */
+    private static final String WORKSPACE_TOO_SMALL_MESSAGE = "workspace must have at least n * n elements";
 
     /**
      * Error message used when a position is not lower than the number of rows.
@@ -499,8 +523,8 @@ public class Utils {
      */
     public static void inverse(final Matrix m, final Matrix result)
             throws WrongSizeException, RankDeficientMatrixException, DecomposerException {
-        final int rows = m.getRows();
-        final int columns = m.getColumns();
+        final var rows = m.getRows();
+        final var columns = m.getColumns();
         if (result.getRows() != columns || result.getColumns() != rows) {
             // resize result matrix
             result.resize(columns, rows);
@@ -611,9 +635,8 @@ public class Utils {
             final var threshold = EPSILON * Math.max(rows, cols) * s[0];
             final var invW = new Matrix(cols, cols);
             invW.initialize(0.0);
-            double value;
             for (var n = 0; n < cols; n++) {
-                value = s[n];
+                final var value = s[n];
                 if (value > threshold) {
                     invW.setElementAt(n, n, 1.0 / value);
                 }
@@ -752,33 +775,6 @@ public class Utils {
     }
 
     /**
-     * Internal method to compute skew matrix.
-     *
-     * @param m          Matrix of size 3x1 or 1x3 that will be used to compute the
-     *                   skew-symmetric matrix.
-     * @param result     Matrix where skew matrix is stored
-     * @param columnwise boolean indicating whether m is column-wise
-     * @throws WrongSizeException Exception thrown if provided m matrix doesn't
-     *                            have proper size
-     */
-    private static void internalSkewMatrix(
-            final Matrix m, final Matrix result, final boolean columnwise) throws WrongSizeException {
-        if (result.getRows() != VECTOR_LENGTH || result.getColumns() != VECTOR_LENGTH) {
-            // resize result
-            result.resize(VECTOR_LENGTH, VECTOR_LENGTH);
-        }
-
-        result.initialize(0.0);
-
-        result.setElementAt(0, 1, -m.getElementAtIndex(2, columnwise));
-        result.setElementAt(0, 2, m.getElementAtIndex(1, columnwise));
-        result.setElementAt(1, 0, m.getElementAtIndex(2, columnwise));
-        result.setElementAt(1, 2, -m.getElementAtIndex(0, columnwise));
-        result.setElementAt(2, 0, -m.getElementAtIndex(1, columnwise));
-        result.setElementAt(2, 1, m.getElementAtIndex(0, columnwise));
-    }
-
-    /**
      * Computes the skew-symmetric matrix of provided matrix of size 3x1 or
      * 13.
      * Skew-symmetric matrices are specially useful if several cross-products
@@ -805,7 +801,7 @@ public class Utils {
      *                            or 1x3.
      */
     public static void skewMatrix(final Matrix m, final Matrix result) throws WrongSizeException {
-        boolean columnwise;
+        final boolean columnwise;
         if (m.getRows() == VECTOR_LENGTH && m.getColumns() == 1) {
             columnwise = false;
         } else if (m.getRows() == 1 && m.getColumns() == VECTOR_LENGTH) {
@@ -878,7 +874,7 @@ public class Utils {
      *                            have length equal to 3.
      */
     public static Matrix skewMatrix(final Matrix m) throws WrongSizeException {
-        boolean columnwise;
+        final boolean columnwise;
         if (m.getRows() == VECTOR_LENGTH && m.getColumns() == 1) {
             columnwise = false;
         } else if (m.getRows() == 1 && m.getColumns() == VECTOR_LENGTH) {
@@ -1376,38 +1372,6 @@ public class Utils {
     }
 
     /**
-     * Checks that provided jacobian, if any, has the expected size for skew matrix computation.
-     *
-     * @param jacobian jacobian to be checked, can be null.
-     * @throws WrongSizeException if jacobian is not 9x3.
-     */
-    private static void checkSkewJacobianSize(final Matrix jacobian) throws WrongSizeException {
-        if (jacobian != null
-                && (jacobian.getRows() != SKEW_JACOBIAN_ROWS || jacobian.getColumns() != SKEW_JACOBIAN_COLUMNS)) {
-            throw new WrongSizeException(JACOBIAN_9X3_MESSAGE);
-        }
-    }
-
-    /**
-     * Fills the jacobian of the skew matrix, if provided.
-     *
-     * @param jacobian jacobian to be filled, can be null.
-     */
-    private static void fillSkewJacobian(final Matrix jacobian) {
-        if (jacobian != null) {
-            jacobian.initialize(0.0);
-            jacobian.setElementAt(IDX_5, 0, 1.0);
-            jacobian.setElementAt(IDX_7, 0, -1.0);
-
-            jacobian.setElementAt(2, 1, -1.0);
-            jacobian.setElementAt(IDX_6, 1, 1.0);
-
-            jacobian.setElementAt(1, 2, 1.0);
-            jacobian.setElementAt(IDX_3, 2, -1.0);
-        }
-    }
-
-    /**
      * Checks if the matrix is orthonormal (it is orthogonal and its Frobenius
      * norm is one).
      *
@@ -1430,6 +1394,232 @@ public class Utils {
      */
     public static boolean isOrthonormal(final Matrix m) {
         return isOrthonormal(m, DEFAULT_ORTHOGONAL_THRESHOLD);
+    }
+
+    /**
+     * Checks whether all elements of provided matrix are finite (neither NaN nor infinite).
+     * An empty matrix cannot exist. This method does not allocate memory.
+     *
+     * @param m matrix to be checked.
+     * @return false if any element is NaN, positive infinity or negative infinity, true otherwise.
+     */
+    public static boolean isFinite(final Matrix m) {
+        for (final var value : m.getBuffer()) {
+            if (!Double.isFinite(value)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Checks whether the leading n x n block of provided matrix is symmetric and positive definite.
+     * <p>
+     * The check is relative to the variances, so that it does not depend on the units of each component: the
+     * block is considered symmetric when {@code |a_ij - a_ji| <= threshold * sqrt(a_ii * a_jj)} for every pair of
+     * elements, and the rows and columns of zero variances must be exactly zero. Definiteness is checked on the
+     * correlation matrix {@code D^-1/2 * A * D^-1/2} (with {@code D} the diagonal of the block), which is
+     * factorized with a symmetrically pivoted Cholesky factorization using {@code threshold} as tolerance.
+     * Positive definite means that all pivots are greater than {@code threshold}, so singular matrices (even if
+     * valid covariances) return false.
+     * <p>
+     * Returns false if the block contains NaN or infinite values, or if any diagonal element (variance)
+     * is negative. This method does not allocate memory: the workspace is overwritten.
+     *
+     * @param m         matrix to be checked. It must have at least n rows and n columns.
+     * @param n         size of the leading square block to be checked.
+     * @param threshold relative threshold (zero or positive) used for symmetry and definiteness checks.
+     * @param workspace array used as temporary storage, with at least n * n elements.
+     * @return true if the block satisfies the check, false otherwise.
+     * @throws IllegalArgumentException if threshold is negative or NaN, n is lower than 1 or larger than
+     *                                  the number of rows or columns of m, or workspace is too small.
+     */
+    public static boolean isSymmetricPositiveDefinite(
+            final Matrix m, final int n, final double threshold, final double[] workspace) {
+        checkThreshold(threshold);
+        checkBlock(m, n, workspace);
+        return isPositiveSemiDefiniteBlock(m, n, threshold, workspace, true);
+    }
+
+    /**
+     * Checks whether provided matrix is symmetric and positive definite.
+     * <p>
+     * The check is relative to the variances, so that it does not depend on the units of each component: the
+     * matrix is considered symmetric when {@code |a_ij - a_ji| <= threshold * sqrt(a_ii * a_jj)} for every pair of
+     * elements, and the rows and columns of zero variances must be exactly zero. Definiteness is checked on the
+     * correlation matrix {@code D^-1/2 * A * D^-1/2} (with {@code D} the diagonal of the matrix), which is
+     * factorized with a symmetrically pivoted Cholesky factorization using {@code threshold} as tolerance.
+     * Positive definite means that all pivots are greater than {@code threshold}, so singular matrices (even if
+     * valid covariances) return false.
+     * <p>
+     * Returns false if the matrix is not square, contains NaN or infinite values, or has any negative
+     * diagonal element (variance). This method allocates a temporary n * n array.
+     *
+     * @param m         matrix to be checked.
+     * @param threshold relative threshold (zero or positive) used for symmetry and definiteness checks.
+     * @return true if the matrix satisfies the check, false otherwise.
+     * @throws IllegalArgumentException if threshold is negative or NaN.
+     */
+    public static boolean isSymmetricPositiveDefinite(final Matrix m, final double threshold) {
+        checkThreshold(threshold);
+        final var n = m.getRows();
+        if (n != m.getColumns()) {
+            return false;
+        }
+        return isPositiveSemiDefiniteBlock(m, n, threshold, new double[n * n], true);
+    }
+
+    /**
+     * Checks whether provided matrix is symmetric and positive definite, using DEFAULT_COVARIANCE_THRESHOLD as
+     * relative threshold.
+     *
+     * @param m matrix to be checked.
+     * @return true if the matrix satisfies the check, false otherwise.
+     * @see #isSymmetricPositiveDefinite(Matrix, double)
+     */
+    public static boolean isSymmetricPositiveDefinite(final Matrix m) {
+        return isSymmetricPositiveDefinite(m, DEFAULT_COVARIANCE_THRESHOLD);
+    }
+
+    /**
+     * Checks whether the leading n x n block of provided matrix is symmetric and positive semi-definite.
+     * <p>
+     * The check is relative to the variances, so that it does not depend on the units of each component: the
+     * block is considered symmetric when {@code |a_ij - a_ji| <= threshold * sqrt(a_ii * a_jj)} for every pair of
+     * elements, and the rows and columns of zero variances must be exactly zero. Definiteness is checked on the
+     * correlation matrix {@code D^-1/2 * A * D^-1/2} (with {@code D} the diagonal of the block), which is
+     * factorized with a symmetrically pivoted Cholesky factorization using {@code threshold} as tolerance.
+     * Positive semi-definite means that the factorization may stop at a pivot not greater than {@code threshold}
+     * when all the remaining elements of the Schur complement are, in absolute value, not greater than
+     * {@code threshold} (zero up to rounding errors), so singular matrices are accepted.
+     * <p>
+     * Returns false if the block contains NaN or infinite values, or if any diagonal element (variance)
+     * is negative. This method does not allocate memory: the workspace is overwritten.
+     *
+     * @param m         matrix to be checked. It must have at least n rows and n columns.
+     * @param n         size of the leading square block to be checked.
+     * @param threshold relative threshold (zero or positive) used for symmetry and definiteness checks.
+     * @param workspace array used as temporary storage, with at least n * n elements.
+     * @return true if the block satisfies the check, false otherwise.
+     * @throws IllegalArgumentException if threshold is negative or NaN, n is lower than 1 or larger than
+     *                                  the number of rows or columns of m, or workspace is too small.
+     */
+    public static boolean isSymmetricPositiveSemiDefinite(
+            final Matrix m, final int n, final double threshold, final double[] workspace) {
+        checkThreshold(threshold);
+        checkBlock(m, n, workspace);
+        return isPositiveSemiDefiniteBlock(m, n, threshold, workspace, false);
+    }
+
+    /**
+     * Checks whether provided matrix is symmetric and positive semi-definite.
+     * <p>
+     * The check is relative to the variances, so that it does not depend on the units of each component: the
+     * matrix is considered symmetric when {@code |a_ij - a_ji| <= threshold * sqrt(a_ii * a_jj)} for every pair of
+     * elements, and the rows and columns of zero variances must be exactly zero. Definiteness is checked on the
+     * correlation matrix {@code D^-1/2 * A * D^-1/2} (with {@code D} the diagonal of the matrix), which is
+     * factorized with a symmetrically pivoted Cholesky factorization using {@code threshold} as tolerance.
+     * Positive semi-definite means that the factorization may stop at a pivot not greater than {@code threshold}
+     * when all the remaining elements of the Schur complement are, in absolute value, not greater than
+     * {@code threshold} (zero up to rounding errors), so singular matrices are accepted.
+     * <p>
+     * Returns false if the matrix is not square, contains NaN or infinite values, or has any negative
+     * diagonal element (variance). This method allocates a temporary n * n array.
+     *
+     * @param m         matrix to be checked.
+     * @param threshold relative threshold (zero or positive) used for symmetry and definiteness checks.
+     * @return true if the matrix satisfies the check, false otherwise.
+     * @throws IllegalArgumentException if threshold is negative or NaN.
+     */
+    public static boolean isSymmetricPositiveSemiDefinite(final Matrix m, final double threshold) {
+        checkThreshold(threshold);
+        final var n = m.getRows();
+        if (n != m.getColumns()) {
+            return false;
+        }
+        return isPositiveSemiDefiniteBlock(m, n, threshold, new double[n * n], false);
+    }
+
+    /**
+     * Checks whether provided matrix is symmetric and positive semi-definite, using DEFAULT_COVARIANCE_THRESHOLD as
+     * relative threshold.
+     *
+     * @param m matrix to be checked.
+     * @return true if the matrix satisfies the check, false otherwise.
+     * @see #isSymmetricPositiveSemiDefinite(Matrix, double)
+     */
+    public static boolean isSymmetricPositiveSemiDefinite(final Matrix m) {
+        return isSymmetricPositiveSemiDefinite(m, DEFAULT_COVARIANCE_THRESHOLD);
+    }
+
+    /**
+     * Checks whether the leading n x n block of provided matrix is a valid covariance matrix (symmetric and
+     * positive semi-definite).
+     * <p>
+     * The check is relative to the variances, so that it does not depend on the units of each component: the
+     * block is considered symmetric when {@code |a_ij - a_ji| <= threshold * sqrt(a_ii * a_jj)} for every pair of
+     * elements, and the rows and columns of zero variances must be exactly zero. Definiteness is checked on the
+     * correlation matrix {@code D^-1/2 * A * D^-1/2} (with {@code D} the diagonal of the block), which is
+     * factorized with a symmetrically pivoted Cholesky factorization using {@code threshold} as tolerance.
+     * A covariance matrix may be singular (for example when a component is exactly known), so the
+     * positive semi-definite check is used. Use {@link #isSymmetricPositiveDefinite(Matrix, double)} for the
+     * strict variant, which also rejects singular matrices. Variances (diagonal elements) must be non-negative.
+     * The leading block overload allows, for instance, a 2D covariance stored in the upper-left block of a 3x3
+     * matrix to be checked without allocation.
+     * <p>
+     * Returns false if the block contains NaN or infinite values, or if any diagonal element (variance)
+     * is negative. This method does not allocate memory: the workspace is overwritten.
+     *
+     * @param m         matrix to be checked. It must have at least n rows and n columns.
+     * @param n         size of the leading square block to be checked.
+     * @param threshold relative threshold (zero or positive) used for symmetry and definiteness checks.
+     * @param workspace array used as temporary storage, with at least n * n elements.
+     * @return true if the block satisfies the check, false otherwise.
+     * @throws IllegalArgumentException if threshold is negative or NaN, n is lower than 1 or larger than
+     *                                  the number of rows or columns of m, or workspace is too small.
+     */
+    public static boolean isValidCovariance(
+            final Matrix m, final int n, final double threshold, final double[] workspace) {
+        return isSymmetricPositiveSemiDefinite(m, n, threshold, workspace);
+    }
+
+    /**
+     * Checks whether provided matrix is a valid covariance matrix (symmetric and
+     * positive semi-definite).
+     * <p>
+     * The check is relative to the variances, so that it does not depend on the units of each component: the
+     * matrix is considered symmetric when {@code |a_ij - a_ji| <= threshold * sqrt(a_ii * a_jj)} for every pair of
+     * elements, and the rows and columns of zero variances must be exactly zero. Definiteness is checked on the
+     * correlation matrix {@code D^-1/2 * A * D^-1/2} (with {@code D} the diagonal of the matrix), which is
+     * factorized with a symmetrically pivoted Cholesky factorization using {@code threshold} as tolerance.
+     * A covariance matrix may be singular (for example when a component is exactly known), so the
+     * positive semi-definite check is used. Use {@link #isSymmetricPositiveDefinite(Matrix, double)} for the
+     * strict variant, which also rejects singular matrices. Variances (diagonal elements) must be non-negative.
+     * The leading block overload allows, for instance, a 2D covariance stored in the upper-left block of a 3x3
+     * matrix to be checked without allocation.
+     * <p>
+     * Returns false if the matrix is not square, contains NaN or infinite values, or has any negative
+     * diagonal element (variance). This method allocates a temporary n * n array.
+     *
+     * @param m         matrix to be checked.
+     * @param threshold relative threshold (zero or positive) used for symmetry and definiteness checks.
+     * @return true if the matrix satisfies the check, false otherwise.
+     * @throws IllegalArgumentException if threshold is negative or NaN.
+     */
+    public static boolean isValidCovariance(final Matrix m, final double threshold) {
+        return isSymmetricPositiveSemiDefinite(m, threshold);
+    }
+
+    /**
+     * Checks whether provided matrix is a valid covariance matrix (symmetric and
+     * positive semi-definite), using DEFAULT_COVARIANCE_THRESHOLD as relative threshold.
+     *
+     * @param m matrix to be checked.
+     * @return true if the matrix satisfies the check, false otherwise.
+     * @see #isValidCovariance(Matrix, double)
+     */
+    public static boolean isValidCovariance(final Matrix m) {
+        return isSymmetricPositiveSemiDefinite(m);
     }
 
     /**
@@ -1520,7 +1710,6 @@ public class Utils {
 
         return dotProduct(firstOperand.getBuffer(), secondOperand.getBuffer(), jacobianFirst, jacobianSecond);
     }
-
 
     /**
      * Computes the Schur complement of a symmetric matrix.
@@ -1649,8 +1838,9 @@ public class Utils {
         } catch (final DecomposerException | RankDeficientMatrixException e) {
             // if matrix is numerically unstable or singular
             throw e;
-        } catch (final AlgebraException ignored) {
+        } catch (final AlgebraException e) {
             // Cholesky will not raise any other exception
+            throw new IllegalStateException(e);
         }
     }
 
@@ -1711,6 +1901,83 @@ public class Utils {
      * @param sqrt      true to return the square root of the Schur complement, which
      *                  is an upper triangular matrix, false to return the full Schur complement,
      *                  which is S'*S.
+     * @param result    instance where the Schur complement will be stored. If
+     *                  needed this instance will be resized.
+     * @throws IllegalArgumentException if m is not square, pos is greater or
+     *                                  equal than matrix size, or pos is zero.
+     * @throws DecomposerException      if m is numerically unstable.
+     * @see #schurc(com.irurueta.algebra.Matrix, int, boolean, boolean, com.irurueta.algebra.Matrix, com.irurueta.algebra.Matrix)
+     * @see <a href="http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices">http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices</a>
+     */
+    public static void schurc(final Matrix m, final int pos, final boolean fromStart, final boolean sqrt,
+                              final Matrix result) throws DecomposerException {
+        try {
+            schurc(m, pos, fromStart, sqrt, result, null);
+        } catch (final RankDeficientMatrixException e) {
+            // if no iA is provided, this exception is never raised.
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Computes the Schur complement of a symmetric matrix, returning always the
+     * full Schur complement.
+     *
+     * @param m         matrix to compute the Schur complement from
+     * @param pos       position to delimit the Schur complement.
+     * @param fromStart true to compute Schur complement of A, false to compute
+     *                  Schur complement of C.
+     * @param result    instance where the Schur complement will be stored. If
+     *                  needed this instance will be resized.
+     * @throws IllegalArgumentException if m is not square, pos is greater or
+     *                                  equal than matrix size, or pos is zero.
+     * @throws DecomposerException      if m is numerically unstable.
+     * @see #schurc(com.irurueta.algebra.Matrix, int, boolean, boolean, com.irurueta.algebra.Matrix, com.irurueta.algebra.Matrix)
+     * @see <a href="http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices">http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices</a>
+     */
+    public static void schurc(
+            final Matrix m, final int pos, final boolean fromStart, final Matrix result) throws DecomposerException {
+        try {
+            schurc(m, pos, fromStart, result, null);
+        } catch (final RankDeficientMatrixException e) {
+            // if no iA is provided, this exception is never raised.
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Computes the Schur complement of the sub-matrix A within a symmetric
+     * matrix, returning always the full Schur complement.
+     *
+     * @param m      matrix to compute the Schur complement from
+     * @param pos    position to delimit the Schur complement.
+     * @param result instance where the Schur complement will be stored. If
+     *               needed this instance will be resized.
+     * @throws IllegalArgumentException if m is not square, pos is greater or
+     *                                  equal than matrix size, or pos is zero.
+     * @throws DecomposerException      if m is numerically unstable.
+     * @see #schurc(com.irurueta.algebra.Matrix, int, boolean, boolean, com.irurueta.algebra.Matrix, com.irurueta.algebra.Matrix)
+     * @see <a href="http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices">http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices</a>
+     */
+    public static void schurc(final Matrix m, final int pos, final Matrix result) throws DecomposerException {
+        try {
+            schurc(m, pos, result, null);
+        } catch (final RankDeficientMatrixException e) {
+            // if no iA is provided, this exception is never raised.
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Computes the Schur complement of a symmetric matrix.
+     *
+     * @param m         matrix to compute the Schur complement from.
+     * @param pos       position to delimit the Schur complement.
+     * @param fromStart true to compute Schur complement of A, false to compute
+     *                  Schur complement of C.
+     * @param sqrt      true to return the square root of the Schur complement, which
+     *                  is an upper triangular matrix, false to return the full Schur complement,
+     *                  which is S'*S.
      * @param iA        instance where the inverse block will be stored, if provided.
      * @return a new matrix containing the Schur complement.
      * @throws IllegalArgumentException     if m is not square, pos is greater or
@@ -1737,15 +2004,13 @@ public class Utils {
         }
 
         final var size = fromStart ? pos : rows - pos;
-        Matrix result = null;
         try {
-            result = new Matrix(size, size);
-        } catch (final WrongSizeException ignored) {
-            // never happens
+            final var result = new Matrix(size, size);
+            schurc(m, pos, fromStart, sqrt, result, iA);
+            return result;
+        } catch (final WrongSizeException e) {
+            throw new IllegalStateException(e);
         }
-
-        schurc(m, pos, fromStart, sqrt, result, iA);
-        return result;
     }
 
     /**
@@ -1803,80 +2068,6 @@ public class Utils {
      * @param sqrt      true to return the square root of the Schur complement, which
      *                  is an upper triangular matrix, false to return the full Schur complement,
      *                  which is S'*S.
-     * @param result    instance where the Schur complement will be stored. If
-     *                  needed this instance will be resized.
-     * @throws IllegalArgumentException if m is not square, pos is greater or
-     *                                  equal than matrix size, or pos is zero.
-     * @throws DecomposerException      if m is numerically unstable.
-     * @see #schurc(com.irurueta.algebra.Matrix, int, boolean, boolean, com.irurueta.algebra.Matrix, com.irurueta.algebra.Matrix)
-     * @see <a href="http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices">http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices</a>
-     */
-    public static void schurc(final Matrix m, final int pos, final boolean fromStart, final boolean sqrt,
-                              final Matrix result) throws DecomposerException {
-        try {
-            schurc(m, pos, fromStart, sqrt, result, null);
-        } catch (final RankDeficientMatrixException ignored) {
-            // if no iA is provided, this exception is never raised.
-        }
-    }
-
-    /**
-     * Computes the Schur complement of a symmetric matrix, returning always the
-     * full Schur complement.
-     *
-     * @param m         matrix to compute the Schur complement from
-     * @param pos       position to delimit the Schur complement.
-     * @param fromStart true to compute Schur complement of A, false to compute
-     *                  Schur complement of C.
-     * @param result    instance where the Schur complement will be stored. If
-     *                  needed this instance will be resized.
-     * @throws IllegalArgumentException if m is not square, pos is greater or
-     *                                  equal than matrix size, or pos is zero.
-     * @throws DecomposerException      if m is numerically unstable.
-     * @see #schurc(com.irurueta.algebra.Matrix, int, boolean, boolean, com.irurueta.algebra.Matrix, com.irurueta.algebra.Matrix)
-     * @see <a href="http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices">http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices</a>
-     */
-    public static void schurc(
-            final Matrix m, final int pos, final boolean fromStart, final Matrix result) throws DecomposerException {
-        try {
-            schurc(m, pos, fromStart, result, null);
-        } catch (final RankDeficientMatrixException ignored) {
-            // if no iA is provided, this exception is never raised.
-        }
-    }
-
-    /**
-     * Computes the Schur complement of the sub-matrix A within a symmetric
-     * matrix, returning always the full Schur complement.
-     *
-     * @param m      matrix to compute the Schur complement from
-     * @param pos    position to delimit the Schur complement.
-     * @param result instance where the Schur complement will be stored. If
-     *               needed this instance will be resized.
-     * @throws IllegalArgumentException if m is not square, pos is greater or
-     *                                  equal than matrix size, or pos is zero.
-     * @throws DecomposerException      if m is numerically unstable.
-     * @see #schurc(com.irurueta.algebra.Matrix, int, boolean, boolean, com.irurueta.algebra.Matrix, com.irurueta.algebra.Matrix)
-     * @see <a href="http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices">http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices</a>
-     */
-    public static void schurc(final Matrix m, final int pos, final Matrix result) throws DecomposerException {
-        try {
-            schurc(m, pos, result, null);
-        } catch (final RankDeficientMatrixException ignored) {
-            // if no iA is provided, this exception is never raised.
-        }
-    }
-
-    /**
-     * Computes the Schur complement of a symmetric matrix.
-     *
-     * @param m         matrix to compute the Schur complement from.
-     * @param pos       position to delimit the Schur complement.
-     * @param fromStart true to compute Schur complement of A, false to compute
-     *                  Schur complement of C.
-     * @param sqrt      true to return the square root of the Schur complement, which
-     *                  is an upper triangular matrix, false to return the full Schur complement,
-     *                  which is S'*S.
      * @return a new matrix containing the Schur complement.
      * @throws IllegalArgumentException if m is not square, pos is greater or
      *                                  equal than matrix size, or pos is zero.
@@ -1886,14 +2077,12 @@ public class Utils {
      */
     public static Matrix schurcAndReturnNew(
             final Matrix m, final int pos, final boolean fromStart, final boolean sqrt) throws DecomposerException {
-        Matrix result = null;
         try {
-            result = schurcAndReturnNew(m, pos, fromStart, sqrt, null);
-        } catch (final RankDeficientMatrixException ignored) {
+            return schurcAndReturnNew(m, pos, fromStart, sqrt, null);
+        } catch (final RankDeficientMatrixException e) {
             // if no iA is provided, this exception is never raised.
+            throw new IllegalStateException(e);
         }
-
-        return result;
     }
 
     /**
@@ -1913,14 +2102,12 @@ public class Utils {
      */
     public static Matrix schurcAndReturnNew(
             final Matrix m, final int pos, final boolean fromStart) throws DecomposerException {
-        Matrix result = null;
         try {
-            result = schurcAndReturnNew(m, pos, fromStart, null);
-        } catch (final RankDeficientMatrixException ignored) {
+            return schurcAndReturnNew(m, pos, fromStart, null);
+        } catch (final RankDeficientMatrixException e) {
             // if no iA is provided, this exception is never raised.
+            throw new IllegalStateException(e);
         }
-
-        return result;
     }
 
     /**
@@ -1937,13 +2124,281 @@ public class Utils {
      * @see <a href="http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices">http://scicomp.stackexchange.com/questions/5050/cholesky-factorization-of-block-matrices</a>
      */
     public static Matrix schurcAndReturnNew(final Matrix m, final int pos) throws DecomposerException {
-        Matrix result = null;
         try {
-            result = schurcAndReturnNew(m, pos, null);
-        } catch (final RankDeficientMatrixException ignored) {
+            return schurcAndReturnNew(m, pos, null);
+        } catch (final RankDeficientMatrixException e) {
             // if no iA is provided, this exception is never raised.
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Internal method to compute skew matrix.
+     *
+     * @param m          Matrix of size 3x1 or 1x3 that will be used to compute the
+     *                   skew-symmetric matrix.
+     * @param result     Matrix where skew matrix is stored
+     * @param columnwise boolean indicating whether m is column-wise
+     * @throws WrongSizeException Exception thrown if provided m matrix doesn't
+     *                            have proper size
+     */
+    private static void internalSkewMatrix(
+            final Matrix m, final Matrix result, final boolean columnwise) throws WrongSizeException {
+        if (result.getRows() != VECTOR_LENGTH || result.getColumns() != VECTOR_LENGTH) {
+            // resize result
+            result.resize(VECTOR_LENGTH, VECTOR_LENGTH);
         }
 
-        return result;
+        result.initialize(0.0);
+
+        result.setElementAt(0, 1, -m.getElementAtIndex(2, columnwise));
+        result.setElementAt(0, 2, m.getElementAtIndex(1, columnwise));
+        result.setElementAt(1, 0, m.getElementAtIndex(2, columnwise));
+        result.setElementAt(1, 2, -m.getElementAtIndex(0, columnwise));
+        result.setElementAt(2, 0, -m.getElementAtIndex(1, columnwise));
+        result.setElementAt(2, 1, m.getElementAtIndex(0, columnwise));
+    }
+
+    /**
+     * Checks that provided jacobian, if any, has the expected size for skew matrix computation.
+     *
+     * @param jacobian jacobian to be checked, can be null.
+     * @throws WrongSizeException if jacobian is not 9x3.
+     */
+    private static void checkSkewJacobianSize(final Matrix jacobian) throws WrongSizeException {
+        if (jacobian != null
+                && (jacobian.getRows() != SKEW_JACOBIAN_ROWS || jacobian.getColumns() != SKEW_JACOBIAN_COLUMNS)) {
+            throw new WrongSizeException(JACOBIAN_9X3_MESSAGE);
+        }
+    }
+
+    /**
+     * Fills the jacobian of the skew matrix, if provided.
+     *
+     * @param jacobian jacobian to be filled, can be null.
+     */
+    private static void fillSkewJacobian(final Matrix jacobian) {
+        if (jacobian != null) {
+            jacobian.initialize(0.0);
+            jacobian.setElementAt(IDX_5, 0, 1.0);
+            jacobian.setElementAt(IDX_7, 0, -1.0);
+
+            jacobian.setElementAt(2, 1, -1.0);
+            jacobian.setElementAt(IDX_6, 1, 1.0);
+
+            jacobian.setElementAt(1, 2, 1.0);
+            jacobian.setElementAt(IDX_3, 2, -1.0);
+        }
+    }
+
+    /**
+     * Checks that provided threshold is zero or positive.
+     *
+     * @param threshold threshold to be checked.
+     * @throws IllegalArgumentException if threshold is negative or NaN.
+     */
+    private static void checkThreshold(final double threshold) {
+        if (!(threshold >= MIN_THRESHOLD)) {
+            throw new IllegalArgumentException(INVALID_THRESHOLD_MESSAGE);
+        }
+    }
+
+    /**
+     * Checks that provided leading block size and workspace are valid for provided matrix.
+     *
+     * @param m         matrix containing the block.
+     * @param n         size of the leading square block.
+     * @param workspace temporary storage.
+     * @throws IllegalArgumentException if n is lower than 1 or larger than the number of rows or columns
+     *                                  of m, or if workspace has less than n * n elements.
+     */
+    private static void checkBlock(final Matrix m, final int n, final double[] workspace) {
+        if (n < 1 || n > m.getRows() || n > m.getColumns()) {
+            throw new IllegalArgumentException(INVALID_BLOCK_SIZE_MESSAGE);
+        }
+        if (workspace.length < n * n) {
+            throw new IllegalArgumentException(WORKSPACE_TOO_SMALL_MESSAGE);
+        }
+    }
+
+    /**
+     * Checks whether the leading n x n block of a matrix is symmetric and positive (semi-)definite. The block is
+     * normalized by its variances into a correlation matrix, which is factorized with a symmetrically pivoted
+     * Cholesky factorization using provided threshold as absolute tolerance. Arguments are assumed to be already
+     * validated. Nothing is allocated.
+     *
+     * @param m         matrix containing the block.
+     * @param n         size of the leading square block.
+     * @param threshold relative threshold.
+     * @param workspace temporary storage with at least n * n elements.
+     * @param definite  true to require positive definiteness, false to accept positive semi-definiteness.
+     * @return true if the block satisfies the requirements, false otherwise.
+     */
+    private static boolean isPositiveSemiDefiniteBlock(
+            final Matrix m, final int n, final double threshold, final double[] workspace, final boolean definite) {
+        if (!fillCorrelationBlock(m, n, threshold, workspace)) {
+            return false;
+        }
+
+        for (var k = 0; k < n; k++) {
+            final var p = findLargestDiagonal(workspace, n, k);
+            final var pivot = workspace[p + p * n];
+            // negated comparison also rejects NaN pivots
+            if (!(pivot > threshold)) {
+                return !definite && isTrailingBlockNegligible(workspace, n, k, threshold);
+            }
+
+            swapSymmetric(workspace, n, k, p);
+            for (var j = k + 1; j < n; j++) {
+                // dividing before multiplying prevents overflow
+                final var factor = workspace[k + j * n] / pivot;
+                for (var i = k + 1; i < n; i++) {
+                    workspace[i + j * n] -= workspace[i + k * n] * factor;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Validates the leading block of a matrix and copies into the workspace its symmetrised version normalized by
+     * its standard deviations (the square roots of its diagonal elements), which is a correlation matrix having
+     * ones on the diagonal (or zeros for zero variances).
+     * The block is valid when all its elements are finite, its diagonal elements are non-negative, each pair of
+     * elements satisfies {@code |a_ij - a_ji| <= threshold * sqrt(a_ii * a_jj)}, and the rows and columns of zero
+     * variances are zero.
+     *
+     * @param m         matrix containing the block.
+     * @param n         size of the leading square block.
+     * @param threshold relative threshold.
+     * @param workspace array where the normalized block is stored in column-major order.
+     * @return true if the block is valid, false otherwise.
+     */
+    private static boolean fillCorrelationBlock(
+            final Matrix m, final int n, final double threshold, final double[] workspace) {
+        final var buffer = m.getBuffer();
+        final var rows = m.getRows();
+
+        // standard deviations are temporarily stored on the diagonal of the workspace
+        for (var i = 0; i < n; i++) {
+            final var variance = buffer[i + i * rows];
+            // negated comparison also rejects NaN
+            if (!(variance >= 0.0) || variance == Double.POSITIVE_INFINITY) {
+                return false;
+            }
+            workspace[i + i * n] = Math.sqrt(variance);
+        }
+
+        for (var j = 1; j < n; j++) {
+            for (var i = 0; i < j; i++) {
+                final var correlation = normalizedPair(buffer[i + j * rows], buffer[j + i * rows],
+                        workspace[i + i * n], workspace[j + j * n], threshold);
+                if (Double.isNaN(correlation)) {
+                    return false;
+                }
+                workspace[i + j * n] = correlation;
+                workspace[j + i * n] = correlation;
+            }
+        }
+
+        for (var i = 0; i < n; i++) {
+            workspace[i + i * n] = workspace[i + i * n] > 0.0 ? 1.0 : 0.0;
+        }
+        return true;
+    }
+
+    /**
+     * Normalizes a symmetric pair of elements by the standard deviations of their row and column.
+     *
+     * @param upper     element (i, j).
+     * @param lower     element (j, i).
+     * @param stdI      standard deviation of row i.
+     * @param stdJ      standard deviation of column j.
+     * @param threshold relative threshold.
+     * @return average of both normalized elements, or NaN if any element is not finite, if both elements are not
+     * equal up to the relative threshold, or if a standard deviation is zero and any element is not zero.
+     */
+    private static double normalizedPair(
+            final double upper, final double lower, final double stdI, final double stdJ, final double threshold) {
+        if (!Double.isFinite(upper) || !Double.isFinite(lower)) {
+            return Double.NaN;
+        }
+        if (stdI == 0.0 || stdJ == 0.0) {
+            // a component with zero variance cannot be correlated with any other
+            return upper == 0.0 && lower == 0.0 ? 0.0 : Double.NaN;
+        }
+
+        // dividing twice prevents overflow of the product of standard deviations
+        final var normalizedUpper = upper / stdI / stdJ;
+        final var normalizedLower = lower / stdI / stdJ;
+        // negated comparison also rejects NaN produced by infinite normalized values
+        if (!(Math.abs(normalizedUpper - normalizedLower) <= threshold)) {
+            return Double.NaN;
+        }
+        // halving before adding prevents overflow
+        return normalizedUpper / 2.0 + normalizedLower / 2.0;
+    }
+
+    /**
+     * Finds the index of the largest diagonal element among the trailing block starting at k.
+     *
+     * @param w column-major n x n array.
+     * @param n size of the array.
+     * @param k first index of the trailing block.
+     * @return index of the largest diagonal element.
+     */
+    private static int findLargestDiagonal(final double[] w, final int n, final int k) {
+        var p = k;
+        for (var i = k + 1; i < n; i++) {
+            if (w[i + i * n] > w[p + p * n]) {
+                p = i;
+            }
+        }
+        return p;
+    }
+
+    /**
+     * Checks that all elements of the trailing block starting at k are, in absolute value, not larger than
+     * the tolerance.
+     *
+     * @param w   column-major n x n array.
+     * @param n   size of the array.
+     * @param k   first index of the trailing block.
+     * @param tol absolute tolerance.
+     * @return true if all elements are negligible, false otherwise.
+     */
+    private static boolean isTrailingBlockNegligible(final double[] w, final int n, final int k, final double tol) {
+        for (var j = k; j < n; j++) {
+            for (var i = k; i < n; i++) {
+                if (!(Math.abs(w[i + j * n]) <= tol)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Swaps rows and columns k and p of a symmetric column-major n x n array.
+     *
+     * @param w column-major n x n array.
+     * @param n size of the array.
+     * @param k first index.
+     * @param p second index.
+     */
+    private static void swapSymmetric(final double[] w, final int n, final int k, final int p) {
+        if (k == p) {
+            return;
+        }
+        for (var i = 0; i < n; i++) {
+            final var tmp = w[i + k * n];
+            w[i + k * n] = w[i + p * n];
+            w[i + p * n] = tmp;
+        }
+        for (var j = 0; j < n; j++) {
+            final var tmp = w[k + j * n];
+            w[k + j * n] = w[p + j * n];
+            w[p + j * n] = tmp;
+        }
     }
 }

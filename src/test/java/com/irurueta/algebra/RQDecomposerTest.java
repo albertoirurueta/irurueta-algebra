@@ -18,45 +18,85 @@ package com.irurueta.algebra;
 import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * Tests {@link RQDecomposer}.
+ */
 class RQDecomposerTest {
 
+    /**
+     * Minimum number of rows of random matrices.
+     */
     private static final int MIN_ROWS = 1;
+
+    /**
+     * Maximum number of rows of random matrices.
+     */
     private static final int MAX_ROWS = 50;
 
+    /**
+     * Minimum number of columns of random matrices.
+     */
     private static final int MIN_COLUMNS = 1;
+
+    /**
+     * Maximum number of columns of random matrices.
+     */
     private static final int MAX_COLUMNS = 50;
 
+    /**
+     * Margin added to the column range so that matrices have strictly more columns than rows.
+     */
+    private static final int WIDE_COLUMNS_MARGIN = 2;
+
+    /**
+     * Minimum value of random matrix elements.
+     */
     private static final int MIN_RANDOM_VALUE = 0;
+
+    /**
+     * Maximum value of random matrix elements.
+     */
     private static final int MAX_RANDOM_VALUE = 100;
 
+    /**
+     * Relative error used when comparing diagonal values of orthogonality products.
+     */
     private static final double RELATIVE_ERROR = 1.0;
+
+    /**
+     * Absolute error used when comparing values obtained from decompositions.
+     */
     private static final double ROUND_ERROR = 1e-3;
 
+    /**
+     * Verifies that a decomposer created without arguments is not ready and has no decomposition.
+     */
     @Test
-    void testConstructor() throws WrongSizeException, LockedException {
-        final var randomizer = new UniformRandomizer();
-        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
-        final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
-
-        final var m = Matrix.createWithUniformRandomValues(rows, columns, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-
-        var decomposer = new RQDecomposer();
+    void constructor_whenNoArguments_isNotReady() {
+        final var decomposer = new RQDecomposer();
 
         assertFalse(decomposer.isReady());
         assertFalse(decomposer.isLocked());
         assertFalse(decomposer.isDecompositionAvailable());
         assertEquals(DecomposerType.RQ_DECOMPOSITION, decomposer.getDecomposerType());
+    }
 
-        decomposer.setInputMatrix(m);
-        assertTrue(decomposer.isReady());
-        assertFalse(decomposer.isLocked());
-        assertFalse(decomposer.isDecompositionAvailable());
-        assertEquals(m, decomposer.getInputMatrix());
-        assertEquals(DecomposerType.RQ_DECOMPOSITION, decomposer.getDecomposerType());
+    /**
+     * Verifies that a decomposer created with an input matrix is ready and keeps that matrix.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void constructor_whenInputMatrix_isReadyAndKeepsMatrix() throws WrongSizeException {
+        final var m = createRandomMatrix();
 
-        decomposer = new RQDecomposer(m);
+        final var decomposer = new RQDecomposer(m);
+
         assertTrue(decomposer.isReady());
         assertFalse(decomposer.isLocked());
         assertFalse(decomposer.isDecompositionAvailable());
@@ -64,8 +104,37 @@ class RQDecomposerTest {
         assertEquals(DecomposerType.RQ_DECOMPOSITION, decomposer.getDecomposerType());
     }
 
+    /**
+     * Verifies that setting an input matrix makes the decomposer ready without computing any decomposition.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     * @throws LockedException    never happens.
+     */
     @Test
-    void testGetSetInputMatrix() throws WrongSizeException, LockedException, NotReadyException, DecomposerException {
+    void setInputMatrix_whenValidMatrix_makesDecomposerReady() throws WrongSizeException, LockedException {
+        final var m = createRandomMatrix();
+
+        final var decomposer = new RQDecomposer();
+        decomposer.setInputMatrix(m);
+
+        assertTrue(decomposer.isReady());
+        assertFalse(decomposer.isLocked());
+        assertFalse(decomposer.isDecompositionAvailable());
+        assertEquals(m, decomposer.getInputMatrix());
+        assertEquals(DecomposerType.RQ_DECOMPOSITION, decomposer.getDecomposerType());
+    }
+
+    /**
+     * Verifies that decomposition becomes unavailable when a new input matrix is set after decomposing.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     * @throws LockedException    never happens.
+     * @throws NotReadyException  never happens.
+     * @throws DecomposerException never happens.
+     */
+    @Test
+    void setInputMatrix_whenAlreadyDecomposed_invalidatesDecomposition() throws WrongSizeException, LockedException,
+            NotReadyException, DecomposerException {
 
         // RQ decomposition works for any rectangular matrix size
         final var randomizer = new UniformRandomizer();
@@ -102,22 +171,33 @@ class RQDecomposerTest {
         assertEquals(m, decomposer.getInputMatrix());
     }
 
+    /**
+     * Verifies that decomposing without an input matrix throws {@link NotReadyException}.
+     */
     @Test
-    void testDecompose() throws WrongSizeException, LockedException, DecomposerException, NotReadyException,
-            NotAvailableException {
-        // Works for any rectangular matrix size having rows < columns (it also
-        // works for square matrices)
-        final var randomizer = new UniformRandomizer();
-        final var columns = randomizer.nextInt(MIN_COLUMNS + 2, MAX_COLUMNS + 2);
-        final var rows = randomizer.nextInt(MIN_ROWS, columns - 1);
-
-        var m = Matrix.createWithUniformRandomValues(rows, columns, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-
+    void decompose_whenNoInputMatrix_throwsNotReadyException() {
         final var decomposer = new RQDecomposer();
 
-        // Force NotReadyException
         assertThrows(NotReadyException.class, decomposer::decompose);
+    }
 
+    /**
+     * Verifies that a matrix with fewer rows than columns is decomposed so that R * Q equals the input matrix.
+     *
+     * @throws WrongSizeException  if a matrix cannot be created.
+     * @throws LockedException     never happens.
+     * @throws DecomposerException never happens.
+     * @throws NotReadyException   never happens.
+     * @throws NotAvailableException never happens.
+     */
+    @Test
+    void decompose_whenWideMatrix_decomposesIntoRAndQ() throws WrongSizeException, LockedException,
+            DecomposerException, NotReadyException, NotAvailableException {
+        // Works for any rectangular matrix size having rows < columns (it also
+        // works for square matrices)
+        final var m = createWideRandomMatrix();
+
+        final var decomposer = new RQDecomposer();
         decomposer.setInputMatrix(m);
 
         assertTrue(decomposer.isReady());
@@ -133,36 +213,68 @@ class RQDecomposerTest {
         assertEquals(m, decomposer.getInputMatrix());
 
         // Check decomposition
-        final var  r = decomposer.getR();
+        final var r = decomposer.getR();
         final var q = decomposer.getQ();
 
         final var m2 = r.multiplyAndReturnNew(q);
 
         assertEquals(m2.getRows(), m.getRows());
         assertEquals(m2.getColumns(), m.getColumns());
-        assertTrue(m.equals(m2, ROUND_ERROR));
+        assertTrue(m.equals(m2, ROUND_ERROR), "Decomposition product does not match input matrix");
+    }
 
-        // Force DecomposerException
-        m = Matrix.createWithUniformRandomValues(columns, rows, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-        decomposer.setInputMatrix(m);
+    /**
+     * Verifies that a matrix with more rows than columns throws {@link DecomposerException}.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     * @throws LockedException    never happens.
+     */
+    @Test
+    void decompose_whenMoreRowsThanColumns_throwsDecomposerException() throws WrongSizeException, LockedException {
+        final var randomizer = new UniformRandomizer();
+        final var columns = randomizer.nextInt(MIN_COLUMNS + WIDE_COLUMNS_MARGIN, MAX_COLUMNS + WIDE_COLUMNS_MARGIN);
+        final var rows = randomizer.nextInt(MIN_ROWS, columns - 1);
+
+        final var m = Matrix.createWithUniformRandomValues(columns, rows, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var decomposer = new RQDecomposer(m);
+
         assertThrows(DecomposerException.class, decomposer::decompose);
     }
 
+    /**
+     * Verifies that retrieving R before decomposing throws {@link NotAvailableException}.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     * @throws LockedException    never happens.
+     */
     @Test
-    void testGetR() throws WrongSizeException, LockedException, NotReadyException, DecomposerException,
-            NotAvailableException {
+    void getR_whenNotDecomposed_throwsNotAvailableException() throws WrongSizeException, LockedException {
+        final var decomposer = new RQDecomposer(createWideRandomMatrix());
+
+        assertThrows(NotAvailableException.class, decomposer::getR);
+    }
+
+    /**
+     * Verifies that R has the size of the input matrix and zeros below its main diagonal.
+     *
+     * @throws WrongSizeException    if a matrix cannot be created.
+     * @throws LockedException       never happens.
+     * @throws NotReadyException     never happens.
+     * @throws DecomposerException   never happens.
+     * @throws NotAvailableException never happens.
+     */
+    @Test
+    void getR_whenDecomposed_returnsUpperTriangularMatrix() throws WrongSizeException, LockedException,
+            NotReadyException, DecomposerException, NotAvailableException {
 
         final var randomizer = new UniformRandomizer();
-        final var columns = randomizer.nextInt(MIN_COLUMNS + 2, MAX_COLUMNS + 2);
+        final var columns = randomizer.nextInt(MIN_COLUMNS + WIDE_COLUMNS_MARGIN, MAX_COLUMNS + WIDE_COLUMNS_MARGIN);
         final var rows = randomizer.nextInt(MIN_ROWS, columns - 1);
 
         final var decomposer = new RQDecomposer();
 
         final var m = Matrix.createWithUniformRandomValues(rows, columns, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         decomposer.setInputMatrix(m);
-
-        // Force NotAvailableException
-        assertThrows(NotAvailableException.class, decomposer::getR);
 
         decomposer.decompose();
         final var r = decomposer.getR();
@@ -179,50 +291,80 @@ class RQDecomposerTest {
         }
     }
 
+    /**
+     * Verifies that retrieving Q before decomposing throws {@link NotAvailableException}.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     * @throws LockedException    never happens.
+     */
     @Test
-    void testGetQ() throws WrongSizeException, LockedException, NotReadyException, DecomposerException,
-            NotAvailableException {
+    void getQ_whenNotDecomposed_throwsNotAvailableException() throws WrongSizeException, LockedException {
+        final var decomposer = new RQDecomposer(createWideRandomMatrix());
+
+        assertThrows(NotAvailableException.class, decomposer::getQ);
+    }
+
+    /**
+     * Verifies that Q is orthogonal when decomposing a non-square matrix having fewer rows than columns.
+     *
+     * @throws WrongSizeException    if a matrix cannot be created.
+     * @throws LockedException       never happens.
+     * @throws NotReadyException     never happens.
+     * @throws DecomposerException   never happens.
+     * @throws NotAvailableException never happens.
+     */
+    @Test
+    void getQ_whenWideMatrix_returnsOrthogonalMatrix() throws WrongSizeException, LockedException,
+            NotReadyException, DecomposerException, NotAvailableException {
 
         final var randomizer = new UniformRandomizer();
-        final var columns = randomizer.nextInt(MIN_COLUMNS + 2, MAX_COLUMNS + 2);
+        final var columns = randomizer.nextInt(MIN_COLUMNS + WIDE_COLUMNS_MARGIN, MAX_COLUMNS + WIDE_COLUMNS_MARGIN);
         final var rows = randomizer.nextInt(MIN_ROWS, columns - 1);
 
         final var decomposer = new RQDecomposer();
 
         // Test for non-square matrix having rows <= columns
-        var m = Matrix.createWithUniformRandomValues(rows, columns, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var m = Matrix.createWithUniformRandomValues(rows, columns, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         decomposer.setInputMatrix(m);
 
-        // Force NotAvailableException
-        assertThrows(NotAvailableException.class, decomposer::getQ);
-
         decomposer.decompose();
-        var q = decomposer.getQ();
+        final var q = decomposer.getQ();
 
         assertEquals(columns, q.getRows());
         assertEquals(columns, q.getColumns());
 
         // Q is an orthogonal matrix, which mean that Q * Q' = I
-        var qTransposed = q.transposeAndReturnNew();
+        final var qTransposed = q.transposeAndReturnNew();
 
-        var test = qTransposed.multiplyAndReturnNew(q);
+        final var test = qTransposed.multiplyAndReturnNew(q);
 
         assertEquals(columns, test.getRows());
         assertEquals(columns, test.getColumns());
 
         // Check that test is similar to identity
-        for (var j = 0; j < rows; j++) {
-            for (var i = 0; i < rows; i++) {
-                if (i == j) {
-                    assertEquals(1.0, Math.abs(test.getElementAt(i, j)), RELATIVE_ERROR);
-                } else {
-                    assertEquals(0.0, test.getElementAt(i, j), ROUND_ERROR);
-                }
-            }
-        }
+        assertSimilarToIdentity(test, rows);
+    }
+
+    /**
+     * Verifies that Q is orthogonal when decomposing a square matrix.
+     *
+     * @throws WrongSizeException    if a matrix cannot be created.
+     * @throws LockedException       never happens.
+     * @throws NotReadyException     never happens.
+     * @throws DecomposerException   never happens.
+     * @throws NotAvailableException never happens.
+     */
+    @Test
+    void getQ_whenSquareMatrix_returnsOrthogonalMatrix() throws WrongSizeException, LockedException,
+            NotReadyException, DecomposerException, NotAvailableException {
+
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+
+        final var decomposer = new RQDecomposer();
 
         // Test for square matrix
-        m = Matrix.createWithUniformRandomValues(rows, rows, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var m = Matrix.createWithUniformRandomValues(rows, rows, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         decomposer.setInputMatrix(m);
 
         // Force NotAvailableException
@@ -230,26 +372,64 @@ class RQDecomposerTest {
 
         decomposer.decompose();
 
-        q = decomposer.getQ();
+        final var q = decomposer.getQ();
 
         assertEquals(rows, q.getRows());
         assertEquals(rows, q.getColumns());
 
         // Q is an orthogonal matrix, which means that Q * Q' = I
-        qTransposed = q.transposeAndReturnNew();
+        final var qTransposed = q.transposeAndReturnNew();
 
-        test = qTransposed.multiplyAndReturnNew(q);
+        final var test = qTransposed.multiplyAndReturnNew(q);
 
         assertEquals(rows, test.getRows());
         assertEquals(rows, test.getColumns());
 
         // Check that test is similar to identity
-        for (var j = 0; j < rows; j++) {
-            for (var i = 0; i < rows; i++) {
+        assertSimilarToIdentity(test, rows);
+    }
+
+    /**
+     * Creates a random matrix of random size.
+     *
+     * @return created matrix.
+     * @throws WrongSizeException if the matrix cannot be created.
+     */
+    private static Matrix createRandomMatrix() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+        final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
+
+        return Matrix.createWithUniformRandomValues(rows, columns, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+    }
+
+    /**
+     * Creates a random matrix having strictly fewer rows than columns.
+     *
+     * @return created matrix.
+     * @throws WrongSizeException if the matrix cannot be created.
+     */
+    private static Matrix createWideRandomMatrix() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var columns = randomizer.nextInt(MIN_COLUMNS + WIDE_COLUMNS_MARGIN, MAX_COLUMNS + WIDE_COLUMNS_MARGIN);
+        final var rows = randomizer.nextInt(MIN_ROWS, columns - 1);
+
+        return Matrix.createWithUniformRandomValues(rows, columns, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+    }
+
+    /**
+     * Asserts that the top-left block of provided matrix is similar to the identity matrix.
+     *
+     * @param matrix matrix to be checked.
+     * @param size   size of the top-left block to be checked.
+     */
+    private static void assertSimilarToIdentity(final Matrix matrix, final int size) {
+        for (var j = 0; j < size; j++) {
+            for (var i = 0; i < size; i++) {
                 if (i == j) {
-                    assertEquals(1.0, Math.abs(test.getElementAt(i, j)), RELATIVE_ERROR);
+                    assertEquals(1.0, Math.abs(matrix.getElementAt(i, j)), RELATIVE_ERROR);
                 } else {
-                    assertEquals(0.0, test.getElementAt(i, j), ROUND_ERROR);
+                    assertEquals(0.0, matrix.getElementAt(i, j), ROUND_ERROR);
                 }
             }
         }

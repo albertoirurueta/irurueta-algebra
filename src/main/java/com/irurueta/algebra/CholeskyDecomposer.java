@@ -179,8 +179,8 @@ public class CholeskyDecomposer extends Decomposer {
             }
         }
 
-        this.spd = localSpd;
-        this.r = localR;
+        spd = localSpd;
+        r = localR;
 
         locked = false;
     }

@@ -315,8 +315,8 @@ public class LUDecomposer extends Decomposer {
         if (pivottedL.getRows() != rows || pivottedL.getColumns() != columns) {
             try {
                 pivottedL.resize(rows, columns);
-            } catch (final WrongSizeException ignored) {
-                // never happens
+            } catch (final WrongSizeException e) {
+                throw new IllegalStateException(e);
             }
         }
 
@@ -358,14 +358,13 @@ public class LUDecomposer extends Decomposer {
         final var rows = lu.getRows();
         final var columns = lu.getColumns();
 
-        Matrix out = null;
         try {
-            out = new Matrix(rows, columns);
-        } catch (final WrongSizeException ignored) {
-            // never happens
+            final var out = new Matrix(rows, columns);
+            getPivottedL(out);
+            return out;
+        } catch (final WrongSizeException e) {
+            throw new IllegalStateException(e);
         }
-        getPivottedL(out);
-        return out;
     }
 
     /**
@@ -396,8 +395,8 @@ public class LUDecomposer extends Decomposer {
         if (l.getRows() != rows || l.getColumns() != columns) {
             try {
                 l.resize(rows, columns);
-            } catch (final WrongSizeException ignored) {
-                // never happens
+            } catch (final WrongSizeException e) {
+                throw new IllegalStateException(e);
             }
         }
 
@@ -438,14 +437,13 @@ public class LUDecomposer extends Decomposer {
 
         final var rows = lu.getRows();
         final var columns = lu.getColumns();
-        Matrix out = null;
         try {
-            out = new Matrix(rows, columns);
-        } catch (final WrongSizeException ignored) {
-            //never happens
+            final var out = new Matrix(rows, columns);
+            getL(out);
+            return out;
+        } catch (final WrongSizeException e) {
+            throw new IllegalStateException(e);
         }
-        getL(out);
-        return out;
     }
 
     /**
@@ -472,8 +470,8 @@ public class LUDecomposer extends Decomposer {
         if (u.getRows() != columns || u.getColumns() != columns) {
             try {
                 u.resize(columns, columns);
-            } catch (final WrongSizeException ignored) {
-                // never happens
+            } catch (final WrongSizeException e) {
+                throw new IllegalStateException(e);
             }
         }
         for (var i = 0; i < columns; i++) {
@@ -507,14 +505,13 @@ public class LUDecomposer extends Decomposer {
         }
 
         final var columns = lu.getColumns();
-        Matrix out = null;
         try {
-            out = new Matrix(columns, columns);
-        } catch (final WrongSizeException ignored) {
-            // never happens
+            final var out = new Matrix(columns, columns);
+            getU(out);
+            return out;
+        } catch (final WrongSizeException e) {
+            throw new IllegalStateException(e);
         }
-        getU(out);
-        return out;
     }
 
     /**
@@ -527,7 +524,7 @@ public class LUDecomposer extends Decomposer {
      */
     public int[] getPivot() throws NotAvailableException {
 
-        if (!this.isDecompositionAvailable()) {
+        if (!isDecompositionAvailable()) {
             throw new NotAvailableException();
         }
         return piv;
@@ -572,8 +569,8 @@ public class LUDecomposer extends Decomposer {
             throw new WrongSizeException();
         }
 
-        double d = pivSign;
-        for (int j = 0; j < columns; j++) {
+        var d = (double) pivSign;
+        for (var j = 0; j < columns; j++) {
             d *= lu.getElementAt(j, j);
         }
 

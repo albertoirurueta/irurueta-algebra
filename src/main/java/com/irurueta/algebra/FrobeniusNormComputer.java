@@ -57,6 +57,20 @@ public class FrobeniusNormComputer extends NormComputer {
     }
 
     /**
+     * Computes norm of provided array.
+     *
+     * @param array array being used for norm computation.
+     * @return norm of provided vector.
+     */
+    public static double norm(final double[] array) {
+        var sum = 0.0;
+        for (final var value : array) {
+            sum += value * value;
+        }
+        return Math.sqrt(sum);
+    }
+
+    /**
      * Computes norm of provided array and stores the jacobian into provided
      * instance.
      *
@@ -80,20 +94,6 @@ public class FrobeniusNormComputer extends NormComputer {
     @Override
     public double getNorm(final Matrix m) {
         return norm(m);
-    }
-
-    /**
-     * Computes norm of provided array.
-     *
-     * @param array array being used for norm computation.
-     * @return norm of provided vector.
-     */
-    public static double norm(final double[] array) {
-        var sum = 0.0;
-        for (final var value : array) {
-            sum += value * value;
-        }
-        return Math.sqrt(sum);
     }
 
     /**

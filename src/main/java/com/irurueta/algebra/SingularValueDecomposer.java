@@ -255,8 +255,8 @@ public class SingularValueDecomposer extends Decomposer {
         w = new double[n];
         try {
             v = new Matrix(n, n);
-        } catch (final WrongSizeException ignored) {
-            // never happens
+        } catch (final WrongSizeException e) {
+            throw new IllegalStateException(e);
         }
         try {
             internalDecompose();
@@ -309,7 +309,7 @@ public class SingularValueDecomposer extends Decomposer {
             throw new IllegalArgumentException();
         }
 
-        this.maxIters = maxIterations;
+        maxIters = maxIterations;
     }
 
     /**
@@ -624,7 +624,7 @@ public class SingularValueDecomposer extends Decomposer {
         }
 
         var r = 0;
-        for (var aW : w) {
+        for (final var aW : w) {
             if (aW > singularValueThreshold) {
                 r++;
             }
@@ -795,14 +795,13 @@ public class SingularValueDecomposer extends Decomposer {
         final var rows = inputMatrix.getRows();
         final var rank = getRank(singularValueThreshold);
 
-        Matrix out;
         try {
-            out = new Matrix(rows, rank);
+            final var out = new Matrix(rows, rank);
+            internalGetRange(rank, singularValueThreshold, out);
+            return out;
         } catch (final WrongSizeException e) {
             throw new NotAvailableException(e);
         }
-        internalGetRange(rank, singularValueThreshold, out);
-        return out;
     }
 
     /**
@@ -907,14 +906,13 @@ public class SingularValueDecomposer extends Decomposer {
 
         final var columns = inputMatrix.getColumns();
         final var nullity = getNullity(singularValueThreshold);
-        Matrix out;
         try {
-            out = new Matrix(columns, nullity);
+            final var out = new Matrix(columns, nullity);
+            internalGetNullspace(nullity, singularValueThreshold, out);
+            return out;
         } catch (final WrongSizeException e) {
             throw new NotAvailableException(e);
         }
-        internalGetNullspace(nullity, singularValueThreshold, out);
-        return out;
     }
 
     /**
@@ -1369,7 +1367,7 @@ public class SingularValueDecomposer extends Decomposer {
         double x;
         double y;
         double z;
-        var rv1 = new double[n];
+        final var rv1 = new double[n];
 
         // Householder reduction to bi-diagonal form
         g = scale = anorm = 0.0;
@@ -1766,8 +1764,8 @@ public class SingularValueDecomposer extends Decomposer {
         if (range.getRows() != rows || range.getColumns() != rank) {
             try {
                 range.resize(rows, rank);
-            } catch (final WrongSizeException ignored) {
-                // never happens
+            } catch (final WrongSizeException e) {
+                throw new IllegalStateException(e);
             }
         }
 
@@ -1793,13 +1791,13 @@ public class SingularValueDecomposer extends Decomposer {
      */
     private void internalGetNullspace(final int nullity, final double singularValueThreshold,
                                       final Matrix nullspace) {
-        final int columns = inputMatrix.getColumns();
+        final var columns = inputMatrix.getColumns();
 
         if (nullspace.getRows() != columns || nullspace.getColumns() != nullity) {
             try {
                 nullspace.resize(columns, nullity);
-            } catch (final WrongSizeException ignored) {
-                // never happens
+            } catch (final WrongSizeException e) {
+                throw new IllegalStateException(e);
             }
         }
 

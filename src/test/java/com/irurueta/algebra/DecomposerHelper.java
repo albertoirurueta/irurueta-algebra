@@ -17,16 +17,49 @@ package com.irurueta.algebra;
 
 import com.irurueta.statistics.UniformRandomizer;
 
+/**
+ * Helper methods generating random matrices used to test decomposers.
+ */
 public class DecomposerHelper {
 
+    /**
+     * Minimum value of random matrix elements.
+     */
     private static final int MIN_VALUE = 1;
+
+    /**
+     * Maximum value of random matrix elements.
+     */
     private static final int MAX_VALUE = 100;
+
+    /**
+     * Minimum value of random elements of symmetric positive definite matrices.
+     */
     private static final int MIN_SPD_VALUE = 1;
+
+    /**
+     * Maximum value of random elements of symmetric positive definite matrices.
+     */
     private static final int MAX_SPD_VALUE = 4;
 
+    /**
+     * Minimum number of rows and columns for which linear dependence between rows is checked.
+     */
+    private static final int MIN_SIZE_TO_CHECK_DEPENDENCE = 2;
+
+    /**
+     * Error used to determine whether rows are linearly dependent.
+     */
     private static final double ERROR = 1e-8;
 
-    // Cholesky Decomposer
+    /**
+     * Generates a random lower triangular matrix having positive diagonal elements, which is the Cholesky factor
+     * of a symmetric positive definite matrix.
+     *
+     * @param rows number of rows and columns of the matrix.
+     * @return generated lower triangular matrix.
+     * @throws WrongSizeException if provided size is not valid.
+     */
     public static Matrix getLeftLowerTriangulatorFactor(final int rows) throws WrongSizeException {
 
         // Symmetric positive definite matrices are square symmetric matrices
@@ -58,19 +91,34 @@ public class DecomposerHelper {
         return l;
     }
 
+    /**
+     * Generates a symmetric positive definite matrix from its Cholesky factor.
+     *
+     * @param l lower triangular factor.
+     * @return generated symmetric positive definite matrix (L * L').
+     * @throws WrongSizeException if provided matrix is not valid.
+     */
     public static Matrix getSymmetricPositiveDefiniteMatrixInstance(final Matrix l) throws WrongSizeException {
         return l.multiplyAndReturnNew(l.transposeAndReturnNew());
     }
 
+    /**
+     * Generates a random matrix having two identical rows, which makes it singular.
+     *
+     * @param rows    number of rows of the matrix (must be at least 2).
+     * @param columns number of columns of the matrix.
+     * @return generated singular matrix.
+     * @throws WrongSizeException if provided size is not valid.
+     */
     public static Matrix getSingularMatrixInstance(final int rows, final int columns) throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var m = new Matrix(rows, columns);
         final var length = rows * columns;
         final var row1 = randomizer.nextInt(0, rows);
-        int row2;
-        do {
+        var row2 = randomizer.nextInt(0, rows);
+        while (row2 == row1) {
             row2 = randomizer.nextInt(0, rows);
-        } while (row2 == row1);
+        }
 
         // Initialize matrix with 2 ld rows
         for (var i = 0; i < length; i++) {
@@ -84,7 +132,13 @@ public class DecomposerHelper {
         return m;
     }
 
-    // LU, QR and Economy QR decomposers
+    /**
+     * Generates a random symmetric matrix.
+     *
+     * @param rows number of rows and columns of the matrix.
+     * @return generated symmetric matrix.
+     * @throws WrongSizeException if provided size is not valid.
+     */
     public static Matrix getSymmetricMatrix(final int rows) throws WrongSizeException {
 
         // generate random matrix of size rows x rows (the number of columns can
@@ -96,23 +150,30 @@ public class DecomposerHelper {
         return m;
     }
 
+    /**
+     * Generates a random matrix whose rows are linearly independent.
+     *
+     * @param rows    number of rows of the matrix.
+     * @param columns number of columns of the matrix.
+     * @return generated non-singular matrix.
+     * @throws WrongSizeException if provided size is not valid.
+     */
     static Matrix getNonSingularMatrixInstance(final int rows, final int columns) throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
 
         final var m = new Matrix(rows, columns);
-        if (rows < 2 || columns < 2) {
+        if (rows < MIN_SIZE_TO_CHECK_DEPENDENCE || columns < MIN_SIZE_TO_CHECK_DEPENDENCE) {
             for (var i = 0; i < m.getRows(); i++) {
                 for (var j = 0; j < m.getColumns(); j++) {
                     m.setElementAt(i, j, randomizer.nextDouble(MIN_VALUE, MAX_VALUE));
                 }
             }
         } else {
-            boolean ld;
             final var rowA = new double[m.getColumns()];
             final var rowB = new double[m.getColumns()];
 
             for (var i = 0; i < m.getRows(); i++) {
-                ld = false;
+                var ld = false;
                 do {
                     for (var j = 0; j < m.getColumns(); j++) {
                         // Assign random values
@@ -157,7 +218,13 @@ public class DecomposerHelper {
         return m;
     }
 
-
+    /**
+     * Generates a random orthonormal matrix by scrambling the columns of a scaled identity matrix.
+     *
+     * @param rows number of rows and columns of the matrix.
+     * @return generated orthonormal matrix.
+     * @throws WrongSizeException if provided size is not valid.
+     */
     static Matrix getOrthonormalMatrix(final int rows) throws WrongSizeException {
 
         final var m = Matrix.identity(rows, rows);

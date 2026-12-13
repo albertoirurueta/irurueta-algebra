@@ -76,8 +76,8 @@ public class MultivariateGaussianRandomizer {
         mean = new double[1];
         try {
             covariance = l = Matrix.identity(1, 1);
-        } catch (final WrongSizeException ignored) {
-            // never thrown
+        } catch (final WrongSizeException e) {
+            throw new IllegalStateException(e);
         }
     }
 
@@ -166,8 +166,8 @@ public class MultivariateGaussianRandomizer {
                         "covariance matrix must be symmetric positive definite (non singular)");
             }
 
-            this.mean = newMean;
-            this.covariance = newCovariance;
+            mean = newMean;
+            covariance = newCovariance;
 
             l = decomposer.getL();
         } catch (final AlgebraException e) {

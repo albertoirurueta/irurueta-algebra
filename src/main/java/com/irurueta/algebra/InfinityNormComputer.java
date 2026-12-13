@@ -68,6 +68,16 @@ public class InfinityNormComputer extends NormComputer {
     }
 
     /**
+     * Computes norm of provided array.
+     *
+     * @param array array being used for norm computation.
+     * @return norm of provided vector.
+     */
+    public static double norm(final double[] array) {
+        return Math.abs(array[0]);
+    }
+
+    /**
      * Computes norm of provided array and stores the jacobian into provided
      * instance.
      *
@@ -91,16 +101,6 @@ public class InfinityNormComputer extends NormComputer {
     @Override
     public double getNorm(final Matrix m) {
         return norm(m);
-    }
-
-    /**
-     * Computes norm of provided array.
-     *
-     * @param array array being used for norm computation.
-     * @return norm of provided vector.
-     */
-    public static double norm(final double[] array) {
-        return Math.abs(array[0]);
     }
 
     /**
