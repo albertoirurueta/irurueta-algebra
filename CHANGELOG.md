@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `Matrix.diagonal(double[])` and `Matrix.newFromArray(...)` now throw `IllegalArgumentException` for an empty array
   instead of returning `null`.
 - Tests and code were restyled to the project conventions (member ordering, `final var`, test naming).
+- Updated the `irurueta-statistics` dependency to 1.4.2.
 
 ## [1.6.0] - 2026-12-09
 
