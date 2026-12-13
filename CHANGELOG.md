@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- `ArrayUtils`, `Utils` and `GaussJordanElimination` are now `final`.
+- Unreachable internal exception paths now throw `IllegalStateException` instead of being ignored.
+- Tests and code were restyled to the project conventions (member ordering, `final var`, test naming).
+
 ## [1.6.0] - 2026-12-09
 
 ### Added

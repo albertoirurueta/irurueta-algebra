@@ -66,17 +66,6 @@ public class OneNormComputer extends NormComputer {
     }
 
     /**
-     * Computes norm of provided matrix.
-     *
-     * @param m Matrix being used for norm computation.
-     * @return Norm of provided matrix.
-     */
-    @Override
-    public double getNorm(final Matrix m) {
-        return norm(m);
-    }
-
-    /**
      * Computes norm of provided array.
      *
      * @param array array being used for norm computation.
@@ -120,6 +109,17 @@ public class OneNormComputer extends NormComputer {
         }
 
         return norm;
+    }
+
+    /**
+     * Computes norm of provided matrix.
+     *
+     * @param m Matrix being used for norm computation.
+     * @return Norm of provided matrix.
+     */
+    @Override
+    public double getNorm(final Matrix m) {
+        return norm(m);
     }
 
     /**

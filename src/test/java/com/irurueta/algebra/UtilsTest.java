@@ -18,41 +18,214 @@ package com.irurueta.algebra;
 import com.irurueta.statistics.UniformRandomizer;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * Unit tests for {@link Utils}.
+ */
 class UtilsTest {
 
+    /**
+     * Minimum value used to generate random matrices and arrays.
+     */
     private static final double MIN_RANDOM_VALUE = 0.0;
+
+    /**
+     * Maximum value used to generate random matrices and arrays.
+     */
     private static final double MAX_RANDOM_VALUE = 50.0;
+
+    /**
+     * Minimum number of rows of random matrices.
+     */
     private static final int MIN_ROWS = 1;
+
+    /**
+     * Maximum number of rows of random matrices.
+     */
     private static final int MAX_ROWS = 50;
+
+    /**
+     * Minimum number of columns of random matrices.
+     */
     private static final int MIN_COLUMNS = 1;
+
+    /**
+     * Maximum number of columns of random matrices.
+     */
     private static final int MAX_COLUMNS = 50;
+
+    /**
+     * Minimum length of random arrays.
+     */
     private static final int MIN_LENGTH = 1;
+
+    /**
+     * Maximum length of random arrays.
+     */
     private static final int MAX_LENGTH = 100;
+
+    /**
+     * Minimum size of triangular matrices.
+     */
     private static final int MIN_TRIANGULAR_SIZE = 2;
+
+    /**
+     * Value that is not zero, used to break structures such as triangular or symmetric matrices.
+     */
     private static final double NON_ZERO_VALUE = 1.0;
 
-    /** Minimum size of Toeplitz matrices having at least one diagonal with several elements. */
+    /**
+     * Minimum size of Toeplitz matrices having at least one diagonal with several elements.
+     */
     private static final int MIN_TOEPLITZ_SIZE = 2;
 
-    /** Maximum size of Toeplitz matrices, small enough to perturb all their elements one by one. */
+    /**
+     * Maximum size of Toeplitz matrices, small enough to perturb all their elements one by one.
+     */
     private static final int MAX_TOEPLITZ_SIZE = 10;
 
-    /** Size of the matrix used to check the detection of a drift along a diagonal. */
+    /**
+     * Size of the matrix used to check the detection of a drift along a diagonal.
+     */
     private static final int DRIFT_SIZE = 5;
 
-    /** Increment between neighbours of a drifting diagonal, relative to the threshold. */
+    /**
+     * Increment between neighbours of a drifting diagonal, relative to the threshold.
+     */
     private static final double DRIFT_FACTOR = 0.6;
 
+    /**
+     * Error tolerated when comparing results that are mathematically equal but numerically different.
+     */
     private static final double ROUND_ERROR = 1e-3;
+
+    /**
+     * Large error tolerated when checking pseudo-inverses of non-square matrices.
+     */
     private static final double BIG_ROUND_ERROR = 1.0;
+
+    /**
+     * Error tolerated when comparing results computed by the same algorithm.
+     */
     private static final double ABSOLUTE_ERROR = 1e-6;
 
+    /**
+     * Number of repetitions of tests depending on random values.
+     */
     private static final int TIMES = 10;
 
+    /**
+     * Offset added to the random bounds of the number of rows of linear systems.
+     */
+    private static final int ROWS_OFFSET = 5;
+
+    /**
+     * Offset added to the random bounds of the number of columns of linear systems and inverses.
+     */
+    private static final int COLUMNS_OFFSET = 2;
+
+    /**
+     * Offset added to the maximum number of rows of inverted matrices.
+     */
+    private static final int INVERSE_ROWS_OFFSET = 3;
+
+    /**
+     * Length of vectors used in skew matrices and cross products.
+     */
+    private static final int VECTOR_SIZE = 3;
+
+    /**
+     * Number of rows of jacobians of skew matrices.
+     */
+    private static final int JACOBIAN_ROWS = 9;
+
+    /**
+     * Number of columns of jacobians of skew matrices.
+     */
+    private static final int JACOBIAN_COLUMNS = 3;
+
+    /**
+     * Factor used to scale matrices and to define a large threshold.
+     */
+    private static final double SCALE_FACTOR = 2.0;
+
+    /**
+     * Divisor used to obtain values that are inside of a threshold.
+     */
+    private static final double INSIDE_DIVISOR = 2.0;
+
+    /**
+     * Multiplier used to obtain values that are outside of a threshold.
+     */
+    private static final double OUTSIDE_MULTIPLIER = 2.0;
+
+    /**
+     * Multiplier of the size of rectangular Toeplitz matrices.
+     */
+    private static final int RECTANGULAR_MULTIPLIER = 2;
+
+    /**
+     * Vector used to compute skew matrices and as first operand of cross products.
+     */
+    private static final double[] FIRST_VECTOR = {1.0, 4.0, 2.0};
+
+    /**
+     * Vector stored as a column matrix to compute skew matrices.
+     */
+    private static final double[] MATRIX_VECTOR = {1.0, 4.0, 3.0};
+
+    /**
+     * Second operand of cross products of vectors.
+     */
+    private static final double[] SECOND_VECTOR = {4.0, 2.0, 3.0};
+
+    /**
+     * Cross product of {@link #FIRST_VECTOR} and {@link #SECOND_VECTOR}.
+     */
+    private static final double[] EXPECTED_CROSS_PRODUCT = {8.0, 5.0, -14.0};
+
+    /**
+     * Columns of the matrix used as second operand of cross products with matrices.
+     */
+    private static final double[][] CROSS_MATRIX_COLUMNS = {{4.0, 2.0, 3.0}, {3.0, 1.0, 7.0}, {8.0, 1.0, 3.0}};
+
+    /**
+     * Columns resulting of the cross product of {@link #FIRST_VECTOR} and {@link #CROSS_MATRIX_COLUMNS}.
+     */
+    private static final double[][] EXPECTED_CROSS_MATRIX_COLUMNS = {
+            {8.0, 5.0, -14.0}, {26.0, -1.0, -11.0}, {10.0, 13.0, -31.0}};
+
+    /**
+     * Expected jacobian of skew matrices, indexed by row and column.
+     */
+    private static final double[][] EXPECTED_SKEW_JACOBIAN = {
+            {0.0, 0.0, 0.0}, {0.0, 0.0, 1.0}, {0.0, -1.0, 0.0},
+            {0.0, 0.0, -1.0}, {0.0, 0.0, 0.0}, {1.0, 0.0, 0.0},
+            {0.0, 1.0, 0.0}, {-1.0, 0.0, 0.0}, {0.0, 0.0, 0.0}};
+
+    /**
+     * Length or size that is smaller than the one expected by the error handling tests.
+     */
+    private static final int SHORT_SIZE = 2;
+
+    /**
+     * Negative threshold, which is not a valid threshold.
+     */
+    private static final double NEGATIVE_THRESHOLD = -1.0;
+
+    /**
+     * Checks that the trace of a random matrix is the sum of the elements of its diagonal.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
     @Test
-    void testTrace() throws WrongSizeException {
+    void trace_whenRandomMatrix_returnsSumOfDiagonalElements() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -71,10 +244,13 @@ class UtilsTest {
         assertEquals(trace, Utils.trace(m), ABSOLUTE_ERROR);
     }
 
+    /**
+     * Checks that the condition number of a random matrix matches the one of its singular value decomposition.
+     *
+     * @throws AlgebraException if decomposition fails.
+     */
     @Test
-    void testCond() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
-            NotAvailableException {
-
+    void cond_whenRandomMatrix_matchesSingularValueDecomposerConditionNumber() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -89,10 +265,13 @@ class UtilsTest {
         assertEquals(condNumber, Utils.cond(m), ABSOLUTE_ERROR);
     }
 
+    /**
+     * Checks that the rank of a random matrix matches the one of its singular value decomposition.
+     *
+     * @throws AlgebraException if decomposition fails.
+     */
     @Test
-    void testRank() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
-            NotAvailableException {
-
+    void rank_whenRandomMatrix_matchesSingularValueDecomposerRank() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -106,10 +285,32 @@ class UtilsTest {
         assertEquals(rank, Utils.rank(m), ABSOLUTE_ERROR);
     }
 
+    /**
+     * Checks that the determinant of a random square matrix matches the one of its LU decomposition.
+     *
+     * @throws AlgebraException if decomposition fails.
+     */
     @Test
-    void testDet() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
-            NotAvailableException {
+    void det_whenSquareMatrix_matchesLuDecomposerDeterminant() throws AlgebraException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
 
+        final var m = Matrix.createWithUniformRandomValues(rows, rows, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var decomposer = new LUDecomposer(m);
+        decomposer.decompose();
+
+        final var det = decomposer.determinant();
+
+        assertEquals(det, Utils.det(m), ABSOLUTE_ERROR);
+    }
+
+    /**
+     * Checks that computing the determinant of a non-square matrix fails.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void det_whenNonSquareMatrix_throwsWrongSizeException() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         int columns;
@@ -121,30 +322,22 @@ class UtilsTest {
 
         assertNotEquals(rows, columns);
 
-        // Test for square matrix
-        var m = Matrix.createWithUniformRandomValues(rows, rows, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-        final var decomposer = new LUDecomposer(m);
-        decomposer.decompose();
-
-        final var det = decomposer.determinant();
-
-        assertEquals(det, Utils.det(m), ABSOLUTE_ERROR);
-
-        // Test for non-square matrix (Force WrongSizeException)
-        final var m2 = Matrix.createWithUniformRandomValues(rows, columns, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-        assertThrows(WrongSizeException.class, () -> Utils.det(m2));
+        final var m = Matrix.createWithUniformRandomValues(rows, columns, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        assertThrows(WrongSizeException.class, () -> Utils.det(m));
     }
 
+    /**
+     * Checks that solving a non-singular square system matches the solution of the LU decomposition.
+     *
+     * @throws AlgebraException if decomposition fails.
+     */
     @Test
-    void testSolveMatrix() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
-            NotAvailableException, SingularMatrixException, RankDeficientMatrixException {
+    void solve_whenNonSingularSquareMatrixAndMatrixParameters_matchesLuDecomposerSolution()
+            throws AlgebraException {
+        final var sizes = randomSolveSizes(true);
+        final var rows = sizes.rows();
+        final var colsB = sizes.colsB();
 
-        final var randomizer = new UniformRandomizer();
-        final var rows = randomizer.nextInt(MIN_COLUMNS + 5, MAX_COLUMNS + 5);
-        final var columns = randomizer.nextInt(MIN_COLUMNS + 2, rows - 1);
-        final var colsB = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
-
-        // Test for non-singular square matrix
         final var m = DecomposerHelper.getNonSingularMatrixInstance(rows, rows);
         final var b = Matrix.createWithUniformRandomValues(rows, colsB, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var s3 = new Matrix(rows, colsB);
@@ -152,19 +345,48 @@ class UtilsTest {
         final var decomposer = new LUDecomposer(m);
         decomposer.decompose();
 
-        var s = decomposer.solve(b);
-        var s2 = Utils.solve(m, b);
+        final var s = decomposer.solve(b);
+        final var s2 = Utils.solve(m, b);
         Utils.solve(m, b, s3);
 
-        assertTrue(s.equals(s2, ABSOLUTE_ERROR));
+        assertMatricesEqual(s, s2, ABSOLUTE_ERROR);
         assertEquals(s2, s3);
+    }
 
-        // Test for singular square matrix (Force RankDeficientMatrixException)
+    /**
+     * Checks that solving a singular square system with matrix parameters fails.
+     *
+     * @throws AlgebraException if matrices cannot be created.
+     */
+    @Test
+    void solve_whenSingularSquareMatrixAndMatrixParameters_throwsRankDeficientMatrixException()
+            throws AlgebraException {
+        final var sizes = randomSolveSizes(true);
+        final var rows = sizes.rows();
+        final var colsB = sizes.colsB();
+
+        final var b = Matrix.createWithUniformRandomValues(rows, colsB, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var s3 = new Matrix(rows, colsB);
+
         final var m2 = DecomposerHelper.getSingularMatrixInstance(rows, rows);
         assertThrows(RankDeficientMatrixException.class, () -> Utils.solve(m2, b));
         assertThrows(RankDeficientMatrixException.class, () -> Utils.solve(m2, b, s3));
+    }
 
-        // Test for non-square (rows > columns) non-rank deficient matrix
+    /**
+     * Checks that solving a non rank deficient system having more rows than columns and matrix parameters
+     * matches the solution of the economy QR decomposition.
+     *
+     * @throws AlgebraException if decomposition fails.
+     */
+    @Test
+    void solve_whenMoreRowsThanColumnsAndMatrixParameters_matchesEconomyQrDecomposerSolution()
+            throws AlgebraException {
+        final var sizes = randomSolveSizes(true);
+        final var rows = sizes.rows();
+        final var columns = sizes.columns();
+        final var colsB = sizes.colsB();
+
         final var m3 = DecomposerHelper.getNonSingularMatrixInstance(rows, columns);
         final var b2 = Matrix.createWithUniformRandomValues(rows, colsB, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var s4 = new Matrix(columns, colsB);
@@ -172,21 +394,46 @@ class UtilsTest {
         final var decomposer2 = new EconomyQRDecomposer(m3);
         decomposer2.decompose();
 
-        s = decomposer2.solve(b2);
-        s2 = Utils.solve(m3, b2);
+        final var s = decomposer2.solve(b2);
+        final var s2 = Utils.solve(m3, b2);
         Utils.solve(m3, b2, s4);
 
-        assertTrue(s.equals(s2, ABSOLUTE_ERROR));
+        assertMatricesEqual(s, s2, ABSOLUTE_ERROR);
         assertEquals(s2, s4);
+    }
 
-        // Test for non-square (rows < columns) matrix (Force WrongSizeException)
+    /**
+     * Checks that solving a system having fewer rows than columns with matrix parameters fails.
+     *
+     * @throws AlgebraException if matrices cannot be created.
+     */
+    @Test
+    void solve_whenFewerRowsThanColumnsAndMatrixParameters_throwsWrongSizeException() throws AlgebraException {
+        final var sizes = randomSolveSizes(true);
+        final var rows = sizes.rows();
+        final var columns = sizes.columns();
+        final var colsB = sizes.colsB();
+
         final var m4 = DecomposerHelper.getSingularMatrixInstance(columns, rows);
         final var b3 = Matrix.createWithUniformRandomValues(columns, colsB, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var s5 = new Matrix(rows, colsB);
         assertThrows(WrongSizeException.class, () -> Utils.solve(m4, b3));
         assertThrows(WrongSizeException.class, () -> Utils.solve(m4, b3, s5));
+    }
 
-        // Test for b having different number of rows than m
+    /**
+     * Checks that solving a system whose parameters have a different number of rows than the system matrix fails.
+     *
+     * @throws AlgebraException if matrices cannot be created.
+     */
+    @Test
+    void solve_whenParametersHaveDifferentNumberOfRowsThanMatrix_throwsWrongSizeException()
+            throws AlgebraException {
+        final var sizes = randomSolveSizes(true);
+        final var rows = sizes.rows();
+        final var columns = sizes.columns();
+        final var colsB = sizes.colsB();
+
         final var m5 = DecomposerHelper.getSingularMatrixInstance(rows, columns);
         final var b4 = Matrix.createWithUniformRandomValues(columns, colsB, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var s6 = new Matrix(columns, colsB);
@@ -194,19 +441,19 @@ class UtilsTest {
         assertThrows(WrongSizeException.class, () -> Utils.solve(m5, b4, s6));
     }
 
+    /**
+     * Checks that solving a non-singular square system with array parameters matches the solution of the LU
+     * decomposition.
+     *
+     * @throws AlgebraException if decomposition fails.
+     */
     @Test
-    void testSolveArray() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
-            NotAvailableException, SingularMatrixException, RankDeficientMatrixException {
+    void solve_whenNonSingularSquareMatrixAndArrayParameters_matchesLuDecomposerSolution()
+            throws AlgebraException {
+        final var sizes = randomSolveSizes(false);
+        final var rows = sizes.rows();
+        final var colsB = sizes.colsB();
 
-        final var randomizer = new UniformRandomizer();
-        final var rows = randomizer.nextInt(MIN_COLUMNS + 5, MAX_COLUMNS + 5);
-        final var columns = randomizer.nextInt(MIN_COLUMNS + 2, rows - 1);
-        final var colsB = 1;
-
-        Matrix s;
-        double[] s2;
-
-        // Test for non-singular square matrix
         final var m = DecomposerHelper.getNonSingularMatrixInstance(rows, rows);
         final var b = Matrix.createWithUniformRandomValues(rows, colsB, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE).toArray();
         final var s3 = new double[rows];
@@ -214,42 +461,97 @@ class UtilsTest {
         final var decomposer = new LUDecomposer(m);
         decomposer.decompose();
 
-        s = decomposer.solve(Matrix.newFromArray(b));
-        s2 = Utils.solve(m, b);
+        final var s = decomposer.solve(Matrix.newFromArray(b));
+        final var s2 = Utils.solve(m, b);
         Utils.solve(m, b, s3);
 
         assertArrayEquals(s.toArray(), s2, ABSOLUTE_ERROR);
         assertArrayEquals(s2, s3, 0.0);
+    }
 
-        // Test for singular square matrix (Force RankDeficientMatrixException)
+    /**
+     * Checks that solving a singular square system with array parameters fails.
+     *
+     * @throws AlgebraException if matrices cannot be created.
+     */
+    @Test
+    void solve_whenSingularSquareMatrixAndArrayParameters_throwsDecomposerException() throws AlgebraException {
+        final var sizes = randomSolveSizes(false);
+        final var rows = sizes.rows();
+        final var colsB = sizes.colsB();
+
+        final var b = Matrix.createWithUniformRandomValues(rows, colsB, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE).toArray();
+        final var s3 = new double[rows];
+
         final var m2 = DecomposerHelper.getSingularMatrixInstance(rows, rows);
         assertThrows(DecomposerException.class, () -> Utils.solve(m2, b));
         assertThrows(DecomposerException.class, () -> Utils.solve(m2, b, s3));
+    }
 
-        // Test for non-square (rows > columns) non-rank deficient matrix
+    /**
+     * Checks that solving a non rank deficient system having more rows than columns and array parameters
+     * matches the solution of the economy QR decomposition.
+     *
+     * @throws AlgebraException if decomposition fails.
+     */
+    @Test
+    void solve_whenMoreRowsThanColumnsAndArrayParameters_matchesEconomyQrDecomposerSolution()
+            throws AlgebraException {
+        final var sizes = randomSolveSizes(false);
+        final var rows = sizes.rows();
+        final var columns = sizes.columns();
+        final var colsB = sizes.colsB();
+
         final var m3 = DecomposerHelper.getNonSingularMatrixInstance(rows, columns);
-        final var b2 = Matrix.createWithUniformRandomValues(rows, colsB, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE).toArray();
+        final var b2 = Matrix.createWithUniformRandomValues(rows, colsB, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE)
+                .toArray();
         final var s4 = new double[columns];
 
         final var decomposer2 = new EconomyQRDecomposer(m3);
         decomposer2.decompose();
 
-        s = decomposer2.solve(Matrix.newFromArray(b2));
-        s2 = Utils.solve(m3, b2);
+        final var s = decomposer2.solve(Matrix.newFromArray(b2));
+        final var s2 = Utils.solve(m3, b2);
         Utils.solve(m3, b2, s4);
 
         assertArrayEquals(s.toArray(), s2, ABSOLUTE_ERROR);
         assertArrayEquals(s2, s4, 0.0);
+    }
 
-        // Test for non-square (rows < columns) matrix (Force WrongSizeException)
+    /**
+     * Checks that solving a system having fewer rows than columns with array parameters fails.
+     *
+     * @throws AlgebraException if matrices cannot be created.
+     */
+    @Test
+    void solve_whenFewerRowsThanColumnsAndArrayParameters_throwsDecomposerException() throws AlgebraException {
+        final var sizes = randomSolveSizes(false);
+        final var rows = sizes.rows();
+        final var columns = sizes.columns();
+        final var colsB = sizes.colsB();
+
         final var m4 = DecomposerHelper.getSingularMatrixInstance(columns, rows);
         final var b3 = Matrix.createWithUniformRandomValues(columns, colsB,
                 MIN_RANDOM_VALUE, MAX_RANDOM_VALUE).toArray();
         final var s5 = new double[rows];
         assertThrows(DecomposerException.class, () -> Utils.solve(m4, b3));
         assertThrows(DecomposerException.class, () -> Utils.solve(m4, b3, s5));
+    }
 
-        // Test for b having different number of rows than m
+    /**
+     * Checks that solving a system whose array parameters have a different length than the number of rows of the
+     * system matrix fails.
+     *
+     * @throws AlgebraException if matrices cannot be created.
+     */
+    @Test
+    void solve_whenArrayParametersHaveDifferentLengthThanMatrixRows_throwsDecomposerException()
+            throws AlgebraException {
+        final var sizes = randomSolveSizes(false);
+        final var rows = sizes.rows();
+        final var columns = sizes.columns();
+        final var colsB = sizes.colsB();
+
         final var m5 = DecomposerHelper.getSingularMatrixInstance(rows, columns);
         final var b4 = Matrix.createWithUniformRandomValues(columns, colsB,
                 MIN_RANDOM_VALUE, MAX_RANDOM_VALUE).toArray();
@@ -258,8 +560,13 @@ class UtilsTest {
         assertThrows(DecomposerException.class, () -> Utils.solve(m5, b4, s6));
     }
 
+    /**
+     * Checks that the Frobenius norm of a matrix matches the one of a Frobenius norm computer.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
     @Test
-    void testNormF() throws WrongSizeException {
+    void normF_whenRandomMatrix_matchesFrobeniusNormComputer() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
@@ -271,142 +578,250 @@ class UtilsTest {
         assertEquals(norm, Utils.normF(m), ABSOLUTE_ERROR);
     }
 
+    /**
+     * Checks that the infinity norm of a matrix matches the one of an infinity norm computer.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
     @Test
-    void testNormInf() throws WrongSizeException {
+    void normInf_whenRandomMatrix_matchesInfinityNormComputer() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
 
-        var m = Matrix.createWithUniformRandomValues(rows, columns, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var m = Matrix.createWithUniformRandomValues(rows, columns, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var normComputer = new InfinityNormComputer();
 
-        var norm = normComputer.getNorm(m);
+        final var norm = normComputer.getNorm(m);
         assertEquals(norm, Utils.normInf(m), ABSOLUTE_ERROR);
+    }
 
-        m = Matrix.createWithUniformRandomValues(rows, 1, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-        norm = normComputer.getNorm(m.toArray());
+    /**
+     * Checks that the infinity norm of an array matches the one of an infinity norm computer.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void normInf_whenRandomArray_matchesInfinityNormComputer() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+
+        final var m = Matrix.createWithUniformRandomValues(rows, 1, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var normComputer = new InfinityNormComputer();
+
+        final var norm = normComputer.getNorm(m.toArray());
         assertEquals(norm, Utils.normInf(m.toArray()), ABSOLUTE_ERROR);
     }
 
+    /**
+     * Checks that the spectral norm of a matrix matches the one of its singular value decomposition.
+     *
+     * @throws AlgebraException if decomposition fails.
+     */
     @Test
-    void testNorm2() throws WrongSizeException, NotReadyException, LockedException, DecomposerException,
-            NotAvailableException {
-
+    void norm2_whenRandomMatrix_matchesSingularValueDecomposerNorm2() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
 
-        var m = Matrix.createWithUniformRandomValues(rows, columns, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var m = Matrix.createWithUniformRandomValues(rows, columns, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var decomposer = new SingularValueDecomposer(m);
         decomposer.decompose();
-        var norm2 = decomposer.getNorm2();
+        final var norm2 = decomposer.getNorm2();
         assertEquals(norm2, Utils.norm2(m), ABSOLUTE_ERROR);
+    }
 
-        m = Matrix.createWithUniformRandomValues(rows, 1, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-        norm2 = Utils.norm2(m);
+    /**
+     * Checks that the spectral norm of an array matches the one of the equivalent column matrix.
+     *
+     * @throws AlgebraException if decomposition fails.
+     */
+    @Test
+    void norm2_whenRandomArray_matchesNorm2OfColumnMatrix() throws AlgebraException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
+
+        final var m = Matrix.createWithUniformRandomValues(rows, 1, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var norm2 = Utils.norm2(m);
         assertEquals(norm2, Utils.norm2(m.toArray()), ABSOLUTE_ERROR);
     }
 
+    /**
+     * Checks that the one norm of a matrix matches the one of a one norm computer.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
     @Test
-    void testNorm1() throws WrongSizeException {
+    void norm1_whenRandomMatrix_matchesOneNormComputer() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
         final var columns = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
 
-        var m = Matrix.createWithUniformRandomValues(rows, columns, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var m = Matrix.createWithUniformRandomValues(rows, columns, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var normComputer = new OneNormComputer();
 
-        var norm = normComputer.getNorm(m);
+        final var norm = normComputer.getNorm(m);
         assertEquals(norm, Utils.norm1(m), ABSOLUTE_ERROR);
+    }
 
+    /**
+     * Checks that the one norm of an array matches the one of a one norm computer.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void norm1_whenRandomArray_matchesOneNormComputer() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS, MAX_ROWS);
 
-        m = Matrix.createWithUniformRandomValues(rows, 1, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-        norm = normComputer.getNorm(m);
+        final var m = Matrix.createWithUniformRandomValues(rows, 1, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var normComputer = new OneNormComputer();
+
+        final var norm = normComputer.getNorm(m);
         assertEquals(norm, Utils.norm1(m.toArray()), ABSOLUTE_ERROR);
     }
 
+    /**
+     * Checks that the inverse of a non-singular square matrix multiplied by the matrix is the identity.
+     *
+     * @throws AlgebraException if the matrix cannot be inverted.
+     */
     @Test
-    void testInverse() throws WrongSizeException, RankDeficientMatrixException, DecomposerException {
-
-        final var randomizer = new UniformRandomizer();
-        final var columns = randomizer.nextInt(MIN_COLUMNS + 2, MAX_COLUMNS + 2);
-        final var rows = randomizer.nextInt(columns + 1, MAX_ROWS + 3);
+    void inverse_whenNonSingularSquareMatrix_returnsInverse() throws AlgebraException {
+        final var sizes = randomInverseSizes();
+        final var rows = sizes.rows();
 
         final var m = DecomposerHelper.getNonSingularMatrixInstance(rows, rows);
-        var inverse = Utils.inverse(m);
-        var identity = m.multiplyAndReturnNew(inverse);
+        final var inverse = Utils.inverse(m);
+        final var identity = m.multiplyAndReturnNew(inverse);
         // Check identity is correct
-        assertTrue(identity.equals(Matrix.identity(rows, rows), ROUND_ERROR));
+        assertIdentity(identity, rows, ROUND_ERROR);
+    }
 
-        // Test for singular square matrix (Force RankDeficientMatrixException)
+    /**
+     * Checks that inverting a singular square matrix fails.
+     *
+     * @throws AlgebraException if matrices cannot be created.
+     */
+    @Test
+    void inverse_whenSingularSquareMatrix_throwsRankDeficientMatrixException() throws AlgebraException {
+        final var sizes = randomInverseSizes();
+        final var rows = sizes.rows();
+
         final var m2 = DecomposerHelper.getSingularMatrixInstance(rows, rows);
         assertThrows(RankDeficientMatrixException.class, () -> Utils.inverse(m2));
+    }
 
-        // Test for non-square (rows > columns) non-singular matrix to find
-        // pseudo-inverse, hence we use BIG_RELATIVE_ERROR to test correctness
+    /**
+     * Checks that inverting a non-singular matrix having more rows than columns returns its pseudo-inverse.
+     *
+     * @throws AlgebraException if the matrix cannot be inverted.
+     */
+    @Test
+    void inverse_whenMoreRowsThanColumns_returnsPseudoInverse() throws AlgebraException {
+        final var sizes = randomInverseSizes();
+        final var rows = sizes.rows();
+        final var columns = sizes.columns();
+
+        // pseudo-inverse is tested, hence BIG_ROUND_ERROR is used to test correctness
         final var m3 = DecomposerHelper.getNonSingularMatrixInstance(rows, columns);
-        inverse = Utils.inverse(m3);
+        final var inverse = Utils.inverse(m3);
 
-        identity = m3.multiplyAndReturnNew(inverse);
+        final var identity = m3.multiplyAndReturnNew(inverse);
         // Check identity is correct
-        for (var j = 0; j < rows; j++) {
-            for (var i = 0; i < rows; i++) {
-                if (i == j) {
-                    assertEquals(1.0, identity.getElementAt(i, j), BIG_ROUND_ERROR);
-                } else {
-                    assertEquals(0.0, identity.getElementAt(i, j), BIG_ROUND_ERROR);
-                }
-            }
-        }
+        assertIdentityElements(identity, rows, BIG_ROUND_ERROR);
+    }
 
-        // Test for non-square (rows < columns) matrix (Force WrongSizeException)
-        final var m4 = DecomposerHelper.getSingularMatrixInstance(columns, rows);
+    /**
+     * Checks that inverting a matrix having fewer rows than columns fails.
+     *
+     * @throws AlgebraException if matrices cannot be created.
+     */
+    @Test
+    void inverse_whenFewerRowsThanColumns_throwsWrongSizeException() throws AlgebraException {
+        final var sizes = randomInverseSizes();
+
+        final var m4 = DecomposerHelper.getSingularMatrixInstance(sizes.columns(), sizes.rows());
         assertThrows(WrongSizeException.class, () -> Utils.inverse(m4));
     }
 
+    /**
+     * Checks that inverting a non-singular square matrix in place stores its inverse.
+     *
+     * @throws AlgebraException if the matrix cannot be inverted.
+     */
     @Test
-    void testInverse2() throws WrongSizeException, RankDeficientMatrixException, DecomposerException {
+    void inverse_whenNonSingularSquareMatrixAndResult_storesInverseInResult() throws AlgebraException {
+        final var sizes = randomInverseSizes();
+        final var rows = sizes.rows();
 
-        final var randomizer = new UniformRandomizer();
-        final var columns = randomizer.nextInt(MIN_COLUMNS + 2, MAX_COLUMNS + 2);
-        final var rows = randomizer.nextInt(columns + 1, MAX_ROWS + 3);
-
-        var m = DecomposerHelper.getNonSingularMatrixInstance(rows, rows);
+        final var m = DecomposerHelper.getNonSingularMatrixInstance(rows, rows);
         final var inverse = new Matrix(m);
         Utils.inverse(inverse, inverse);
-        var identity = m.multiplyAndReturnNew(inverse);
+        final var identity = m.multiplyAndReturnNew(inverse);
         // Check identity is correct
-        assertTrue(identity.equals(Matrix.identity(rows, rows), ROUND_ERROR));
+        assertIdentity(identity, rows, ROUND_ERROR);
+    }
 
-        // Test for singular square matrix (Force RankDeficientMatrixException)
+    /**
+     * Checks that inverting a singular square matrix storing the result fails.
+     *
+     * @throws AlgebraException if matrices cannot be created.
+     */
+    @Test
+    void inverse_whenSingularSquareMatrixAndResult_throwsRankDeficientMatrixException() throws AlgebraException {
+        final var sizes = randomInverseSizes();
+        final var rows = sizes.rows();
+
+        final var inverse = new Matrix(rows, rows);
         final var m2 = DecomposerHelper.getSingularMatrixInstance(rows, rows);
         assertThrows(RankDeficientMatrixException.class, () -> Utils.inverse(m2, inverse));
+    }
 
-        // Test for non-square (rows > columns) non-singular matrix to find
-        // pseudo-inverse, hence we use BIG_RELATIVE_ERROR to test correctness
+    /**
+     * Checks that inverting a non-singular matrix having more rows than columns storing the result returns its
+     * pseudo-inverse.
+     *
+     * @throws AlgebraException if the matrix cannot be inverted.
+     */
+    @Test
+    void inverse_whenMoreRowsThanColumnsAndResult_storesPseudoInverseInResult() throws AlgebraException {
+        final var sizes = randomInverseSizes();
+        final var rows = sizes.rows();
+        final var columns = sizes.columns();
+
+        // pseudo-inverse is tested, hence BIG_ROUND_ERROR is used to test correctness
         final var m3 = DecomposerHelper.getNonSingularMatrixInstance(rows, columns);
         final var inverse2 = new Matrix(rows, columns);
         Utils.inverse(m3, inverse2);
 
-        identity = m3.multiplyAndReturnNew(inverse2);
+        final var identity = m3.multiplyAndReturnNew(inverse2);
         // Check identity is correct
-        for (var j = 0; j < rows; j++) {
-            for (var i = 0; i < rows; i++) {
-                if (i == j) {
-                    assertEquals(1.0, identity.getElementAt(i, j), BIG_ROUND_ERROR);
-                } else {
-                    assertEquals(0.0, identity.getElementAt(i, j), BIG_ROUND_ERROR);
-                }
-            }
-        }
+        assertIdentityElements(identity, rows, BIG_ROUND_ERROR);
+    }
 
-        // Test for non-square (rows < columns) matrix (Force WrongSizeException)
-        final var m4 = DecomposerHelper.getSingularMatrixInstance(columns, rows);
+    /**
+     * Checks that inverting a matrix having fewer rows than columns storing the result fails.
+     *
+     * @throws AlgebraException if matrices cannot be created.
+     */
+    @Test
+    void inverse_whenFewerRowsThanColumnsAndResult_throwsWrongSizeException() throws AlgebraException {
+        final var sizes = randomInverseSizes();
+        final var rows = sizes.rows();
+
+        final var inverse = new Matrix(rows, rows);
+        final var m4 = DecomposerHelper.getSingularMatrixInstance(sizes.columns(), rows);
         assertThrows(WrongSizeException.class, () -> Utils.inverse(m4, inverse));
     }
 
+    /**
+     * Checks that the inverse of a column array matches the pseudo-inverse of the equivalent matrix.
+     *
+     * @throws AlgebraException if the array cannot be inverted.
+     */
     @Test
-    void testInverse3() throws WrongSizeException, DecomposerException, RankDeficientMatrixException {
+    void inverse_whenColumnArray_matchesPseudoInverse() throws AlgebraException {
         final var randomizer = new UniformRandomizer();
         final var length = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
 
@@ -418,47 +833,69 @@ class UtilsTest {
         final var inverse3 = Utils.inverse(array);
         final var inverse4 = Utils.pseudoInverse(array);
 
-        assertTrue(inverse1.equals(inverse2, ABSOLUTE_ERROR));
+        assertMatricesEqual(inverse1, inverse2, ABSOLUTE_ERROR);
         assertEquals(inverse2, inverse3);
         assertEquals(inverse1, inverse4);
     }
 
+    /**
+     * Checks that the pseudo-inverse of a non-singular square matrix is its inverse.
+     *
+     * @throws AlgebraException if the matrix cannot be inverted.
+     */
     @Test
-    void testPseudoInverse() throws WrongSizeException, DecomposerException {
+    void pseudoInverse_whenNonSingularSquareMatrix_returnsInverse() throws AlgebraException {
+        final var sizes = randomInverseSizes();
+        final var rows = sizes.rows();
 
-        final var randomizer = new UniformRandomizer();
-        final var columns = randomizer.nextInt(MIN_COLUMNS + 2, MAX_COLUMNS + 2);
-        final var rows = randomizer.nextInt(columns + 1, MAX_ROWS + 3);
-
-        var m = DecomposerHelper.getNonSingularMatrixInstance(rows, rows);
-        var inverse = Utils.pseudoInverse(m);
-        var identity = m.multiplyAndReturnNew(inverse);
-        // Check identity is correct and that pseudo-inverse is equal to the
-        // inverse
-        assertTrue(identity.equals(Matrix.identity(rows, rows), ROUND_ERROR));
-
-        // Test for singular square matrix
-        m = DecomposerHelper.getSingularMatrixInstance(rows, rows);
-        inverse = Utils.pseudoInverse(m);
-        identity = m.multiplyAndReturnNew(inverse);
-        // Check identity is correct and that pseudo-inverse is equal to the
-        // inverse
-        assertTrue(identity.equals(Matrix.identity(rows, rows), BIG_ROUND_ERROR));
-
-        // Test for non-square (rows < columns) non-singular matrix
-        m = DecomposerHelper.getNonSingularMatrixInstance(columns, rows);
-        inverse = Utils.pseudoInverse(m);
-        identity = m.multiplyAndReturnNew(inverse);
-        assertTrue(identity.equals(Matrix.identity(columns, columns), BIG_ROUND_ERROR));
+        final var m = DecomposerHelper.getNonSingularMatrixInstance(rows, rows);
+        final var inverse = Utils.pseudoInverse(m);
+        final var identity = m.multiplyAndReturnNew(inverse);
+        // Check identity is correct and that pseudo-inverse is equal to the inverse
+        assertIdentity(identity, rows, ROUND_ERROR);
     }
 
+    /**
+     * Checks that the pseudo-inverse of a singular square matrix is computed.
+     *
+     * @throws AlgebraException if the matrix cannot be inverted.
+     */
     @Test
-    void testSkew1() throws WrongSizeException {
+    void pseudoInverse_whenSingularSquareMatrix_returnsPseudoInverse() throws AlgebraException {
+        final var sizes = randomInverseSizes();
+        final var rows = sizes.rows();
 
-        final var array = new double[3];
-        array[0] = 1.0;
-        array[1] = 4.0;
-        array[2] = 2.0;
+        final var m = DecomposerHelper.getSingularMatrixInstance(rows, rows);
+        final var inverse = Utils.pseudoInverse(m);
+        final var identity = m.multiplyAndReturnNew(inverse);
+        // Check identity is correct
+        assertIdentity(identity, rows, BIG_ROUND_ERROR);
+    }
+
+    /**
+     * Checks that the pseudo-inverse of a non-singular matrix having fewer rows than columns is computed.
+     *
+     * @throws AlgebraException if the matrix cannot be inverted.
+     */
+    @Test
+    void pseudoInverse_whenFewerRowsThanColumns_returnsPseudoInverse() throws AlgebraException {
+        final var sizes = randomInverseSizes();
+        final var columns = sizes.columns();
+
+        final var m = DecomposerHelper.getNonSingularMatrixInstance(columns, sizes.rows());
+        final var inverse = Utils.pseudoInverse(m);
+        final var identity = m.multiplyAndReturnNew(inverse);
+        assertIdentity(identity, columns, BIG_ROUND_ERROR);
+    }
+
+    /**
+     * Checks that the skew matrix of an array has the expected elements.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void skewMatrix_whenArray_returnsSkewSymmetricMatrix() throws WrongSizeException {
+        final var array = FIRST_VECTOR.clone();
 
         final var m = Utils.skewMatrix(array);
 
@@ -468,59 +905,66 @@ class UtilsTest {
         assertEquals(-array[0], m.getElementAt(1, 2), ABSOLUTE_ERROR);
         assertEquals(-array[1], m.getElementAt(2, 0), ABSOLUTE_ERROR);
         assertEquals(array[0], m.getElementAt(2, 1), ABSOLUTE_ERROR);
+    }
 
-        final var m2 = new Matrix(3, 3);
+    /**
+     * Checks that the skew matrix of an array stored into a result matrix is the same as the returned one.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void skewMatrix_whenArrayAndResult_storesSkewSymmetricMatrixInResult() throws WrongSizeException {
+        final var array = FIRST_VECTOR.clone();
+
+        final var m = Utils.skewMatrix(array);
+
+        final var m2 = new Matrix(VECTOR_SIZE, VECTOR_SIZE);
         Utils.skewMatrix(array, m2);
 
         assertEquals(m, m2);
+    }
 
-        final var jacobian = new Matrix(9, 3);
-        final var m3 = new Matrix(3, 3);
+    /**
+     * Checks that the skew matrix of an array and its jacobian are computed.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void skewMatrix_whenArrayAndJacobian_storesSkewSymmetricMatrixAndJacobian() throws WrongSizeException {
+        final var array = FIRST_VECTOR.clone();
+
+        final var m = Utils.skewMatrix(array);
+
+        final var jacobian = new Matrix(JACOBIAN_ROWS, JACOBIAN_COLUMNS);
+        final var m3 = new Matrix(VECTOR_SIZE, VECTOR_SIZE);
         Utils.skewMatrix(array, m3, jacobian);
 
         assertEquals(m, m3);
+        assertSkewJacobian(jacobian);
+    }
 
-        assertEquals(0.0, jacobian.getElementAt(0, 0), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(1, 0), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(2, 0), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(3, 0), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(4, 0), 0.0);
-        assertEquals(1.0, jacobian.getElementAt(5, 0), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(6, 0), 0.0);
-        assertEquals(-1.0, jacobian.getElementAt(7, 0), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(8, 0), 0.0);
+    /**
+     * Checks that computing the skew matrix of an array with a jacobian of the wrong size fails.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void skewMatrix_whenArrayAndWrongJacobianSize_throwsWrongSizeException() throws WrongSizeException {
+        final var array = FIRST_VECTOR.clone();
+        final var m3 = new Matrix(VECTOR_SIZE, VECTOR_SIZE);
 
-        assertEquals(0.0, jacobian.getElementAt(0, 1), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(1, 1), 0.0);
-        assertEquals(-1.0, jacobian.getElementAt(2, 1), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(3, 1), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(4, 1), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(5, 1), 0.0);
-        assertEquals(1.0, jacobian.getElementAt(6, 1), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(7, 1), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(8, 1), 0.0);
-
-        assertEquals(0.0, jacobian.getElementAt(0, 2), 0.0);
-        assertEquals(1.0, jacobian.getElementAt(1, 2), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(2, 2), 0.0);
-        assertEquals(-1.0, jacobian.getElementAt(3, 2), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(4, 2), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(5, 2), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(6, 2), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(7, 2), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(8, 2), 0.0);
-
-        // Force WrongSizeException
         final var m1 = new Matrix(1, 1);
         assertThrows(WrongSizeException.class, () -> Utils.skewMatrix(array, m3, m1));
     }
 
+    /**
+     * Checks that the skew matrix of a column matrix has the expected elements.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
     @Test
-    void testSkew2() throws WrongSizeException {
-        final var m = new Matrix(3, 1);
-        m.setElementAt(0, 0, 1.0);
-        m.setElementAt(1, 0, 4.0);
-        m.setElementAt(2, 0, 3.0);
+    void skewMatrix_whenColumnMatrix_returnsSkewSymmetricMatrix() throws WrongSizeException {
+        final var m = createColumnMatrix();
 
         final var mSkew = Utils.skewMatrix(m);
 
@@ -530,87 +974,114 @@ class UtilsTest {
         assertEquals(-m.getElementAt(0, 0), mSkew.getElementAt(1, 2), ABSOLUTE_ERROR);
         assertEquals(-m.getElementAt(1, 0), mSkew.getElementAt(2, 0), ABSOLUTE_ERROR);
         assertEquals(m.getElementAt(0, 0), mSkew.getElementAt(2, 1), ABSOLUTE_ERROR);
+    }
 
+    /**
+     * Checks that the skew matrix of a column matrix stored into a result matrix is the same as the returned one.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void skewMatrix_whenColumnMatrixAndResult_storesSkewSymmetricMatrixInResult() throws WrongSizeException {
+        final var m = createColumnMatrix();
 
-        final var m2 = new Matrix(3, 3);
+        final var mSkew = Utils.skewMatrix(m);
+
+        final var m2 = new Matrix(VECTOR_SIZE, VECTOR_SIZE);
         Utils.skewMatrix(m, m2);
 
         assertEquals(mSkew, m2);
+    }
 
-        final var jacobian = new Matrix(9, 3);
-        final var m3 = new Matrix(3, 3);
+    /**
+     * Checks that the skew matrix of a column matrix and its jacobian are computed.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void skewMatrix_whenColumnMatrixAndJacobian_storesSkewSymmetricMatrixAndJacobian() throws WrongSizeException {
+        final var m = createColumnMatrix();
+
+        final var mSkew = Utils.skewMatrix(m);
+
+        final var jacobian = new Matrix(JACOBIAN_ROWS, JACOBIAN_COLUMNS);
+        final var m3 = new Matrix(VECTOR_SIZE, VECTOR_SIZE);
         Utils.skewMatrix(m, m3, jacobian);
 
         assertEquals(mSkew, m3);
+        assertSkewJacobian(jacobian);
+    }
 
-        assertEquals(0.0, jacobian.getElementAt(0, 0), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(1, 0), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(2, 0), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(3, 0), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(4, 0), 0.0);
-        assertEquals(1.0, jacobian.getElementAt(5, 0), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(6, 0), 0.0);
-        assertEquals(-1.0, jacobian.getElementAt(7, 0), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(8, 0), 0.0);
+    /**
+     * Checks that computing the skew matrix of a column matrix with a jacobian of the wrong size fails.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void skewMatrix_whenColumnMatrixAndWrongJacobianSize_throwsWrongSizeException() throws WrongSizeException {
+        final var m = createColumnMatrix();
+        final var m3 = new Matrix(VECTOR_SIZE, VECTOR_SIZE);
 
-        assertEquals(0.0, jacobian.getElementAt(0, 1), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(1, 1), 0.0);
-        assertEquals(-1.0, jacobian.getElementAt(2, 1), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(3, 1), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(4, 1), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(5, 1), 0.0);
-        assertEquals(1.0, jacobian.getElementAt(6, 1), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(7, 1), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(8, 1), 0.0);
-
-        assertEquals(0.0, jacobian.getElementAt(0, 2), 0.0);
-        assertEquals(1.0, jacobian.getElementAt(1, 2), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(2, 2), 0.0);
-        assertEquals(-1.0, jacobian.getElementAt(3, 2), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(4, 2), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(5, 2), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(6, 2), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(7, 2), 0.0);
-        assertEquals(0.0, jacobian.getElementAt(8, 2), 0.0);
-
-        // Force WrongSizeException
         final var m1 = new Matrix(1, 1);
         assertThrows(WrongSizeException.class, () -> Utils.skewMatrix(m, m3, m1));
     }
 
+    /**
+     * Checks that the cross product of two arrays has the expected value, whether it is returned or stored into a
+     * result array.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
     @Test
-    void testCrossProduct1() throws WrongSizeException {
-
-        final var array1 = new double[3];
-        final var array2 = new double[3];
-
-        array1[0] = 1.0;
-        array1[1] = 4.0;
-        array1[2] = 2.0;
-
-        array2[0] = 4.0;
-        array2[1] = 2.0;
-        array2[2] = 3.0;
+    void crossProduct_whenTwoArrays_returnsCrossProduct() throws WrongSizeException {
+        final var array1 = FIRST_VECTOR.clone();
+        final var array2 = SECOND_VECTOR.clone();
 
         final var output = Utils.crossProduct(array1, array2);
-        final var output2 = new double[3];
+        final var output2 = new double[VECTOR_SIZE];
         Utils.crossProduct(array1, array2, output2);
 
-        assertEquals(8.0, output[0], ABSOLUTE_ERROR);
-        assertEquals(5.0, output[1], ABSOLUTE_ERROR);
-        assertEquals(-14.0, output[2], ABSOLUTE_ERROR);
+        assertEquals(EXPECTED_CROSS_PRODUCT[0], output[0], ABSOLUTE_ERROR);
+        assertEquals(EXPECTED_CROSS_PRODUCT[1], output[1], ABSOLUTE_ERROR);
+        assertEquals(EXPECTED_CROSS_PRODUCT[2], output[2], ABSOLUTE_ERROR);
 
         assertArrayEquals(output, output2, 0.0);
+    }
 
-        final var jacobian1 = new Matrix(3, 3);
-        final var jacobian2 = new Matrix(3, 3);
+    /**
+     * Checks that the jacobians of the cross product of two arrays are the skew matrices of the operands.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void crossProduct_whenTwoArraysAndJacobians_storesJacobians() throws WrongSizeException {
+        final var array1 = FIRST_VECTOR.clone();
+        final var array2 = SECOND_VECTOR.clone();
+        final var output2 = new double[VECTOR_SIZE];
+
+        final var jacobian1 = new Matrix(VECTOR_SIZE, VECTOR_SIZE);
+        final var jacobian2 = new Matrix(VECTOR_SIZE, VECTOR_SIZE);
 
         Utils.crossProduct(array1, array2, output2, jacobian1, jacobian2);
 
         assertEquals(Utils.skewMatrix(array1).multiplyByScalarAndReturnNew(-1.0), jacobian1);
         assertEquals(Utils.skewMatrix(array2), jacobian2);
+    }
 
-        // Force WrongSizeException
+    /**
+     * Checks that the cross product of two arrays fails when jacobians or result arrays have the wrong size.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void crossProduct_whenTwoArraysAndWrongSizes_throwsWrongSizeException() throws WrongSizeException {
+        final var array1 = FIRST_VECTOR.clone();
+        final var array2 = SECOND_VECTOR.clone();
+        final var output2 = new double[VECTOR_SIZE];
+
+        final var jacobian1 = new Matrix(VECTOR_SIZE, VECTOR_SIZE);
+        final var jacobian2 = new Matrix(VECTOR_SIZE, VECTOR_SIZE);
+
         final var m1 = new Matrix(1, 1);
         assertThrows(WrongSizeException.class, () -> Utils.crossProduct(array1, array2, m1, jacobian2));
         final var m2 = new Matrix(1, 1);
@@ -624,99 +1095,77 @@ class UtilsTest {
         assertThrows(WrongSizeException.class, () -> Utils.crossProduct(array1, array2, output2, jacobian1, m4));
     }
 
+    /**
+     * Checks that the cross product of an array and each column of a matrix has the expected value.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
     @Test
-    void testCrossProduct2() throws WrongSizeException {
-
-        final var array = new double[3];
-        final var m = new Matrix(3, 3);
-
-        array[0] = 1.0;
-        array[1] = 4.0;
-        array[2] = 2.0;
-
-        // first row
-        m.setElementAt(0, 0, 4.0);
-        m.setElementAt(1, 0, 2.0);
-        m.setElementAt(2, 0, 3.0);
-
-        // second row
-        m.setElementAt(0, 1, 3.0);
-        m.setElementAt(1, 1, 1.0);
-        m.setElementAt(2, 1, 7.0);
-
-        // third row
-        m.setElementAt(0, 2, 8.0);
-        m.setElementAt(1, 2, 1.0);
-        m.setElementAt(2, 2, 3.0);
+    void crossProduct_whenArrayAndMatrix_returnsCrossProductOfEachColumn() throws WrongSizeException {
+        final var array = FIRST_VECTOR.clone();
+        final var m = createCrossMatrix();
 
         final var output = Utils.crossProduct(array, m);
 
-        assertEquals(8.0, output.getElementAt(0, 0), ABSOLUTE_ERROR);
-        assertEquals(5.0, output.getElementAt(1, 0), ABSOLUTE_ERROR);
-        assertEquals(-14.0, output.getElementAt(2, 0), ABSOLUTE_ERROR);
+        assertCrossMatrix(output);
+    }
 
-        assertEquals(26.0, output.getElementAt(0, 1), ABSOLUTE_ERROR);
-        assertEquals(-1.0, output.getElementAt(1, 1), ABSOLUTE_ERROR);
-        assertEquals(-11.0, output.getElementAt(2, 1), ABSOLUTE_ERROR);
+    /**
+     * Checks that the cross product of an array and a matrix fails when operands have the wrong size.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void crossProduct_whenArrayAndMatrixWithWrongSize_throwsWrongSizeException() throws WrongSizeException {
+        final var array = FIRST_VECTOR.clone();
+        final var m = createCrossMatrix();
 
-        assertEquals(10.0, output.getElementAt(0, 2), ABSOLUTE_ERROR);
-        assertEquals(13.0, output.getElementAt(1, 2), ABSOLUTE_ERROR);
-        assertEquals(-31.0, output.getElementAt(2, 2), ABSOLUTE_ERROR);
-
-        // Force WrongSizeException
         assertThrows(WrongSizeException.class, () -> Utils.crossProduct(new double[1], m));
         final var m1 = new Matrix(1, 1);
         assertThrows(WrongSizeException.class, () -> Utils.crossProduct(array, m1));
     }
 
+    /**
+     * Checks that the cross product of an array and each column of a matrix is stored into a result matrix.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
     @Test
-    void testCrossProduct3() throws WrongSizeException {
+    void crossProduct_whenArrayMatrixAndResult_storesCrossProductOfEachColumn() throws WrongSizeException {
+        final var array = FIRST_VECTOR.clone();
+        final var m = createCrossMatrix();
 
-        final var array = new double[3];
-        final var m = new Matrix(3, 3);
-
-        array[0] = 1.0;
-        array[1] = 4.0;
-        array[2] = 2.0;
-
-        // first row
-        m.setElementAt(0, 0, 4.0);
-        m.setElementAt(1, 0, 2.0);
-        m.setElementAt(2, 0, 3.0);
-
-        // second row
-        m.setElementAt(0, 1, 3.0);
-        m.setElementAt(1, 1, 1.0);
-        m.setElementAt(2, 1, 7.0);
-
-        // third row
-        m.setElementAt(0, 2, 8.0);
-        m.setElementAt(1, 2, 1.0);
-        m.setElementAt(2, 2, 3.0);
-
-        final var output = new Matrix(3, 1);
+        final var output = new Matrix(VECTOR_SIZE, 1);
         Utils.crossProduct(array, m, output);
 
-        assertEquals(8.0, output.getElementAt(0, 0), ABSOLUTE_ERROR);
-        assertEquals(5.0, output.getElementAt(1, 0), ABSOLUTE_ERROR);
-        assertEquals(-14.0, output.getElementAt(2, 0), ABSOLUTE_ERROR);
+        assertCrossMatrix(output);
+    }
 
-        assertEquals(26.0, output.getElementAt(0, 1), ABSOLUTE_ERROR);
-        assertEquals(-1.0, output.getElementAt(1, 1), ABSOLUTE_ERROR);
-        assertEquals(-11.0, output.getElementAt(2, 1), ABSOLUTE_ERROR);
+    /**
+     * Checks that the cross product of an array and a matrix storing the result fails when operands have the wrong
+     * size.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void crossProduct_whenArrayMatrixAndResultWithWrongSize_throwsWrongSizeException() throws WrongSizeException {
+        final var array = FIRST_VECTOR.clone();
+        final var m = createCrossMatrix();
+        final var output = new Matrix(VECTOR_SIZE, 1);
 
-        assertEquals(10.0, output.getElementAt(0, 2), ABSOLUTE_ERROR);
-        assertEquals(13.0, output.getElementAt(1, 2), ABSOLUTE_ERROR);
-        assertEquals(-31.0, output.getElementAt(2, 2), ABSOLUTE_ERROR);
-
-        // Force WrongSizeException
         assertThrows(WrongSizeException.class, () -> Utils.crossProduct(new double[1], m, output));
         final var m1 = new Matrix(1, 1);
         assertThrows(WrongSizeException.class, () -> Utils.crossProduct(array, m1, output));
     }
 
+    /**
+     * Checks that a symmetric matrix is detected, that a perturbed one is not, and that a large enough threshold
+     * accepts it again.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
     @Test
-    void testIsSymmetric() throws WrongSizeException {
+    void isSymmetric_whenPerturbedMatrix_detectsAsymmetryUnlessThresholdIsLarge() throws WrongSizeException {
         var numValid = 0;
         for (var t = 0; t < TIMES; t++) {
             final var randomizer = new UniformRandomizer();
@@ -728,7 +1177,7 @@ class UtilsTest {
             assertTrue(Utils.isSymmetric(m, ABSOLUTE_ERROR));
 
             // now make matrix non-symmetric
-            m.setElementAt(0, rows - 1, m.getElementAt(0, rows - 1) + 1.0);
+            m.setElementAt(0, rows - 1, m.getElementAt(0, rows - 1) + NON_ZERO_VALUE);
 
             if (Utils.isSymmetric(m)) {
                 continue;
@@ -738,7 +1187,7 @@ class UtilsTest {
 
             // but if we provide a threshold large enough, matrix will still be
             // considered to be symmetric
-            assertTrue(Utils.isSymmetric(m, 1.0));
+            assertTrue(Utils.isSymmetric(m, NON_ZERO_VALUE));
 
             numValid++;
             break;
@@ -747,22 +1196,40 @@ class UtilsTest {
         assertTrue(numValid > 0);
     }
 
+    /**
+     * Checks that an orthonormal matrix is both orthonormal and orthogonal.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
     @Test
-    void testIsOrthonormalAndIsOrthogonal() throws WrongSizeException {
-
+    void isOrthonormal_whenOrthonormalMatrix_returnsTrue() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_ROWS + 1, MAX_ROWS);
 
-        var m = DecomposerHelper.getOrthonormalMatrix(rows);
+        final var m = DecomposerHelper.getOrthonormalMatrix(rows);
 
         assertTrue(Utils.isOrthonormal(m));
         assertTrue(Utils.isOrthonormal(m, ABSOLUTE_ERROR));
         assertTrue(Utils.isOrthogonal(m));
         assertTrue(Utils.isOrthogonal(m, ABSOLUTE_ERROR));
+    }
+
+    /**
+     * Checks that a scaled orthonormal matrix is no longer orthonormal, unless the threshold is large enough, but
+     * continues to be orthogonal.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void isOrthonormal_whenScaledOrthonormalMatrix_returnsFalseUnlessThresholdIsLarge() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS + 1, MAX_ROWS);
+
+        final var m = DecomposerHelper.getOrthonormalMatrix(rows);
 
         // if we scale the matrix it will no longer will be orthonormal, but it
         // will continue to be orthogonal
-        m.multiplyByScalar(2.0);
+        m.multiplyByScalar(SCALE_FACTOR);
 
         assertFalse(Utils.isOrthonormal(m));
         assertFalse(Utils.isOrthonormal(m, ABSOLUTE_ERROR));
@@ -770,48 +1237,73 @@ class UtilsTest {
         assertTrue(Utils.isOrthogonal(m, ABSOLUTE_ERROR));
         // unless threshold is large enough, in which case matrix will still be
         // considered as orthonormal
-        assertTrue(Utils.isOrthonormal(m, 2.0));
+        assertTrue(Utils.isOrthonormal(m, SCALE_FACTOR));
+    }
 
-        // a singular matrix won't be either orthogonal or orthonormal
-        m = DecomposerHelper.getSingularMatrixInstance(rows, rows);
+    /**
+     * Checks that a singular matrix is neither orthogonal nor orthonormal.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void isOrthogonal_whenSingularMatrix_returnsFalse() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS + 1, MAX_ROWS);
+
+        final var m = DecomposerHelper.getSingularMatrixInstance(rows, rows);
         assertFalse(Utils.isOrthogonal(m));
         assertFalse(Utils.isOrthogonal(m, ABSOLUTE_ERROR));
         assertFalse(Utils.isOrthonormal(m));
         assertFalse(Utils.isOrthonormal(m, ABSOLUTE_ERROR));
+    }
 
-        // A non-square matrix won't be orthogonal or orthonormal
-        m = new Matrix(rows, rows + 1);
+    /**
+     * Checks that a non-square matrix is neither orthogonal nor orthonormal.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void isOrthogonal_whenNonSquareMatrix_returnsFalse() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS + 1, MAX_ROWS);
+
+        final var m = new Matrix(rows, rows + 1);
         assertFalse(Utils.isOrthogonal(m));
         assertFalse(Utils.isOrthogonal(m, ABSOLUTE_ERROR));
         assertFalse(Utils.isOrthonormal(m));
         assertFalse(Utils.isOrthonormal(m, ABSOLUTE_ERROR));
+    }
 
-        // Force IllegalArgumentException (by setting negative threshold)
+    /**
+     * Checks that using a negative threshold to detect orthogonal or orthonormal matrices fails.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void isOrthogonal_whenNegativeThreshold_throwsIllegalArgumentException() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_ROWS + 1, MAX_ROWS);
+
         final var m2 = new Matrix(rows, rows + 1);
         assertThrows(IllegalArgumentException.class, () -> Utils.isOrthogonal(m2, -ABSOLUTE_ERROR));
         assertThrows(IllegalArgumentException.class, () -> Utils.isOrthonormal(m2, -ABSOLUTE_ERROR));
     }
 
     /**
-     * Checks that upper triangular detection works for upper triangular, diagonal, full, non-square and
-     * boundary-valued matrices, and that invalid thresholds are rejected.
+     * Checks that random upper triangular matrices are detected as such, even when they have a non-zero element
+     * above the diagonal, in which case they are not lower triangular.
      *
      * @throws WrongSizeException if matrices cannot be created.
      */
     @Test
-    void testIsUpperTriangular() throws WrongSizeException {
+    void isUpperTriangular_whenUpperTriangularMatrix_returnsTrue() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
 
         for (var t = 0; t < TIMES; t++) {
             final var size = randomizer.nextInt(MIN_TRIANGULAR_SIZE, MAX_ROWS);
 
             // random upper triangular matrix (zeros below the diagonal)
-            final var upper = Matrix.createWithUniformRandomValues(size, size, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-            for (var j = 0; j < size; j++) {
-                for (var i = j + 1; i < size; i++) {
-                    upper.setElementAt(i, j, 0.0);
-                }
-            }
+            final var upper = createRandomUpperTriangularMatrix(size);
 
             assertTrue(Utils.isUpperTriangular(upper));
             assertTrue(Utils.isUpperTriangular(upper, ABSOLUTE_ERROR));
@@ -822,61 +1314,149 @@ class UtilsTest {
             assertTrue(Utils.isUpperTriangular(upper));
             assertFalse(Utils.isLowerTriangular(upper));
             assertFalse(Utils.isLowerTriangular(upper, ABSOLUTE_ERROR));
+        }
+    }
 
-            // a lower triangular matrix with a non-zero upper part is not upper triangular
-            final var lower = Matrix.createWithUniformRandomValues(size, size, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-            for (var j = 0; j < size; j++) {
-                for (var i = j + 1; i < size; i++) {
-                    lower.setElementAt(j, i, 0.0);
-                }
-            }
+    /**
+     * Checks that a lower triangular matrix with a non-zero upper part is not upper triangular.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void isUpperTriangular_whenLowerTriangularMatrixWithNonZeroUpperPart_returnsFalse() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+
+        for (var t = 0; t < TIMES; t++) {
+            final var size = randomizer.nextInt(MIN_TRIANGULAR_SIZE, MAX_ROWS);
+
+            final var lower = createRandomLowerTriangularMatrix(size);
             lower.setElementAt(size - 1, 0, NON_ZERO_VALUE);
             lower.setElementAt(0, size - 1, NON_ZERO_VALUE);
             assertFalse(Utils.isUpperTriangular(lower));
             assertFalse(Utils.isUpperTriangular(lower, ABSOLUTE_ERROR));
+        }
+    }
 
-            // diagonal matrix is upper triangular
+    /**
+     * Checks that diagonal matrices are upper triangular.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void isUpperTriangular_whenDiagonalMatrix_returnsTrue() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+
+        for (var t = 0; t < TIMES; t++) {
+            final var size = randomizer.nextInt(MIN_TRIANGULAR_SIZE, MAX_ROWS);
+
             final var diagonalValues = new double[size];
             randomizer.fill(diagonalValues, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
             final var diagonal = Matrix.diagonal(diagonalValues);
             assertTrue(Utils.isUpperTriangular(diagonal));
             assertTrue(Utils.isUpperTriangular(diagonal, ABSOLUTE_ERROR));
+        }
+    }
 
-            // full matrix is not upper triangular (element below the diagonal is explicitly non-zero)
+    /**
+     * Checks that full matrices are not upper triangular, unless the threshold is large enough.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void isUpperTriangular_whenFullMatrix_returnsFalseUnlessThresholdIsLarge() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+
+        for (var t = 0; t < TIMES; t++) {
+            final var size = randomizer.nextInt(MIN_TRIANGULAR_SIZE, MAX_ROWS);
+
+            // element below the diagonal is explicitly non-zero
             final var full = Matrix.createWithUniformRandomValues(size, size, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
             full.setElementAt(size - 1, 0, NON_ZERO_VALUE);
             assertFalse(Utils.isUpperTriangular(full));
             assertFalse(Utils.isUpperTriangular(full, ABSOLUTE_ERROR));
 
-            // value just inside the threshold, exactly equal to it and just outside of it
+            // a large enough threshold accepts a full matrix
+            assertTrue(Utils.isUpperTriangular(full, MAX_RANDOM_VALUE));
+        }
+    }
+
+    /**
+     * Checks that values just inside the threshold, exactly equal to it and just outside of it are handled when
+     * detecting upper triangular matrices.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void isUpperTriangular_whenValuesAroundThreshold_returnsTrueOnlyWithinThreshold() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+
+        for (var t = 0; t < TIMES; t++) {
+            final var size = randomizer.nextInt(MIN_TRIANGULAR_SIZE, MAX_ROWS);
+
             final var m = new Matrix(size, size);
-            m.setElementAt(size - 1, 0, ABSOLUTE_ERROR / 2.0);
+            m.setElementAt(size - 1, 0, ABSOLUTE_ERROR / INSIDE_DIVISOR);
             assertTrue(Utils.isUpperTriangular(m, ABSOLUTE_ERROR));
-            m.setElementAt(size - 1, 0, -ABSOLUTE_ERROR / 2.0);
+            m.setElementAt(size - 1, 0, -ABSOLUTE_ERROR / INSIDE_DIVISOR);
             assertTrue(Utils.isUpperTriangular(m, ABSOLUTE_ERROR));
             m.setElementAt(size - 1, 0, ABSOLUTE_ERROR);
             assertTrue(Utils.isUpperTriangular(m, ABSOLUTE_ERROR));
-            m.setElementAt(size - 1, 0, ABSOLUTE_ERROR * 2.0);
+            m.setElementAt(size - 1, 0, ABSOLUTE_ERROR * OUTSIDE_MULTIPLIER);
             assertFalse(Utils.isUpperTriangular(m, ABSOLUTE_ERROR));
-            m.setElementAt(size - 1, 0, -ABSOLUTE_ERROR * 2.0);
+            m.setElementAt(size - 1, 0, -ABSOLUTE_ERROR * OUTSIDE_MULTIPLIER);
             assertFalse(Utils.isUpperTriangular(m, ABSOLUTE_ERROR));
+        }
+    }
 
-            // a large enough threshold accepts a full matrix
-            assertTrue(Utils.isUpperTriangular(full, MAX_RANDOM_VALUE));
+    /**
+     * Checks that values above the diagonal do not affect upper triangular detection.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void isUpperTriangular_whenValuesAboveDiagonal_returnsTrue() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
 
-            // values above the diagonal do not affect upper triangular detection
+        for (var t = 0; t < TIMES; t++) {
+            final var size = randomizer.nextInt(MIN_TRIANGULAR_SIZE, MAX_ROWS);
+
             final var m1 = new Matrix(size, size);
             m1.setElementAt(0, size - 1, NON_ZERO_VALUE);
             assertTrue(Utils.isUpperTriangular(m1));
+        }
+    }
 
-            // default threshold
+    /**
+     * Checks that the default threshold is used when detecting upper triangular matrices.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void isUpperTriangular_whenDefaultThreshold_usesDefaultTriangularThreshold() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+
+        for (var t = 0; t < TIMES; t++) {
+            final var size = randomizer.nextInt(MIN_TRIANGULAR_SIZE, MAX_ROWS);
+
             final var m2 = new Matrix(size, size);
-            m2.setElementAt(size - 1, 0, Utils.DEFAULT_TRIANGULAR_THRESHOLD / 2.0);
+            m2.setElementAt(size - 1, 0, Utils.DEFAULT_TRIANGULAR_THRESHOLD / INSIDE_DIVISOR);
             assertTrue(Utils.isUpperTriangular(m2));
-            m2.setElementAt(size - 1, 0, Utils.DEFAULT_TRIANGULAR_THRESHOLD * 2.0);
+            m2.setElementAt(size - 1, 0, Utils.DEFAULT_TRIANGULAR_THRESHOLD * OUTSIDE_MULTIPLIER);
             assertFalse(Utils.isUpperTriangular(m2));
+        }
+    }
 
-            // non-square matrices are never upper triangular
+    /**
+     * Checks that non-square matrices are never upper triangular.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void isUpperTriangular_whenNonSquareMatrix_returnsFalse() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+
+        for (var t = 0; t < TIMES; t++) {
+            final var size = randomizer.nextInt(MIN_TRIANGULAR_SIZE, MAX_ROWS);
+
             final var moreColumns = new Matrix(size, size + 1);
             assertFalse(Utils.isUpperTriangular(moreColumns));
             assertFalse(Utils.isUpperTriangular(moreColumns, ABSOLUTE_ERROR));
@@ -884,16 +1464,30 @@ class UtilsTest {
             assertFalse(Utils.isUpperTriangular(moreRows));
             assertFalse(Utils.isUpperTriangular(moreRows, ABSOLUTE_ERROR));
         }
+    }
 
-        // a 1x1 matrix is upper (and lower) triangular
+    /**
+     * Checks that a 1x1 matrix is upper (and lower) triangular.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void isUpperTriangular_whenSingleElementMatrix_returnsTrue() throws WrongSizeException {
         final var single = new Matrix(1, 1);
         single.setElementAt(0, 0, NON_ZERO_VALUE);
         assertTrue(Utils.isUpperTriangular(single));
         assertTrue(Utils.isUpperTriangular(single, ABSOLUTE_ERROR));
         assertTrue(Utils.isLowerTriangular(single));
         assertTrue(Utils.isLowerTriangular(single, ABSOLUTE_ERROR));
+    }
 
-        // Force IllegalArgumentException (by setting negative threshold)
+    /**
+     * Checks that using a negative threshold to detect upper triangular matrices fails.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void isUpperTriangular_whenNegativeThreshold_throwsIllegalArgumentException() throws WrongSizeException {
         final var m3 = new Matrix(MIN_TRIANGULAR_SIZE, MIN_TRIANGULAR_SIZE);
         assertThrows(IllegalArgumentException.class, () -> Utils.isUpperTriangular(m3, -ABSOLUTE_ERROR));
         final var m4 = new Matrix(MIN_TRIANGULAR_SIZE, MIN_TRIANGULAR_SIZE + 1);
@@ -901,25 +1495,20 @@ class UtilsTest {
     }
 
     /**
-     * Checks that lower triangular detection works for lower triangular, diagonal, full, non-square and
-     * boundary-valued matrices, and that invalid thresholds are rejected.
+     * Checks that random lower triangular matrices are detected as such, even when they have a non-zero element
+     * below the diagonal, in which case they are not upper triangular.
      *
      * @throws WrongSizeException if matrices cannot be created.
      */
     @Test
-    void testIsLowerTriangular() throws WrongSizeException {
+    void isLowerTriangular_whenLowerTriangularMatrix_returnsTrue() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
 
         for (var t = 0; t < TIMES; t++) {
             final var size = randomizer.nextInt(MIN_TRIANGULAR_SIZE, MAX_ROWS);
 
             // random lower triangular matrix (zeros above the diagonal)
-            final var lower = Matrix.createWithUniformRandomValues(size, size, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-            for (var j = 0; j < size; j++) {
-                for (var i = j + 1; i < size; i++) {
-                    lower.setElementAt(j, i, 0.0);
-                }
-            }
+            final var lower = createRandomLowerTriangularMatrix(size);
 
             assertTrue(Utils.isLowerTriangular(lower));
             assertTrue(Utils.isLowerTriangular(lower, ABSOLUTE_ERROR));
@@ -930,61 +1519,149 @@ class UtilsTest {
             assertTrue(Utils.isLowerTriangular(lower));
             assertFalse(Utils.isUpperTriangular(lower));
             assertFalse(Utils.isUpperTriangular(lower, ABSOLUTE_ERROR));
+        }
+    }
 
-            // an upper triangular matrix with a non-zero upper part is not lower triangular
-            final var upper = Matrix.createWithUniformRandomValues(size, size, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-            for (var j = 0; j < size; j++) {
-                for (var i = j + 1; i < size; i++) {
-                    upper.setElementAt(i, j, 0.0);
-                }
-            }
+    /**
+     * Checks that an upper triangular matrix with a non-zero upper part is not lower triangular.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void isLowerTriangular_whenUpperTriangularMatrixWithNonZeroUpperPart_returnsFalse() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+
+        for (var t = 0; t < TIMES; t++) {
+            final var size = randomizer.nextInt(MIN_TRIANGULAR_SIZE, MAX_ROWS);
+
+            final var upper = createRandomUpperTriangularMatrix(size);
             upper.setElementAt(0, size - 1, NON_ZERO_VALUE);
             upper.setElementAt(size - 1, 0, NON_ZERO_VALUE);
             assertFalse(Utils.isLowerTriangular(upper));
             assertFalse(Utils.isLowerTriangular(upper, ABSOLUTE_ERROR));
+        }
+    }
 
-            // diagonal matrix is lower triangular
+    /**
+     * Checks that diagonal matrices are lower triangular.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void isLowerTriangular_whenDiagonalMatrix_returnsTrue() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+
+        for (var t = 0; t < TIMES; t++) {
+            final var size = randomizer.nextInt(MIN_TRIANGULAR_SIZE, MAX_ROWS);
+
             final var diagonalValues = new double[size];
             randomizer.fill(diagonalValues, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
             final var diagonal = Matrix.diagonal(diagonalValues);
             assertTrue(Utils.isLowerTriangular(diagonal));
             assertTrue(Utils.isLowerTriangular(diagonal, ABSOLUTE_ERROR));
+        }
+    }
 
-            // full matrix is not lower triangular (element above the diagonal is explicitly non-zero)
+    /**
+     * Checks that full matrices are not lower triangular, unless the threshold is large enough.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void isLowerTriangular_whenFullMatrix_returnsFalseUnlessThresholdIsLarge() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+
+        for (var t = 0; t < TIMES; t++) {
+            final var size = randomizer.nextInt(MIN_TRIANGULAR_SIZE, MAX_ROWS);
+
+            // element above the diagonal is explicitly non-zero
             final var full = Matrix.createWithUniformRandomValues(size, size, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
             full.setElementAt(0, size - 1, NON_ZERO_VALUE);
             assertFalse(Utils.isLowerTriangular(full));
             assertFalse(Utils.isLowerTriangular(full, ABSOLUTE_ERROR));
 
-            // value just inside the threshold, exactly equal to it and just outside of it
+            // a large enough threshold accepts a full matrix
+            assertTrue(Utils.isLowerTriangular(full, MAX_RANDOM_VALUE));
+        }
+    }
+
+    /**
+     * Checks that values just inside the threshold, exactly equal to it and just outside of it are handled when
+     * detecting lower triangular matrices.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void isLowerTriangular_whenValuesAroundThreshold_returnsTrueOnlyWithinThreshold() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+
+        for (var t = 0; t < TIMES; t++) {
+            final var size = randomizer.nextInt(MIN_TRIANGULAR_SIZE, MAX_ROWS);
+
             final var m = new Matrix(size, size);
-            m.setElementAt(0, size - 1, ABSOLUTE_ERROR / 2.0);
+            m.setElementAt(0, size - 1, ABSOLUTE_ERROR / INSIDE_DIVISOR);
             assertTrue(Utils.isLowerTriangular(m, ABSOLUTE_ERROR));
-            m.setElementAt(0, size - 1, -ABSOLUTE_ERROR / 2.0);
+            m.setElementAt(0, size - 1, -ABSOLUTE_ERROR / INSIDE_DIVISOR);
             assertTrue(Utils.isLowerTriangular(m, ABSOLUTE_ERROR));
             m.setElementAt(0, size - 1, ABSOLUTE_ERROR);
             assertTrue(Utils.isLowerTriangular(m, ABSOLUTE_ERROR));
-            m.setElementAt(0, size - 1, ABSOLUTE_ERROR * 2.0);
+            m.setElementAt(0, size - 1, ABSOLUTE_ERROR * OUTSIDE_MULTIPLIER);
             assertFalse(Utils.isLowerTriangular(m, ABSOLUTE_ERROR));
-            m.setElementAt(0, size - 1, -ABSOLUTE_ERROR * 2.0);
+            m.setElementAt(0, size - 1, -ABSOLUTE_ERROR * OUTSIDE_MULTIPLIER);
             assertFalse(Utils.isLowerTriangular(m, ABSOLUTE_ERROR));
+        }
+    }
 
-            // a large enough threshold accepts a full matrix
-            assertTrue(Utils.isLowerTriangular(full, MAX_RANDOM_VALUE));
+    /**
+     * Checks that values below the diagonal do not affect lower triangular detection.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void isLowerTriangular_whenValuesBelowDiagonal_returnsTrue() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
 
-            // values below the diagonal do not affect lower triangular detection
+        for (var t = 0; t < TIMES; t++) {
+            final var size = randomizer.nextInt(MIN_TRIANGULAR_SIZE, MAX_ROWS);
+
             final var m1 = new Matrix(size, size);
             m1.setElementAt(size - 1, 0, NON_ZERO_VALUE);
             assertTrue(Utils.isLowerTriangular(m1));
+        }
+    }
 
-            // default threshold
+    /**
+     * Checks that the default threshold is used when detecting lower triangular matrices.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void isLowerTriangular_whenDefaultThreshold_usesDefaultTriangularThreshold() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+
+        for (var t = 0; t < TIMES; t++) {
+            final var size = randomizer.nextInt(MIN_TRIANGULAR_SIZE, MAX_ROWS);
+
             final var m2 = new Matrix(size, size);
-            m2.setElementAt(0, size - 1, Utils.DEFAULT_TRIANGULAR_THRESHOLD / 2.0);
+            m2.setElementAt(0, size - 1, Utils.DEFAULT_TRIANGULAR_THRESHOLD / INSIDE_DIVISOR);
             assertTrue(Utils.isLowerTriangular(m2));
-            m2.setElementAt(0, size - 1, Utils.DEFAULT_TRIANGULAR_THRESHOLD * 2.0);
+            m2.setElementAt(0, size - 1, Utils.DEFAULT_TRIANGULAR_THRESHOLD * OUTSIDE_MULTIPLIER);
             assertFalse(Utils.isLowerTriangular(m2));
+        }
+    }
 
-            // non-square matrices are never lower triangular
+    /**
+     * Checks that non-square matrices are never lower triangular.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void isLowerTriangular_whenNonSquareMatrix_returnsFalse() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+
+        for (var t = 0; t < TIMES; t++) {
+            final var size = randomizer.nextInt(MIN_TRIANGULAR_SIZE, MAX_ROWS);
+
             final var moreColumns = new Matrix(size, size + 1);
             assertFalse(Utils.isLowerTriangular(moreColumns));
             assertFalse(Utils.isLowerTriangular(moreColumns, ABSOLUTE_ERROR));
@@ -992,8 +1669,15 @@ class UtilsTest {
             assertFalse(Utils.isLowerTriangular(moreRows));
             assertFalse(Utils.isLowerTriangular(moreRows, ABSOLUTE_ERROR));
         }
+    }
 
-        // Force IllegalArgumentException (by setting negative threshold)
+    /**
+     * Checks that using a negative threshold to detect lower triangular matrices fails.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void isLowerTriangular_whenNegativeThreshold_throwsIllegalArgumentException() throws WrongSizeException {
         final var m3 = new Matrix(MIN_TRIANGULAR_SIZE, MIN_TRIANGULAR_SIZE);
         assertThrows(IllegalArgumentException.class, () -> Utils.isLowerTriangular(m3, -ABSOLUTE_ERROR));
         final var m4 = new Matrix(MIN_TRIANGULAR_SIZE, MIN_TRIANGULAR_SIZE + 1);
@@ -1001,13 +1685,13 @@ class UtilsTest {
     }
 
     /**
-     * Checks that Toeplitz detection works for square, rectangular, single row, single column, perturbed,
-     * boundary-valued and drifting matrices, and that invalid thresholds are rejected.
+     * Checks that square matrices, symmetric or not, are detected as Toeplitz and that perturbing any of their
+     * elements is detected.
      *
      * @throws WrongSizeException if matrices cannot be created.
      */
     @Test
-    void testIsToeplitz() throws WrongSizeException {
+    void isToeplitz_whenSquareMatrix_returnsTrueAndDetectsPerturbations() throws WrongSizeException {
         final var randomizer = new UniformRandomizer();
 
         for (var t = 0; t < TIMES; t++) {
@@ -1030,43 +1714,105 @@ class UtilsTest {
             assertTrue(Utils.isSymmetric(symmetric));
             assertToeplitz(symmetric);
             assertPerturbationsDetected(symmetric);
+        }
+    }
 
-            // rectangular
-            final var wide = createToeplitz(size, 2 * size);
+    /**
+     * Checks that rectangular matrices are detected as Toeplitz and that perturbing any of their elements is
+     * detected.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void isToeplitz_whenRectangularMatrix_returnsTrueAndDetectsPerturbations() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+
+        for (var t = 0; t < TIMES; t++) {
+            final var size = randomizer.nextInt(MIN_TOEPLITZ_SIZE, MAX_TOEPLITZ_SIZE);
+
+            final var wide = createToeplitz(size, RECTANGULAR_MULTIPLIER * size);
             assertToeplitz(wide);
             assertPerturbationsDetected(wide);
-            final var tall = createToeplitz(2 * size, size);
+            final var tall = createToeplitz(RECTANGULAR_MULTIPLIER * size, size);
             assertToeplitz(tall);
             assertPerturbationsDetected(tall);
+        }
+    }
 
-            // any matrix with a single row or column is Toeplitz
+    /**
+     * Checks that any matrix having a single row or column is Toeplitz.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void isToeplitz_whenSingleRowOrColumn_returnsTrue() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+
+        for (var t = 0; t < TIMES; t++) {
+            final var size = randomizer.nextInt(MIN_TOEPLITZ_SIZE, MAX_TOEPLITZ_SIZE);
+
             assertToeplitz(Matrix.createWithUniformRandomValues(1, 1, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
             assertToeplitz(Matrix.createWithUniformRandomValues(1, size, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
             assertToeplitz(Matrix.createWithUniformRandomValues(size, 1, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE));
+        }
+    }
 
-            // value inside an explicit threshold, exactly equal to it and outside of it
+    /**
+     * Checks that values inside an explicit threshold, exactly equal to it and outside of it are handled when
+     * detecting Toeplitz matrices.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void isToeplitz_whenValuesAroundThreshold_returnsTrueOnlyWithinThreshold() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+
+        for (var t = 0; t < TIMES; t++) {
+            final var size = randomizer.nextInt(MIN_TOEPLITZ_SIZE, MAX_TOEPLITZ_SIZE);
+
             final var m1 = new Matrix(size, size);
-            m1.setElementAt(size - 1, size - 1, ABSOLUTE_ERROR / 2.0);
+            m1.setElementAt(size - 1, size - 1, ABSOLUTE_ERROR / INSIDE_DIVISOR);
             assertTrue(Utils.isToeplitz(m1, ABSOLUTE_ERROR));
             assertFalse(Utils.isToeplitz(m1));
-            m1.setElementAt(size - 1, size - 1, -ABSOLUTE_ERROR / 2.0);
+            m1.setElementAt(size - 1, size - 1, -ABSOLUTE_ERROR / INSIDE_DIVISOR);
             assertTrue(Utils.isToeplitz(m1, ABSOLUTE_ERROR));
             m1.setElementAt(size - 1, size - 1, ABSOLUTE_ERROR);
             assertTrue(Utils.isToeplitz(m1, ABSOLUTE_ERROR));
-            m1.setElementAt(size - 1, size - 1, ABSOLUTE_ERROR * 2.0);
+            m1.setElementAt(size - 1, size - 1, ABSOLUTE_ERROR * OUTSIDE_MULTIPLIER);
             assertFalse(Utils.isToeplitz(m1, ABSOLUTE_ERROR));
-            m1.setElementAt(size - 1, size - 1, -ABSOLUTE_ERROR * 2.0);
+            m1.setElementAt(size - 1, size - 1, -ABSOLUTE_ERROR * OUTSIDE_MULTIPLIER);
             assertFalse(Utils.isToeplitz(m1, ABSOLUTE_ERROR));
+        }
+    }
 
-            // default threshold
+    /**
+     * Checks that the default threshold is used when detecting Toeplitz matrices.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void isToeplitz_whenDefaultThreshold_usesDefaultToeplitzThreshold() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+
+        for (var t = 0; t < TIMES; t++) {
+            final var size = randomizer.nextInt(MIN_TOEPLITZ_SIZE, MAX_TOEPLITZ_SIZE);
+
             final var m2 = new Matrix(size, size);
-            m2.setElementAt(size - 1, size - 1, Utils.DEFAULT_TOEPLITZ_THRESHOLD / 2.0);
+            m2.setElementAt(size - 1, size - 1, Utils.DEFAULT_TOEPLITZ_THRESHOLD / INSIDE_DIVISOR);
             assertTrue(Utils.isToeplitz(m2));
             assertFalse(Utils.isToeplitz(m2, 0.0));
-            m2.setElementAt(size - 1, size - 1, Utils.DEFAULT_TOEPLITZ_THRESHOLD * 2.0);
+            m2.setElementAt(size - 1, size - 1, Utils.DEFAULT_TOEPLITZ_THRESHOLD * OUTSIDE_MULTIPLIER);
             assertFalse(Utils.isToeplitz(m2));
         }
+    }
 
+    /**
+     * Checks that a drift along a diagonal is detected even when its neighbours differ less than the threshold.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void isToeplitz_whenDiagonalDrifts_returnsFalseUnlessThresholdCoversTheDrift() throws WrongSizeException {
         // neighbours in the diagonal differ less than the threshold, but the drift along it is larger
         final var drift = new Matrix(DRIFT_SIZE, DRIFT_SIZE);
         for (var i = 0; i < DRIFT_SIZE; i++) {
@@ -1074,8 +1820,15 @@ class UtilsTest {
         }
         assertFalse(Utils.isToeplitz(drift, ABSOLUTE_ERROR));
         assertTrue(Utils.isToeplitz(drift, DRIFT_SIZE * ABSOLUTE_ERROR));
+    }
 
-        // Force IllegalArgumentException (by setting negative threshold)
+    /**
+     * Checks that using a negative threshold to detect Toeplitz matrices fails.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void isToeplitz_whenNegativeThreshold_throwsIllegalArgumentException() throws WrongSizeException {
         final var m3 = new Matrix(MIN_TOEPLITZ_SIZE, MIN_TOEPLITZ_SIZE);
         assertThrows(IllegalArgumentException.class, () -> Utils.isToeplitz(m3, -ABSOLUTE_ERROR));
         final var m4 = new Matrix(1, 1);
@@ -1088,7 +1841,7 @@ class UtilsTest {
      * @throws WrongSizeException if matrices cannot be created.
      */
     @Test
-    void testIsToeplitzWhenNaN() throws WrongSizeException {
+    void isToeplitz_whenNaN_returnsFalse() throws WrongSizeException {
         for (var rows = 1; rows <= DRIFT_SIZE; rows++) {
             for (var columns = 1; columns <= DRIFT_SIZE; columns++) {
                 final var m = createToeplitz(rows, columns);
@@ -1119,7 +1872,7 @@ class UtilsTest {
      * @throws WrongSizeException if matrices cannot be created.
      */
     @Test
-    void testIsToeplitzWhenInfinite() throws WrongSizeException {
+    void isToeplitz_whenInfiniteValues_returnsTrueOnlyWhenConstantAlongDiagonal() throws WrongSizeException {
         final var m = new Matrix(DRIFT_SIZE, DRIFT_SIZE);
         for (var i = 0; i < DRIFT_SIZE; i++) {
             m.setElementAt(i, i, Double.POSITIVE_INFINITY);
@@ -1132,180 +1885,248 @@ class UtilsTest {
         assertFalse(Utils.isToeplitz(m));
     }
 
+    /**
+     * Checks that the dot product of two arrays is the sum of the products of their elements.
+     */
     @Test
-    void testDotProduct() throws WrongSizeException {
-        final var randomizer = new UniformRandomizer();
-        final var length = randomizer.nextInt(MIN_LENGTH + 1, MAX_LENGTH);
+    void dotProduct_whenTwoArrays_returnsSumOfProducts() {
+        final var fixture = createDotProductFixture();
 
-        final var input1 = new double[length];
-        final var input2 = new double[length];
-        randomizer.fill(input1, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-        randomizer.fill(input2, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
-
-        var expectedResult = 0.0;
-        for (var i = 0; i < length; i++) {
-            expectedResult += input1[i] * input2[i];
-        }
-
-        var result = Utils.dotProduct(input1, input2);
+        final var result = Utils.dotProduct(fixture.input1(), fixture.input2());
 
         // check correctness
-        assertEquals(expectedResult, result, 0.0);
+        assertEquals(fixture.expectedResult(), result, 0.0);
+    }
 
-        // Force IllegalArgumentException
-        final var wrongArray = new double[length + 1];
+    /**
+     * Checks that the dot product of arrays having different lengths fails.
+     */
+    @Test
+    void dotProduct_whenArraysHaveDifferentLengths_throwsIllegalArgumentException() {
+        final var fixture = createDotProductFixture();
+        final var input1 = fixture.input1();
+        final var input2 = fixture.input2();
+
+        final var wrongArray = new double[fixture.length() + 1];
         assertThrows(IllegalArgumentException.class, () -> Utils.dotProduct(input1, wrongArray));
         assertThrows(IllegalArgumentException.class, () -> Utils.dotProduct(wrongArray, input2));
+    }
 
-        // test with jacobians
-        final var jacobian1 = new Matrix(1, length);
-        final var jacobian2 = new Matrix(1, length);
-        result = Utils.dotProduct(input1, input2, jacobian1, jacobian2);
+    /**
+     * Checks that the dot product of two arrays and its jacobians are computed.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void dotProduct_whenTwoArraysAndJacobians_storesJacobians() throws WrongSizeException {
+        final var fixture = createDotProductFixture();
+        final var input1 = fixture.input1();
+        final var input2 = fixture.input2();
+
+        final var jacobian1 = new Matrix(1, fixture.length());
+        final var jacobian2 = new Matrix(1, fixture.length());
+        final var result = Utils.dotProduct(input1, input2, jacobian1, jacobian2);
 
         // check correctness
-        assertEquals(expectedResult, result, 0.0);
+        assertEquals(fixture.expectedResult(), result, 0.0);
 
         assertArrayEquals(input1, jacobian1.getBuffer(), 0.0);
         assertArrayEquals(input2, jacobian2.getBuffer(), 0.0);
+    }
 
-        // Force IllegalArgumentException
+    /**
+     * Checks that the dot product of two arrays with jacobians fails when arrays or jacobians have the wrong size.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void dotProduct_whenTwoArraysAndWrongSizes_throwsIllegalArgumentException() throws WrongSizeException {
+        final var fixture = createDotProductFixture();
+        final var input1 = fixture.input1();
+        final var input2 = fixture.input2();
+
+        final var jacobian1 = new Matrix(1, fixture.length());
+        final var jacobian2 = new Matrix(1, fixture.length());
+        final var wrongArray = new double[fixture.length() + 1];
+
         assertThrows(IllegalArgumentException.class, () -> Utils.dotProduct(wrongArray, input2, jacobian1, jacobian2));
         assertThrows(IllegalArgumentException.class, () -> Utils.dotProduct(input1, wrongArray, jacobian1, jacobian2));
         assertThrows(IllegalArgumentException.class, () -> Utils.dotProduct(input1, input2,
                 new Matrix(1, 1), jacobian2));
         assertThrows(IllegalArgumentException.class, () -> Utils.dotProduct(input1, input2, jacobian1,
                 new Matrix(1, 1)));
+    }
 
-        // test with matrices
-        final var m1 = Matrix.newFromArray(input1, false);
-        final var m2 = Matrix.newFromArray(input2, true);
+    /**
+     * Checks that the dot product of a row matrix and a column matrix is the sum of the products of their
+     * elements.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void dotProduct_whenRowAndColumnMatrices_returnsSumOfProducts() throws WrongSizeException {
+        final var fixture = createDotProductFixture();
 
-        result = Utils.dotProduct(m1, m2);
+        final var m1 = Matrix.newFromArray(fixture.input1(), false);
+        final var m2 = Matrix.newFromArray(fixture.input2(), true);
+
+        final var result = Utils.dotProduct(m1, m2);
 
         // check correctness
-        assertEquals(expectedResult, result, 0.0);
+        assertEquals(fixture.expectedResult(), result, 0.0);
+    }
 
-        // Force WrongSizeException
-        final var wrongMatrix = new Matrix(length + 1, 1);
+    /**
+     * Checks that the dot product of matrices having the wrong size fails.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void dotProduct_whenMatricesHaveWrongSize_throwsWrongSizeException() throws WrongSizeException {
+        final var fixture = createDotProductFixture();
+
+        final var m1 = Matrix.newFromArray(fixture.input1(), false);
+        final var m2 = Matrix.newFromArray(fixture.input2(), true);
+
+        final var wrongMatrix = new Matrix(fixture.length() + 1, 1);
         assertThrows(WrongSizeException.class, () -> Utils.dotProduct(m1, wrongMatrix));
         assertThrows(WrongSizeException.class, () -> Utils.dotProduct(wrongMatrix, m2));
+    }
 
-        // test with jacobians
-        result = Utils.dotProduct(m1, m2, jacobian1, jacobian2);
+    /**
+     * Checks that the dot product of a row matrix and a column matrix and its jacobians are computed.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void dotProduct_whenRowAndColumnMatricesAndJacobians_storesJacobians() throws WrongSizeException {
+        final var fixture = createDotProductFixture();
+
+        final var m1 = Matrix.newFromArray(fixture.input1(), false);
+        final var m2 = Matrix.newFromArray(fixture.input2(), true);
+        final var jacobian1 = new Matrix(1, fixture.length());
+        final var jacobian2 = new Matrix(1, fixture.length());
+
+        final var result = Utils.dotProduct(m1, m2, jacobian1, jacobian2);
 
         // check correctness
-        assertEquals(expectedResult, result, 0.0);
+        assertEquals(fixture.expectedResult(), result, 0.0);
 
         assertArrayEquals(m1.getBuffer(), jacobian1.getBuffer(), 0.0);
         assertArrayEquals(m2.getBuffer(), jacobian2.getBuffer(), 0.0);
+    }
 
-        // Force WrongSizeException
+    /**
+     * Checks that the dot product of matrices with jacobians fails when matrices or jacobians have the wrong size.
+     *
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    @Test
+    void dotProduct_whenMatricesAndJacobiansHaveWrongSize_throwsException() throws WrongSizeException {
+        final var fixture = createDotProductFixture();
+
+        final var m1 = Matrix.newFromArray(fixture.input1(), false);
+        final var m2 = Matrix.newFromArray(fixture.input2(), true);
+        final var jacobian1 = new Matrix(1, fixture.length());
+        final var jacobian2 = new Matrix(1, fixture.length());
+
+        final var wrongMatrix = new Matrix(fixture.length() + 1, 1);
         assertThrows(WrongSizeException.class, () -> Utils.dotProduct(wrongMatrix, m2, jacobian1, jacobian2));
         assertThrows(WrongSizeException.class, () -> Utils.dotProduct(m1, wrongMatrix, jacobian1, jacobian2));
 
-        // Force IllegalArgumentException
         assertThrows(IllegalArgumentException.class, () -> Utils.dotProduct(m1, m2, new Matrix(1, 1),
                 jacobian2));
         assertThrows(IllegalArgumentException.class, () -> Utils.dotProduct(m1, m2, jacobian1,
                 new Matrix(1, 1)));
     }
 
+    /**
+     * Checks that the square root of the Schur complement of A and the inverse block are computed starting from
+     * the origin.
+     *
+     * @throws AlgebraException if matrices cannot be decomposed.
+     */
     @Test
-    void testSchurc() throws WrongSizeException, DecomposerException, RankDeficientMatrixException {
+    void schurc_whenFromStartWithSqrtAndInverseBlock_returnsSquareRootOfSchurComplementOfA()
+            throws AlgebraException {
+        final var f = createSchurFixture();
 
-        final var randomizer = new UniformRandomizer();
-        final var size = randomizer.nextInt(MIN_ROWS + 1, MAX_ROWS);
-        final var pos = randomizer.nextInt(1, size);
+        final var result = new Matrix(f.size() - f.pos(), f.size() - f.pos());
+        final var iA = new Matrix(f.pos(), f.pos());
+        Utils.schurc(f.m(), f.pos(), true, true, result, iA);
 
-        final var m = DecomposerHelper.getSymmetricPositiveDefiniteMatrixInstance(
-                DecomposerHelper.getLeftLowerTriangulatorFactor(size));
+        // result is the sqr root of the Schur complement of A
+        assertSquareRootOfSchurComplement(result, f.schurComplementOfA(), f.size() - f.pos());
+        assertInverseBlock(f.a(), iA);
+    }
 
-        // as defined in https://en.wikipedia.org/wiki/Schur_complement
-        final var a = m.getSubmatrix(0, 0, pos - 1, pos - 1);
-        final var b = m.getSubmatrix(0, pos, pos - 1, size - 1);
-        final var c = m.getSubmatrix(pos, 0, size - 1, pos - 1);
-        final var d = m.getSubmatrix(pos, pos, size - 1, size - 1);
+    /**
+     * Checks that the Schur complement of A and the inverse block are computed starting from the origin.
+     *
+     * @throws AlgebraException if matrices cannot be decomposed.
+     */
+    @Test
+    void schurc_whenFromStartWithoutSqrtAndInverseBlock_returnsSchurComplementOfA() throws AlgebraException {
+        final var f = createSchurFixture();
 
-        assertTrue(b.equals(c.transposeAndReturnNew(), ABSOLUTE_ERROR));
+        final var result = new Matrix(f.size() - f.pos(), f.size() - f.pos());
+        final var iA = new Matrix(f.pos(), f.pos());
+        Utils.schurc(f.m(), f.pos(), true, false, result, iA);
 
+        assertSchurComplement(result, f.schurComplementOfA(), f.size() - f.pos());
+        assertInverseBlock(f.a(), iA);
+    }
 
-        // test 1st schurc method
+    /**
+     * Checks that the square root of the Schur complement of D and the inverse block are computed starting from
+     * the end.
+     *
+     * @throws AlgebraException if matrices cannot be decomposed.
+     */
+    @Test
+    void schurc_whenFromEndWithSqrtAndInverseBlock_returnsSquareRootOfSchurComplementOfD()
+            throws AlgebraException {
+        final var f = createSchurFixture();
 
-        // test with pos from start, and sqrt
-        var result = new Matrix(size - pos, size - pos);
-        var iA = new Matrix(pos, pos);
-        Utils.schurc(m, pos, true, true, result, iA);
+        final var result = new Matrix(f.pos(), f.pos());
+        final var iA = new Matrix(f.size() - f.pos(), f.size() - f.pos());
+        Utils.schurc(f.m(), f.pos(), false, true, result, iA);
 
-        // check correctness
-        // (result is the sqr root of the Schur complement of A)
-        assertEquals(size - pos, result.getRows());
-        assertEquals(size - pos, result.getColumns());
+        // result is the sqrt root of the Schur complement of D
+        assertSquareRootOfSchurComplement(result, f.schurComplementOfD(), f.pos());
+        assertInverseBlock(f.d(), iA);
+    }
 
-        // Schur complement of A is: M/A = D - C*A^-1*B,
-        // but result is the sqr root of that (an upper triangle matrix)
-        var result2 = d.subtractAndReturnNew(c.multiplyAndReturnNew(Utils.inverse(a).multiplyAndReturnNew(b)));
-        var schurc = result.transposeAndReturnNew().multiplyAndReturnNew(result);
-        assertTrue(schurc.equals(result2, ABSOLUTE_ERROR));
+    /**
+     * Checks that the Schur complement of D and the inverse block are computed starting from the end.
+     *
+     * @throws AlgebraException if matrices cannot be decomposed.
+     */
+    @Test
+    void schurc_whenFromEndWithoutSqrtAndInverseBlock_returnsSchurComplementOfD() throws AlgebraException {
+        final var f = createSchurFixture();
 
-        // iA is the inverse of A
-        assertEquals(pos, iA.getRows());
-        assertEquals(pos, iA.getColumns());
-        assertTrue(a.multiplyAndReturnNew(iA).equals(Matrix.identity(pos, pos), ABSOLUTE_ERROR));
+        final var result = new Matrix(f.pos(), f.pos());
+        final var iA = new Matrix(f.size() - f.pos(), f.size() - f.pos());
+        Utils.schurc(f.m(), f.pos(), false, false, result, iA);
 
-        // test with pos from start, and no sqrt
-        result = new Matrix(size - pos, size - pos);
-        iA = new Matrix(pos, pos);
-        Utils.schurc(m, pos, true, false, result, iA);
+        assertSchurComplement(result, f.schurComplementOfD(), f.pos());
+        assertInverseBlock(f.d(), iA);
+    }
 
-        // check correctness
-        assertEquals(size - pos, result.getRows());
-        assertEquals(size - pos, result.getColumns());
-        assertTrue(result.equals(result2, ABSOLUTE_ERROR));
+    /**
+     * Checks that computing the Schur complement with sqrt flag and inverse block fails when the matrix is not
+     * square, or when the position is not valid.
+     *
+     * @throws AlgebraException if matrices cannot be created.
+     */
+    @Test
+    void schurc_whenSqrtFlagAndInvalidArguments_throwsIllegalArgumentException() throws AlgebraException {
+        final var f = createSchurFixture();
+        final var m = f.m();
+        final var size = f.size();
+        final var pos = f.pos();
 
-        // iA is the inverse of A
-        assertEquals(pos, iA.getRows());
-        assertEquals(pos, iA.getColumns());
-        assertTrue(a.multiplyAndReturnNew(iA).equals(Matrix.identity(pos, pos), ABSOLUTE_ERROR));
-
-        // test with pos from end, with sqrt
-        result = new Matrix(pos, pos);
-        iA = new Matrix(size - pos, size - pos);
-        Utils.schurc(m, pos, false, true, result, iA);
-
-        // check correctness
-        assertEquals(pos, result.getRows());
-        assertEquals(pos, result.getColumns());
-
-        // Schur complement of D is: M/D = A - B*D^-1*C
-        // but result is the sqrt root of that (an upper triangle matrix)
-        result2 = a.subtractAndReturnNew(b.multiplyAndReturnNew(
-                Utils.inverse(d).multiplyAndReturnNew(c)));
-        schurc = result.transposeAndReturnNew().multiplyAndReturnNew(result);
-        assertTrue(schurc.equals(result2, ABSOLUTE_ERROR));
-
-        // iA is the inverse of D
-        assertEquals(size - pos, iA.getRows());
-        assertEquals(size - pos, iA.getColumns());
-        assertTrue(d.multiplyAndReturnNew(iA).equals(Matrix.identity(size - pos, size - pos),
-                ABSOLUTE_ERROR));
-
-        // test with pos from end, and no sqrt
-        result = new Matrix(pos, pos);
-        iA = new Matrix(size - pos, size - pos);
-        Utils.schurc(m, pos, false, false, result, iA);
-
-        // check correctness
-        assertEquals(pos, result.getRows());
-        assertEquals(pos, result.getColumns());
-        assertTrue(result.equals(result2, ABSOLUTE_ERROR));
-
-        // iA is the inverse of D
-        assertEquals(size - pos, iA.getRows());
-        assertEquals(size - pos, iA.getColumns());
-        assertTrue(d.multiplyAndReturnNew(iA).equals(Matrix.identity(size - pos, size - pos),
-                ABSOLUTE_ERROR));
-
-        // Force IllegalArgumentException
         final var wrong = new Matrix(size, size + 1);
         final var result3 = new Matrix(size - pos, size - pos);
         final var iA2 = new Matrix(pos, pos);
@@ -1315,165 +2136,419 @@ class UtilsTest {
                 () -> Utils.schurc(m, size, true, true, result3, iA2));
         assertThrows(IllegalArgumentException.class,
                 () -> Utils.schurc(m, 0, true, true, result3, iA2));
+    }
 
-        // Force RankDeficientMatrixException
+    /**
+     * Checks that computing the Schur complement with sqrt flag and inverse block fails when the matrix is
+     * singular.
+     *
+     * @throws AlgebraException if matrices cannot be created.
+     */
+    @Test
+    void schurc_whenSqrtFlagAndSingularMatrix_throwsRankDeficientMatrixException() throws AlgebraException {
+        final var f = createSchurFixture();
+        final var size = f.size();
+        final var pos = f.pos();
+
+        final var result3 = new Matrix(size - pos, size - pos);
+        final var iA2 = new Matrix(pos, pos);
         final var m2 = new Matrix(size, size);
         assertThrows(RankDeficientMatrixException.class,
                 () -> Utils.schurc(m2, pos, true, true, result3, iA2));
+    }
 
-        // test 2nd schurc method
+    /**
+     * Checks that the Schur complement of A and the inverse block are computed starting from the origin without
+     * sqrt flag.
+     *
+     * @throws AlgebraException if matrices cannot be decomposed.
+     */
+    @Test
+    void schurc_whenFromStartAndInverseBlock_returnsSchurComplementOfA() throws AlgebraException {
+        final var f = createSchurFixture();
 
-        // test with pos from start and no sqrt
-        result = new Matrix(size - pos, size - pos);
-        iA = new Matrix(pos, pos);
-        Utils.schurc(m, pos, true, result, iA);
+        final var result = new Matrix(f.size() - f.pos(), f.size() - f.pos());
+        final var iA = new Matrix(f.pos(), f.pos());
+        Utils.schurc(f.m(), f.pos(), true, result, iA);
 
-        // check correctness
-        assertEquals(size - pos, result.getRows());
-        assertEquals(size - pos, result.getColumns());
+        assertSchurComplement(result, f.schurComplementOfA(), f.size() - f.pos());
+        assertInverseBlock(f.a(), iA);
+    }
 
-        // Schur complement of A is: M/A = D - C*A^-1*B,
-        result2 = d.subtractAndReturnNew(c.multiplyAndReturnNew(Utils.inverse(a).multiplyAndReturnNew(b)));
-        assertTrue(result.equals(result2, ABSOLUTE_ERROR));
+    /**
+     * Checks that the Schur complement of D and the inverse block are computed starting from the end without sqrt
+     * flag.
+     *
+     * @throws AlgebraException if matrices cannot be decomposed.
+     */
+    @Test
+    void schurc_whenFromEndAndInverseBlock_returnsSchurComplementOfD() throws AlgebraException {
+        final var f = createSchurFixture();
 
-        // iA is the inverse of A
-        assertEquals(pos, iA.getRows());
-        assertEquals(pos, iA.getColumns());
-        assertTrue(a.multiplyAndReturnNew(iA).equals(Matrix.identity(pos, pos), ABSOLUTE_ERROR));
+        final var result = new Matrix(f.pos(), f.pos());
+        final var iA = new Matrix(f.size() - f.pos(), f.size() - f.pos());
+        Utils.schurc(f.m(), f.pos(), false, result, iA);
 
-        // test with pos from end and no sqrt
-        result = new Matrix(pos, pos);
-        iA = new Matrix(size - pos, size - pos);
-        Utils.schurc(m, pos, false, result, iA);
+        assertSchurComplement(result, f.schurComplementOfD(), f.pos());
+        assertInverseBlock(f.d(), iA);
+    }
 
-        // check correctness
-        assertEquals(pos, result.getRows());
-        assertEquals(pos, result.getColumns());
+    /**
+     * Checks that computing the Schur complement with from start flag and inverse block fails when the matrix is
+     * not square, or when the position is not valid.
+     *
+     * @throws AlgebraException if matrices cannot be created.
+     */
+    @Test
+    void schurc_whenFromStartFlagAndInvalidArguments_throwsIllegalArgumentException() throws AlgebraException {
+        final var f = createSchurFixture();
+        final var m = f.m();
+        final var size = f.size();
+        final var pos = f.pos();
 
-        // Schur complement of D is: M/D = A - B*D^-1*C
-        result2 = a.subtractAndReturnNew(b.multiplyAndReturnNew(Utils.inverse(d).multiplyAndReturnNew(c)));
-        assertTrue(result.equals(result2, ABSOLUTE_ERROR));
-
-        // iA is the inverse of D
-        assertEquals(size - pos, iA.getRows());
-        assertEquals(size - pos, iA.getColumns());
-        assertTrue(d.multiplyAndReturnNew(iA).equals(Matrix.identity(size - pos, size - pos),
-                ABSOLUTE_ERROR));
-
-        // Force IllegalArgumentException
+        final var wrong = new Matrix(size, size + 1);
         final var result4 = new Matrix(pos, pos);
         final var iA3 = new Matrix(size - pos, size - pos);
         assertThrows(IllegalArgumentException.class, () -> Utils.schurc(wrong, pos, false, result4, iA3));
         assertThrows(IllegalArgumentException.class, () -> Utils.schurc(m, size, true, result4, iA3));
         assertThrows(IllegalArgumentException.class, () -> Utils.schurc(m, 0, false, result4, iA3));
+    }
 
-        // Force RankDeficientMatrixException
+    /**
+     * Checks that computing the Schur complement with from start flag and inverse block fails when the matrix is
+     * singular.
+     *
+     * @throws AlgebraException if matrices cannot be created.
+     */
+    @Test
+    void schurc_whenFromStartFlagAndSingularMatrix_throwsRankDeficientMatrixException() throws AlgebraException {
+        final var f = createSchurFixture();
+        final var size = f.size();
+        final var pos = f.pos();
+
+        final var result4 = new Matrix(pos, pos);
+        final var iA3 = new Matrix(size - pos, size - pos);
+        final var m2 = new Matrix(size, size);
         assertThrows(RankDeficientMatrixException.class, () -> Utils.schurc(m2, pos, true, result4, iA3));
+    }
 
-        // test 3rd schurc method
+    /**
+     * Checks that the Schur complement of A and the inverse block are computed for a given position.
+     *
+     * @throws AlgebraException if matrices cannot be decomposed.
+     */
+    @Test
+    void schurc_whenPositionAndInverseBlock_returnsSchurComplementOfA() throws AlgebraException {
+        final var f = createSchurFixture();
 
-        // test with pos from start, and no sqrt
-        result = new Matrix(size - pos, size - pos);
-        iA = new Matrix(pos, pos);
-        Utils.schurc(m, pos, result, iA);
+        final var result = new Matrix(f.size() - f.pos(), f.size() - f.pos());
+        final var iA = new Matrix(f.pos(), f.pos());
+        Utils.schurc(f.m(), f.pos(), result, iA);
 
-        // check correctness
-        assertEquals(size - pos, result.getRows());
-        assertEquals(size - pos, result.getColumns());
+        assertSchurComplement(result, f.schurComplementOfA(), f.size() - f.pos());
+        assertInverseBlock(f.a(), iA);
+    }
 
-        // Schur complement of A is: M/A = D - C*A^-1*B,
-        result2 = d.subtractAndReturnNew(c.multiplyAndReturnNew(Utils.inverse(a).multiplyAndReturnNew(b)));
+    /**
+     * Checks that computing the Schur complement for a given position and inverse block fails when the matrix is
+     * not square, or when the position is not valid.
+     *
+     * @throws AlgebraException if matrices cannot be created.
+     */
+    @Test
+    void schurc_whenPositionAndInvalidArguments_throwsIllegalArgumentException() throws AlgebraException {
+        final var f = createSchurFixture();
+        final var m = f.m();
+        final var size = f.size();
+        final var pos = f.pos();
 
-        assertTrue(result.equals(result2, ABSOLUTE_ERROR));
-
-        // iA is the inverse of A
-        assertEquals(pos, iA.getRows());
-        assertEquals(pos, iA.getColumns());
-        assertTrue(a.multiplyAndReturnNew(iA).equals(Matrix.identity(pos, pos), ABSOLUTE_ERROR));
-
-        // Force IllegalArgumentException
+        final var wrong = new Matrix(size, size + 1);
         final var result5 = new Matrix(size - pos, size - pos);
         final var iA4 = new Matrix(pos, pos);
         assertThrows(IllegalArgumentException.class, () -> Utils.schurc(wrong, pos, result5, iA4));
         assertThrows(IllegalArgumentException.class, () -> Utils.schurc(m, size, result5, iA4));
         assertThrows(IllegalArgumentException.class, () -> Utils.schurc(m, 0, result5, iA4));
+    }
 
-        //Force RankDeficientMatrixException
+    /**
+     * Checks that computing the Schur complement for a given position and inverse block fails when the matrix is
+     * singular.
+     *
+     * @throws AlgebraException if matrices cannot be created.
+     */
+    @Test
+    void schurc_whenPositionAndSingularMatrix_throwsRankDeficientMatrixException() throws AlgebraException {
+        final var f = createSchurFixture();
+        final var size = f.size();
+        final var pos = f.pos();
+
+        final var result5 = new Matrix(size - pos, size - pos);
+        final var iA4 = new Matrix(pos, pos);
+        final var m2 = new Matrix(size, size);
         assertThrows(RankDeficientMatrixException.class, () -> Utils.schurc(m2, pos, result5, iA4));
+    }
 
-        // test 4th schurc method
-        // (which returns new instance)
+    /**
+     * Checks that the square root of the Schur complement of A is computed starting from the origin, without
+     * inverse block.
+     *
+     * @throws AlgebraException if matrices cannot be decomposed.
+     */
+    @Test
+    void schurc_whenFromStartWithSqrtAndNoInverseBlock_returnsSquareRootOfSchurComplementOfA()
+            throws AlgebraException {
+        final var f = createSchurFixture();
 
-        // test with pos from start, and sqrt
-        iA = new Matrix(pos, pos);
-        result = Utils.schurcAndReturnNew(m, pos, true, true, iA);
+        final var result = new Matrix(f.size() - f.pos(), f.size() - f.pos());
+        Utils.schurc(f.m(), f.pos(), true, true, result);
 
-        // check correctness
-        // (result is the sqrt root of the Schur complement of A)
-        assertEquals(size - pos, result.getRows());
-        assertEquals(size - pos, result.getColumns());
+        assertSquareRootOfSchurComplement(result, f.schurComplementOfA(), f.size() - f.pos());
+    }
 
-        // Schur complement of A is: M/A = D - C*A^-1*B,
-        // but result is the sqrt root of that (an upper triangle matrix)
-        result2 = d.subtractAndReturnNew(c.multiplyAndReturnNew(Utils.inverse(a).multiplyAndReturnNew(b)));
-        schurc = result.transposeAndReturnNew().multiplyAndReturnNew(result);
-        assertTrue(schurc.equals(result2, ABSOLUTE_ERROR));
+    /**
+     * Checks that the Schur complement of A is computed starting from the origin, without sqrt flag nor inverse
+     * block.
+     *
+     * @throws AlgebraException if matrices cannot be decomposed.
+     */
+    @Test
+    void schurc_whenFromStartWithoutSqrtAndNoInverseBlock_returnsSchurComplementOfA() throws AlgebraException {
+        final var f = createSchurFixture();
 
-        // iA is the inverse of A
-        assertEquals(pos, iA.getRows());
-        assertEquals(pos, iA.getColumns());
-        assertTrue(a.multiplyAndReturnNew(iA).equals(Matrix.identity(pos, pos), ABSOLUTE_ERROR));
+        final var result = new Matrix(f.size() - f.pos(), f.size() - f.pos());
+        Utils.schurc(f.m(), f.pos(), true, false, result);
 
-        // test with pos from start, and no sqrt
-        iA = new Matrix(pos, pos);
-        result = Utils.schurcAndReturnNew(m, pos, true, false, iA);
+        assertSchurComplement(result, f.schurComplementOfA(), f.size() - f.pos());
+    }
 
-        // check correctness
-        assertEquals(size - pos, result.getRows());
-        assertEquals(size - pos, result.getColumns());
-        assertTrue(result.equals(result2, ABSOLUTE_ERROR));
+    /**
+     * Checks that the square root of the Schur complement of D is computed starting from the end, without inverse
+     * block.
+     *
+     * @throws AlgebraException if matrices cannot be decomposed.
+     */
+    @Test
+    void schurc_whenFromEndWithSqrtAndNoInverseBlock_returnsSquareRootOfSchurComplementOfD()
+            throws AlgebraException {
+        final var f = createSchurFixture();
 
-        // iA is the inverse of A
-        assertEquals(pos, iA.getRows());
-        assertEquals(pos, iA.getColumns());
-        assertTrue(a.multiplyAndReturnNew(iA).equals(Matrix.identity(pos, pos), ABSOLUTE_ERROR));
+        final var result = new Matrix(f.pos(), f.pos());
+        Utils.schurc(f.m(), f.pos(), false, true, result);
 
-        // test with pos from end, with sqrt
-        iA = new Matrix(size - pos, size - pos);
-        result = Utils.schurcAndReturnNew(m, pos, false, true, iA);
+        assertSquareRootOfSchurComplement(result, f.schurComplementOfD(), f.pos());
+    }
 
-        // check correctness
-        assertEquals(pos, result.getRows());
-        assertEquals(pos, result.getColumns());
+    /**
+     * Checks that the Schur complement of D is computed starting from the end, without sqrt flag nor inverse
+     * block.
+     *
+     * @throws AlgebraException if matrices cannot be decomposed.
+     */
+    @Test
+    void schurc_whenFromEndWithoutSqrtAndNoInverseBlock_returnsSchurComplementOfD() throws AlgebraException {
+        final var f = createSchurFixture();
 
-        // Schur complement of D is: M/D = A - B*D^-1*C
-        // but result is the sqrt root of that (an upper triangle matrix)
-        result2 = a.subtractAndReturnNew(b.multiplyAndReturnNew(Utils.inverse(d).multiplyAndReturnNew(c)));
-        schurc = result.transposeAndReturnNew().multiplyAndReturnNew(result);
-        assertTrue(schurc.equals(result2, ABSOLUTE_ERROR));
+        final var result = new Matrix(f.pos(), f.pos());
+        Utils.schurc(f.m(), f.pos(), false, false, result);
 
-        // iA is the inverse of D
-        assertEquals(size - pos, iA.getRows());
-        assertEquals(size - pos, iA.getColumns());
-        assertTrue(d.multiplyAndReturnNew(iA).equals(Matrix.identity(size - pos, size - pos),
-                ABSOLUTE_ERROR));
+        assertSchurComplement(result, f.schurComplementOfD(), f.pos());
+    }
 
-        // test with pos from end, and no sqrt
-        iA = new Matrix(size - pos, size - pos);
-        result = Utils.schurcAndReturnNew(m, pos, false, false, iA);
+    /**
+     * Checks that computing the Schur complement with sqrt flag and no inverse block fails when the matrix is not
+     * square, or when the position is not valid.
+     *
+     * @throws AlgebraException if matrices cannot be created.
+     */
+    @Test
+    void schurc_whenSqrtFlagAndNoInverseBlockAndInvalidArguments_throwsIllegalArgumentException()
+            throws AlgebraException {
+        final var f = createSchurFixture();
+        final var m = f.m();
+        final var size = f.size();
+        final var pos = f.pos();
 
-        // check correctness
-        assertEquals(pos, result.getRows());
-        assertEquals(pos, result.getColumns());
-        assertTrue(result.equals(result2, ABSOLUTE_ERROR));
+        final var wrong = new Matrix(size, size + 1);
+        final var result6 = new Matrix(pos, pos);
+        assertThrows(IllegalArgumentException.class, () -> Utils.schurc(wrong, pos, true, true, result6));
+        assertThrows(IllegalArgumentException.class, () -> Utils.schurc(m, size, true, true, result6));
+        assertThrows(IllegalArgumentException.class, () -> Utils.schurc(m, 0, true, true, result6));
+    }
 
-        // iA is the inverse of D
-        assertEquals(size - pos, iA.getRows());
-        assertEquals(size - pos, iA.getColumns());
-        assertTrue(d.multiplyAndReturnNew(iA).equals(Matrix.identity(size - pos, size - pos),
-                ABSOLUTE_ERROR));
+    /**
+     * Checks that the Schur complement of A is computed starting from the origin, without inverse block.
+     *
+     * @throws AlgebraException if matrices cannot be decomposed.
+     */
+    @Test
+    void schurc_whenFromStartAndNoInverseBlock_returnsSchurComplementOfA() throws AlgebraException {
+        final var f = createSchurFixture();
 
-        // Force IllegalArgumentException
+        final var result = new Matrix(f.size() - f.pos(), f.size() - f.pos());
+        Utils.schurc(f.m(), f.pos(), true, result);
+
+        assertSchurComplement(result, f.schurComplementOfA(), f.size() - f.pos());
+    }
+
+    /**
+     * Checks that the Schur complement of D is computed starting from the end, without inverse block.
+     *
+     * @throws AlgebraException if matrices cannot be decomposed.
+     */
+    @Test
+    void schurc_whenFromEndAndNoInverseBlock_returnsSchurComplementOfD() throws AlgebraException {
+        final var f = createSchurFixture();
+
+        final var result = new Matrix(f.pos(), f.pos());
+        Utils.schurc(f.m(), f.pos(), false, result);
+
+        assertSchurComplement(result, f.schurComplementOfD(), f.pos());
+    }
+
+    /**
+     * Checks that computing the Schur complement with from start flag and no inverse block fails when the matrix
+     * is not square, or when the position is not valid.
+     *
+     * @throws AlgebraException if matrices cannot be created.
+     */
+    @Test
+    void schurc_whenFromStartFlagAndNoInverseBlockAndInvalidArguments_throwsIllegalArgumentException()
+            throws AlgebraException {
+        final var f = createSchurFixture();
+        final var m = f.m();
+        final var size = f.size();
+        final var pos = f.pos();
+
+        final var wrong = new Matrix(size, size + 1);
+        final var result7 = new Matrix(size - pos, size - pos);
+        assertThrows(IllegalArgumentException.class, () -> Utils.schurc(wrong, pos, false, result7));
+        assertThrows(IllegalArgumentException.class, () -> Utils.schurc(m, size, true, result7));
+        assertThrows(IllegalArgumentException.class, () -> Utils.schurc(m, 0, false, result7));
+    }
+
+    /**
+     * Checks that the Schur complement of A is computed for a given position, without inverse block.
+     *
+     * @throws AlgebraException if matrices cannot be decomposed.
+     */
+    @Test
+    void schurc_whenPositionAndNoInverseBlock_returnsSchurComplementOfA() throws AlgebraException {
+        final var f = createSchurFixture();
+
+        final var result = new Matrix(f.size() - f.pos(), f.size() - f.pos());
+        Utils.schurc(f.m(), f.pos(), result);
+
+        assertSchurComplement(result, f.schurComplementOfA(), f.size() - f.pos());
+    }
+
+    /**
+     * Checks that computing the Schur complement for a given position and no inverse block fails when the matrix
+     * is not square, or when the position is not valid.
+     *
+     * @throws AlgebraException if matrices cannot be created.
+     */
+    @Test
+    void schurc_whenPositionAndNoInverseBlockAndInvalidArguments_throwsIllegalArgumentException()
+            throws AlgebraException {
+        final var f = createSchurFixture();
+        final var m = f.m();
+        final var size = f.size();
+        final var pos = f.pos();
+
+        final var wrong = new Matrix(size, size + 1);
+        final var result8 = new Matrix(size - pos, size - pos);
+        assertThrows(IllegalArgumentException.class, () -> Utils.schurc(wrong, pos, result8));
+        assertThrows(IllegalArgumentException.class, () -> Utils.schurc(m, size, result8));
+        assertThrows(IllegalArgumentException.class, () -> Utils.schurc(m, 0, result8));
+    }
+
+    /**
+     * Checks that a new square root of the Schur complement of A and the inverse block are computed starting from
+     * the origin.
+     *
+     * @throws AlgebraException if matrices cannot be decomposed.
+     */
+    @Test
+    void schurcAndReturnNew_whenFromStartWithSqrtAndInverseBlock_returnsSquareRootOfSchurComplementOfA()
+            throws AlgebraException {
+        final var f = createSchurFixture();
+
+        final var iA = new Matrix(f.pos(), f.pos());
+        final var result = Utils.schurcAndReturnNew(f.m(), f.pos(), true, true, iA);
+
+        // result is the sqrt root of the Schur complement of A
+        assertSquareRootOfSchurComplement(result, f.schurComplementOfA(), f.size() - f.pos());
+        assertInverseBlock(f.a(), iA);
+    }
+
+    /**
+     * Checks that a new Schur complement of A and the inverse block are computed starting from the origin.
+     *
+     * @throws AlgebraException if matrices cannot be decomposed.
+     */
+    @Test
+    void schurcAndReturnNew_whenFromStartWithoutSqrtAndInverseBlock_returnsSchurComplementOfA()
+            throws AlgebraException {
+        final var f = createSchurFixture();
+
+        final var iA = new Matrix(f.pos(), f.pos());
+        final var result = Utils.schurcAndReturnNew(f.m(), f.pos(), true, false, iA);
+
+        assertSchurComplement(result, f.schurComplementOfA(), f.size() - f.pos());
+        assertInverseBlock(f.a(), iA);
+    }
+
+    /**
+     * Checks that a new square root of the Schur complement of D and the inverse block are computed starting from
+     * the end.
+     *
+     * @throws AlgebraException if matrices cannot be decomposed.
+     */
+    @Test
+    void schurcAndReturnNew_whenFromEndWithSqrtAndInverseBlock_returnsSquareRootOfSchurComplementOfD()
+            throws AlgebraException {
+        final var f = createSchurFixture();
+
+        final var iA = new Matrix(f.size() - f.pos(), f.size() - f.pos());
+        final var result = Utils.schurcAndReturnNew(f.m(), f.pos(), false, true, iA);
+
+        // result is the sqrt root of the Schur complement of D
+        assertSquareRootOfSchurComplement(result, f.schurComplementOfD(), f.pos());
+        assertInverseBlock(f.d(), iA);
+    }
+
+    /**
+     * Checks that a new Schur complement of D and the inverse block are computed starting from the end.
+     *
+     * @throws AlgebraException if matrices cannot be decomposed.
+     */
+    @Test
+    void schurcAndReturnNew_whenFromEndWithoutSqrtAndInverseBlock_returnsSchurComplementOfD()
+            throws AlgebraException {
+        final var f = createSchurFixture();
+
+        final var iA = new Matrix(f.size() - f.pos(), f.size() - f.pos());
+        final var result = Utils.schurcAndReturnNew(f.m(), f.pos(), false, false, iA);
+
+        assertSchurComplement(result, f.schurComplementOfD(), f.pos());
+        assertInverseBlock(f.d(), iA);
+    }
+
+    /**
+     * Checks that computing a new Schur complement with sqrt flag and inverse block fails when the matrix is not
+     * square, or when the position is not valid.
+     *
+     * @throws AlgebraException if matrices cannot be created.
+     */
+    @Test
+    void schurcAndReturnNew_whenSqrtFlagAndInvalidArguments_throwsIllegalArgumentException()
+            throws AlgebraException {
+        final var f = createSchurFixture();
+        final var m = f.m();
+        final var size = f.size();
+        final var pos = f.pos();
+
+        final var wrong = new Matrix(size, size + 1);
         final var iA5 = new Matrix(size - pos, size - pos);
         assertThrows(IllegalArgumentException.class,
                 () -> Utils.schurcAndReturnNew(wrong, pos, true, true, iA5));
@@ -1481,303 +2556,625 @@ class UtilsTest {
                 () -> Utils.schurcAndReturnNew(m, size, true, true, iA5));
         assertThrows(IllegalArgumentException.class,
                 () -> Utils.schurcAndReturnNew(m, 0, true, true, iA5));
+    }
 
-        // Force RankDeficientMatrixException
+    /**
+     * Checks that computing a new Schur complement with sqrt flag and inverse block fails when the matrix is
+     * singular.
+     *
+     * @throws AlgebraException if matrices cannot be created.
+     */
+    @Test
+    void schurcAndReturnNew_whenSqrtFlagAndSingularMatrix_throwsRankDeficientMatrixException()
+            throws AlgebraException {
+        final var f = createSchurFixture();
+        final var size = f.size();
+        final var pos = f.pos();
+
+        final var iA5 = new Matrix(size - pos, size - pos);
+        final var m2 = new Matrix(size, size);
         assertThrows(RankDeficientMatrixException.class,
                 () -> Utils.schurcAndReturnNew(m2, pos, true, true, iA5));
+    }
 
-        // test 5th schurc method
-        // (which returns new instance)
+    /**
+     * Checks that a new Schur complement of A and the inverse block are computed starting from the origin without
+     * sqrt flag.
+     *
+     * @throws AlgebraException if matrices cannot be decomposed.
+     */
+    @Test
+    void schurcAndReturnNew_whenFromStartAndInverseBlock_returnsSchurComplementOfA() throws AlgebraException {
+        final var f = createSchurFixture();
 
-        // test with pos from start and no sqrt
-        iA = new Matrix(pos, pos);
-        result = Utils.schurcAndReturnNew(m, pos, true, iA);
+        final var iA = new Matrix(f.pos(), f.pos());
+        final var result = Utils.schurcAndReturnNew(f.m(), f.pos(), true, iA);
 
-        // check correctness
-        assertEquals(size - pos, result.getRows());
-        assertEquals(size - pos, result.getColumns());
+        assertSchurComplement(result, f.schurComplementOfA(), f.size() - f.pos());
+        assertInverseBlock(f.a(), iA);
+    }
 
-        // Schur complement of A is: M/A = D - C*A^-1*B
-        result2 = d.subtractAndReturnNew(c.multiplyAndReturnNew(Utils.inverse(a)).multiplyAndReturnNew(b));
-        assertTrue(result.equals(result2, ABSOLUTE_ERROR));
+    /**
+     * Checks that a new Schur complement of D and the inverse block are computed starting from the end without
+     * sqrt flag.
+     *
+     * @throws AlgebraException if matrices cannot be decomposed.
+     */
+    @Test
+    void schurcAndReturnNew_whenFromEndAndInverseBlock_returnsSchurComplementOfD() throws AlgebraException {
+        final var f = createSchurFixture();
 
-        // iA is the inverse of A
-        assertEquals(pos, iA.getRows());
-        assertEquals(pos, iA.getColumns());
-        assertTrue(a.multiplyAndReturnNew(iA).equals(Matrix.identity(pos, pos), ABSOLUTE_ERROR));
+        final var iA = new Matrix(f.size() - f.pos(), f.size() - f.pos());
+        final var result = Utils.schurcAndReturnNew(f.m(), f.pos(), false, iA);
 
-        // test with pos from end and no sqrt
-        iA = new Matrix(size - pos, size - pos);
-        result = Utils.schurcAndReturnNew(m, pos, false, iA);
+        assertSchurComplement(result, f.schurComplementOfD(), f.pos());
+        assertInverseBlock(f.d(), iA);
+    }
 
-        // check correctness
-        assertEquals(pos, result.getRows());
-        assertEquals(pos, result.getColumns());
+    /**
+     * Checks that computing a new Schur complement with from start flag and inverse block fails when the matrix is
+     * not square, or when the position is not valid.
+     *
+     * @throws AlgebraException if matrices cannot be created.
+     */
+    @Test
+    void schurcAndReturnNew_whenFromStartFlagAndInvalidArguments_throwsIllegalArgumentException()
+            throws AlgebraException {
+        final var f = createSchurFixture();
+        final var m = f.m();
+        final var size = f.size();
+        final var pos = f.pos();
 
-        // Schur complement of D is: M/D = A - B*D^-1*C
-        result2 = a.subtractAndReturnNew(b.multiplyAndReturnNew(Utils.inverse(d).multiplyAndReturnNew(c)));
-        assertTrue(result.equals(result2, ABSOLUTE_ERROR));
-
-        // iA is the inverse of D
-        assertEquals(size - pos, iA.getRows());
-        assertEquals(size - pos, iA.getColumns());
-        assertTrue(d.multiplyAndReturnNew(iA).equals(Matrix.identity(size - pos, size - pos),
-                ABSOLUTE_ERROR));
-
-        // Force IllegalArgumentException
+        final var wrong = new Matrix(size, size + 1);
         final var iA6 = new Matrix(size - pos, size - pos);
         assertThrows(IllegalArgumentException.class, () -> Utils.schurcAndReturnNew(wrong, pos, false, iA6));
         assertThrows(IllegalArgumentException.class, () -> Utils.schurcAndReturnNew(m, size, true, iA6));
         assertThrows(IllegalArgumentException.class, () -> Utils.schurcAndReturnNew(m, 0, false, iA6));
+    }
 
-        // Force RankDeficientMatrixException
+    /**
+     * Checks that computing a new Schur complement with from start flag and inverse block fails when the matrix is
+     * singular.
+     *
+     * @throws AlgebraException if matrices cannot be created.
+     */
+    @Test
+    void schurcAndReturnNew_whenFromStartFlagAndSingularMatrix_throwsRankDeficientMatrixException()
+            throws AlgebraException {
+        final var f = createSchurFixture();
+        final var size = f.size();
+        final var pos = f.pos();
+
+        final var iA6 = new Matrix(size - pos, size - pos);
+        final var m2 = new Matrix(size, size);
         assertThrows(RankDeficientMatrixException.class, () -> Utils.schurcAndReturnNew(m2, pos, true, iA6));
+    }
 
-        // test 6th schurc method
-        // (which returns new instance)
+    /**
+     * Checks that a new Schur complement of A and the inverse block are computed for a given position.
+     *
+     * @throws AlgebraException if matrices cannot be decomposed.
+     */
+    @Test
+    void schurcAndReturnNew_whenPositionAndInverseBlock_returnsSchurComplementOfA() throws AlgebraException {
+        final var f = createSchurFixture();
 
-        // test with pos from start, and no sqrt
-        iA = new Matrix(pos, pos);
-        result = Utils.schurcAndReturnNew(m, pos, iA);
+        final var iA = new Matrix(f.pos(), f.pos());
+        final var result = Utils.schurcAndReturnNew(f.m(), f.pos(), iA);
 
-        // check correctness
-        assertEquals(size - pos, result.getRows());
-        assertEquals(size - pos, result.getColumns());
+        assertSchurComplement(result, f.schurComplementOfA(), f.size() - f.pos());
+        assertInverseBlock(f.a(), iA);
+    }
 
-        // Schur complement of A is: M/A = D - C*A^-1*B
-        result2 = d.subtractAndReturnNew(c.multiplyAndReturnNew(Utils.inverse(a).multiplyAndReturnNew(b)));
+    /**
+     * Checks that computing a new Schur complement for a given position and inverse block fails when the matrix is
+     * not square, or when the position is not valid.
+     *
+     * @throws AlgebraException if matrices cannot be created.
+     */
+    @Test
+    void schurcAndReturnNew_whenPositionAndInvalidArguments_throwsIllegalArgumentException()
+            throws AlgebraException {
+        final var f = createSchurFixture();
+        final var m = f.m();
+        final var size = f.size();
+        final var pos = f.pos();
 
-        assertTrue(result.equals(result2, ABSOLUTE_ERROR));
-
-        // iA is the inverse of A
-        assertEquals(pos, iA.getRows());
-        assertEquals(pos, iA.getColumns());
-        assertTrue(a.multiplyAndReturnNew(iA).equals(Matrix.identity(pos, pos), ABSOLUTE_ERROR));
-
-        // Force IllegalArgumentException
+        final var wrong = new Matrix(size, size + 1);
         final var iA7 = new Matrix(pos, pos);
         assertThrows(IllegalArgumentException.class, () -> Utils.schurcAndReturnNew(wrong, pos, iA7));
         assertThrows(IllegalArgumentException.class, () -> Utils.schurcAndReturnNew(m, size, iA7));
         assertThrows(IllegalArgumentException.class, () -> Utils.schurcAndReturnNew(m, 0, iA7));
+    }
 
-        // Force RankDeficientMatrixException
+    /**
+     * Checks that computing a new Schur complement for a given position and inverse block fails when the matrix
+     * is singular.
+     *
+     * @throws AlgebraException if matrices cannot be created.
+     */
+    @Test
+    void schurcAndReturnNew_whenPositionAndSingularMatrix_throwsRankDeficientMatrixException()
+            throws AlgebraException {
+        final var f = createSchurFixture();
+        final var size = f.size();
+        final var pos = f.pos();
+
+        final var iA7 = new Matrix(pos, pos);
+        final var m2 = new Matrix(size, size);
         assertThrows(RankDeficientMatrixException.class, () -> Utils.schurcAndReturnNew(m2, pos, iA7));
+    }
 
-        // test 7th schurc method
+    /**
+     * Checks that a new square root of the Schur complement of A is computed starting from the origin, without
+     * inverse block.
+     *
+     * @throws AlgebraException if matrices cannot be decomposed.
+     */
+    @Test
+    void schurcAndReturnNew_whenFromStartWithSqrtAndNoInverseBlock_returnsSquareRootOfSchurComplementOfA()
+            throws AlgebraException {
+        final var f = createSchurFixture();
 
-        // test with pos from start, and sqrt
-        result = new Matrix(size - pos, size - pos);
-        Utils.schurc(m, pos, true, true, result);
+        final var result = Utils.schurcAndReturnNew(f.m(), f.pos(), true, true);
 
-        // check correctness
-        // (result is the sqrt root of the Schur complement of A)
-        assertEquals(size - pos, result.getRows());
-        assertEquals(size - pos, result.getColumns());
+        // result is the sqrt root of the Schur complement of A
+        assertSquareRootOfSchurComplement(result, f.schurComplementOfA(), f.size() - f.pos());
+    }
 
-        // Schur complement of A is: M/A = D - C*A^-1*B
-        // but result is the sqrt root of that (an upper triangle matrix)
-        result2 = d.subtractAndReturnNew(c.multiplyAndReturnNew(Utils.inverse(a).multiplyAndReturnNew(b)));
-        schurc = result.transposeAndReturnNew().multiplyAndReturnNew(result);
-        assertTrue(schurc.equals(result2, ABSOLUTE_ERROR));
+    /**
+     * Checks that a new Schur complement of A is computed starting from the origin, without sqrt flag nor inverse
+     * block.
+     *
+     * @throws AlgebraException if matrices cannot be decomposed.
+     */
+    @Test
+    void schurcAndReturnNew_whenFromStartWithoutSqrtAndNoInverseBlock_returnsSchurComplementOfA()
+            throws AlgebraException {
+        final var f = createSchurFixture();
 
-        // test with pos from start, and no sqrt
-        result = new Matrix(size - pos, size - pos);
-        Utils.schurc(m, pos, true, false, result);
+        final var result = Utils.schurcAndReturnNew(f.m(), f.pos(), true, false);
 
-        // check correctness
-        assertEquals(size - pos, result.getRows());
-        assertEquals(size - pos, result.getColumns());
-        assertTrue(result.equals(result2, ABSOLUTE_ERROR));
+        assertSchurComplement(result, f.schurComplementOfA(), f.size() - f.pos());
+    }
 
-        // test with pos from end, with sqrt
-        result = new Matrix(pos, pos);
-        Utils.schurc(m, pos, false, true, result);
+    /**
+     * Checks that a new square root of the Schur complement of D is computed starting from the end, without
+     * inverse block.
+     *
+     * @throws AlgebraException if matrices cannot be decomposed.
+     */
+    @Test
+    void schurcAndReturnNew_whenFromEndWithSqrtAndNoInverseBlock_returnsSquareRootOfSchurComplementOfD()
+            throws AlgebraException {
+        final var f = createSchurFixture();
 
-        // check correctness
-        assertEquals(pos, result.getRows());
-        assertEquals(pos, result.getColumns());
+        final var result = Utils.schurcAndReturnNew(f.m(), f.pos(), false, true);
 
-        // Schur complement of D is: M/D = A - B*D^-1*C
-        // but result is the sqrt root of that (an upper triangle matrix)
-        result2 = a.subtractAndReturnNew(b.multiplyAndReturnNew(Utils.inverse(d).multiplyAndReturnNew(c)));
-        schurc = result.transposeAndReturnNew().multiplyAndReturnNew(result);
-        assertTrue(schurc.equals(result2, ABSOLUTE_ERROR));
+        // result is the sqrt root of the Schur complement of D
+        assertSquareRootOfSchurComplement(result, f.schurComplementOfD(), f.pos());
+    }
 
-        // test with pos from end, and no sqrt
-        result = new Matrix(pos, pos);
-        Utils.schurc(m, pos, false, false, result);
+    /**
+     * Checks that a new Schur complement of D is computed starting from the end, without sqrt flag nor inverse
+     * block.
+     *
+     * @throws AlgebraException if matrices cannot be decomposed.
+     */
+    @Test
+    void schurcAndReturnNew_whenFromEndWithoutSqrtAndNoInverseBlock_returnsSchurComplementOfD()
+            throws AlgebraException {
+        final var f = createSchurFixture();
 
-        // check correctness
-        assertEquals(pos, result.getRows());
-        assertEquals(pos, result.getColumns());
-        assertTrue(result.equals(result2, ABSOLUTE_ERROR));
+        final var result = Utils.schurcAndReturnNew(f.m(), f.pos(), false, false);
 
-        // Force IllegalArgumentException
-        final var result6 = new Matrix(pos, pos);
-        assertThrows(IllegalArgumentException.class, () -> Utils.schurc(wrong, pos, true, true, result6));
-        assertThrows(IllegalArgumentException.class, () -> Utils.schurc(m, size, true, true, result6));
-        assertThrows(IllegalArgumentException.class, () -> Utils.schurc(m, 0, true, true, result6));
+        assertSchurComplement(result, f.schurComplementOfD(), f.pos());
+    }
 
-        // test 8th schurc method
+    /**
+     * Checks that computing a new Schur complement with sqrt flag and no inverse block fails when the matrix is
+     * not square, or when the position is not valid.
+     *
+     * @throws AlgebraException if matrices cannot be created.
+     */
+    @Test
+    void schurcAndReturnNew_whenSqrtFlagAndNoInverseBlockAndInvalidArguments_throwsIllegalArgumentException()
+            throws AlgebraException {
+        final var f = createSchurFixture();
+        final var m = f.m();
+        final var size = f.size();
+        final var pos = f.pos();
 
-        // test with pos from start and no sqrt
-        result = new Matrix(size - pos, size - pos);
-        Utils.schurc(m, pos, true, result);
-
-        // check correctness
-        assertEquals(size - pos, result.getRows());
-        assertEquals(size - pos, result.getColumns());
-
-        // Schur complement of A is: M/A = D - C*A^-1*B
-        result2 = d.subtractAndReturnNew(c.multiplyAndReturnNew(Utils.inverse(a).multiplyAndReturnNew(b)));
-        assertTrue(result.equals(result2, ABSOLUTE_ERROR));
-
-        // test with pos from end and no sqrt
-        result = new Matrix(pos, pos);
-        Utils.schurc(m, pos, false, result);
-
-        // check correctness
-        assertEquals(pos, result.getRows());
-        assertEquals(pos, result.getColumns());
-
-        // Schur complement of D is: M/D = A - B*D^-1*C
-        result2 = a.subtractAndReturnNew(b.multiplyAndReturnNew(Utils.inverse(d).multiplyAndReturnNew(c)));
-        assertTrue(result.equals(result2, ABSOLUTE_ERROR));
-
-        // Force IllegalArgumentException
-        final var result7 = new Matrix(size - pos, size - pos);
-        assertThrows(IllegalArgumentException.class, () -> Utils.schurc(wrong, pos, false, result7));
-        assertThrows(IllegalArgumentException.class, () -> Utils.schurc(m, size, true, result7));
-        assertThrows(IllegalArgumentException.class, () -> Utils.schurc(m, 0, false, result7));
-
-        // test 9th schurc method
-
-        // test with pos from start, and no sqrt
-        result = new Matrix(size - pos, size - pos);
-        Utils.schurc(m, pos, result);
-
-        // check correctness
-        assertEquals(size - pos, result.getRows());
-        assertEquals(size - pos, result.getColumns());
-
-        // Schur complement of A is: M/A = D - C*A^-1*B
-        result2 = d.subtractAndReturnNew(c.multiplyAndReturnNew(Utils.inverse(a).multiplyAndReturnNew(b)));
-
-        assertTrue(result.equals(result2, ABSOLUTE_ERROR));
-
-        // Force IllegalArgumentException
-        final var result8 = new Matrix(size - pos, size - pos);
-        assertThrows(IllegalArgumentException.class, () -> Utils.schurc(wrong, pos, result8));
-        assertThrows(IllegalArgumentException.class, () -> Utils.schurc(m, size, result8));
-        assertThrows(IllegalArgumentException.class, () -> Utils.schurc(m, 0, result8));
-
-        // test 10th schurc method
-        // (which returns new instance)
-
-        // test with pos from start, and sqrt
-        result = Utils.schurcAndReturnNew(m, pos, true, true);
-
-        // check correctness
-        // (result is the sqrt root of the Schur complement of A)
-        assertEquals(size - pos, result.getRows());
-        assertEquals(size - pos, result.getColumns());
-
-        // Schur complement of A is: M/A = D - C*A^-1*B
-        // but result is the sqrt root of that (an upper triangle matrix)
-        result2 = d.subtractAndReturnNew(c.multiplyAndReturnNew(Utils.inverse(a).multiplyAndReturnNew(b)));
-        schurc = result.transposeAndReturnNew().multiplyAndReturnNew(result);
-        assertTrue(schurc.equals(result2, ABSOLUTE_ERROR));
-
-
-        // test with pos from start, and no sqrt
-        result = Utils.schurcAndReturnNew(m, pos, true, false);
-
-        // check correctness
-        assertEquals(size - pos, result.getRows());
-        assertEquals(size - pos, result.getColumns());
-        assertTrue(result.equals(result2, ABSOLUTE_ERROR));
-
-
-        // test with pos from end, with sqrt
-        result = Utils.schurcAndReturnNew(m, pos, false, true);
-
-        // check correctness
-        assertEquals(pos, result.getRows());
-        assertEquals(pos, result.getColumns());
-
-        // Schur complement of D is: M/D = A - B*D^-1*C
-        // but result is the sqrt root of that (an upper triangle matrix)
-        result2 = a.subtractAndReturnNew(b.multiplyAndReturnNew(Utils.inverse(d).multiplyAndReturnNew(c)));
-        schurc = result.transposeAndReturnNew().multiplyAndReturnNew(result);
-        assertTrue(schurc.equals(result2, ABSOLUTE_ERROR));
-
-
-        // test with pos from end, and no sqrt
-        result = Utils.schurcAndReturnNew(m, pos, false, false);
-
-        // check correctness
-        assertEquals(pos, result.getRows());
-        assertEquals(pos, result.getColumns());
-        assertTrue(result.equals(result2, ABSOLUTE_ERROR));
-
-        // Force IllegalArgumentException
+        final var wrong = new Matrix(size, size + 1);
         assertThrows(IllegalArgumentException.class,
                 () -> Utils.schurcAndReturnNew(wrong, pos, true, true));
         assertThrows(IllegalArgumentException.class,
                 () -> Utils.schurcAndReturnNew(m, size, true, true));
         assertThrows(IllegalArgumentException.class,
                 () -> Utils.schurcAndReturnNew(m, 0, true, true));
+    }
 
-        // test 11th schurc method
-        // (which returns new instance)
+    /**
+     * Checks that a new Schur complement of A is computed starting from the origin, without inverse block.
+     *
+     * @throws AlgebraException if matrices cannot be decomposed.
+     */
+    @Test
+    void schurcAndReturnNew_whenFromStartAndNoInverseBlock_returnsSchurComplementOfA() throws AlgebraException {
+        final var f = createSchurFixture();
 
-        // test with pos from start and no sqrt
-        result = Utils.schurcAndReturnNew(m, pos, true);
+        final var result = Utils.schurcAndReturnNew(f.m(), f.pos(), true);
 
-        // check correctness
-        assertEquals(size - pos, result.getRows());
-        assertEquals(size - pos, result.getColumns());
+        assertSchurComplement(result, f.schurComplementOfA(), f.size() - f.pos());
+    }
 
-        // Schur complement of A is: M/A = D - C*A^-1*B
-        result2 = d.subtractAndReturnNew(c.multiplyAndReturnNew(Utils.inverse(a).multiplyAndReturnNew(b)));
-        assertTrue(result.equals(result2, ABSOLUTE_ERROR));
+    /**
+     * Checks that a new Schur complement of D is computed starting from the end, without inverse block.
+     *
+     * @throws AlgebraException if matrices cannot be decomposed.
+     */
+    @Test
+    void schurcAndReturnNew_whenFromEndAndNoInverseBlock_returnsSchurComplementOfD() throws AlgebraException {
+        final var f = createSchurFixture();
 
+        final var result = Utils.schurcAndReturnNew(f.m(), f.pos(), false);
 
-        // test with pos from end and no sqrt
-        result = Utils.schurcAndReturnNew(m, pos, false);
+        assertSchurComplement(result, f.schurComplementOfD(), f.pos());
+    }
 
-        // check correctness
-        assertEquals(pos, result.getRows());
-        assertEquals(pos, result.getColumns());
+    /**
+     * Checks that computing a new Schur complement with from start flag and no inverse block fails when the matrix
+     * is not square, or when the position is not valid.
+     *
+     * @throws AlgebraException if matrices cannot be created.
+     */
+    @Test
+    void schurcAndReturnNew_whenFromStartFlagAndNoInverseBlockAndInvalidArguments_throwsIllegalArgumentException()
+            throws AlgebraException {
+        final var f = createSchurFixture();
+        final var m = f.m();
+        final var size = f.size();
+        final var pos = f.pos();
 
-        // Schur complement of D is: M/D = A - B*D^-1*C
-        result2 = a.subtractAndReturnNew(b.multiplyAndReturnNew(Utils.inverse(d).multiplyAndReturnNew(c)));
-        assertTrue(result.equals(result2, ABSOLUTE_ERROR));
-
-        // Force IllegalArgumentException
+        final var wrong = new Matrix(size, size + 1);
         assertThrows(IllegalArgumentException.class, () -> Utils.schurcAndReturnNew(wrong, pos, false));
         assertThrows(IllegalArgumentException.class, () -> Utils.schurcAndReturnNew(m, size, true));
         assertThrows(IllegalArgumentException.class, () -> Utils.schurcAndReturnNew(m, 0, false));
+    }
 
-        // test 12th schurc method
-        // (which returns new instance)
+    /**
+     * Checks that a new Schur complement of A is computed for a given position, without inverse block.
+     *
+     * @throws AlgebraException if matrices cannot be decomposed.
+     */
+    @Test
+    void schurcAndReturnNew_whenPositionAndNoInverseBlock_returnsSchurComplementOfA() throws AlgebraException {
+        final var f = createSchurFixture();
 
-        // test with pos from start, and no sqrt
-        result = Utils.schurcAndReturnNew(m, pos);
+        final var result = Utils.schurcAndReturnNew(f.m(), f.pos());
 
-        // check correctness
-        assertEquals(size - pos, result.getRows());
-        assertEquals(size - pos, result.getColumns());
+        assertSchurComplement(result, f.schurComplementOfA(), f.size() - f.pos());
+    }
 
-        // Schur complement of A is: M/A = D - C*A^-1*B
-        result2 = d.subtractAndReturnNew(c.multiplyAndReturnNew(Utils.inverse(a).multiplyAndReturnNew(b)));
+    /**
+     * Checks that computing a new Schur complement for a given position and no inverse block fails when the
+     * matrix is not square, or when the position is not valid.
+     *
+     * @throws AlgebraException if matrices cannot be created.
+     */
+    @Test
+    void schurcAndReturnNew_whenPositionAndNoInverseBlockAndInvalidArguments_throwsIllegalArgumentException()
+            throws AlgebraException {
+        final var f = createSchurFixture();
+        final var m = f.m();
+        final var size = f.size();
+        final var pos = f.pos();
 
-        assertTrue(result.equals(result2, ABSOLUTE_ERROR));
-
-        // Force IllegalArgumentException
+        final var wrong = new Matrix(size, size + 1);
         assertThrows(IllegalArgumentException.class, () -> Utils.schurcAndReturnNew(wrong, pos));
         assertThrows(IllegalArgumentException.class, () -> Utils.schurcAndReturnNew(m, size));
         assertThrows(IllegalArgumentException.class, () -> Utils.schurcAndReturnNew(m, 0));
+    }
+
+    /**
+     * Verifies that skewMatrix of an array resizes the result matrix when it has a wrong size.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void skewMatrix_whenArrayAndResultHasWrongSize_resizesResult() throws WrongSizeException {
+        final var array = new double[]{1.0, 2.0, 3.0};
+        final var result = new Matrix(1, 1);
+
+        Utils.skewMatrix(array, result);
+
+        assertEquals(VECTOR_SIZE, result.getRows());
+        assertEquals(VECTOR_SIZE, result.getColumns());
+    }
+
+    /**
+     * Verifies that skewMatrix of a column matrix resizes the result matrix when it has a wrong size.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void skewMatrix_whenColumnMatrixAndResultHasWrongSize_resizesResult() throws WrongSizeException {
+        final var column = new Matrix(VECTOR_SIZE, 1);
+        final var result = new Matrix(1, 1);
+
+        Utils.skewMatrix(column, result);
+
+        assertEquals(VECTOR_SIZE, result.getRows());
+        assertEquals(VECTOR_SIZE, result.getColumns());
+    }
+
+    /**
+     * Verifies that skewMatrix throws {@link WrongSizeException} when the array does not have 3 elements.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void skewMatrix_whenArrayHasWrongLength_throwsWrongSizeException() throws WrongSizeException {
+        final var array = new double[SHORT_SIZE];
+        final var result = new Matrix(VECTOR_SIZE, VECTOR_SIZE);
+
+        assertThrows(WrongSizeException.class, () -> Utils.skewMatrix(array, result));
+    }
+
+    /**
+     * Verifies that skewMatrix of a row vector returns a square skew-symmetric matrix.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void skewMatrix_whenRowVector_returnsSkewMatrix() throws WrongSizeException {
+        final var row = new Matrix(1, VECTOR_SIZE);
+        row.setElementAt(0, 1, 1.0);
+
+        final var skew = Utils.skewMatrix(row);
+
+        assertEquals(VECTOR_SIZE, skew.getRows());
+        assertEquals(VECTOR_SIZE, skew.getColumns());
+    }
+
+    /**
+     * Verifies that skewMatrix throws {@link WrongSizeException} when the matrix is not a vector.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void skewMatrix_whenMatrixIsNotVector_throwsWrongSizeException() throws WrongSizeException {
+        final var wrong = new Matrix(SHORT_SIZE, SHORT_SIZE);
+
+        assertThrows(WrongSizeException.class, () -> Utils.skewMatrix(wrong));
+    }
+
+    /**
+     * Verifies that skewMatrix with a result matrix throws {@link WrongSizeException} when the matrix is not a vector.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void skewMatrix_whenMatrixIsNotVectorAndResultProvided_throwsWrongSizeException() throws WrongSizeException {
+        final var wrong = new Matrix(SHORT_SIZE, SHORT_SIZE);
+        final var result = new Matrix(VECTOR_SIZE, VECTOR_SIZE);
+
+        assertThrows(WrongSizeException.class, () -> Utils.skewMatrix(wrong, result));
+    }
+
+    /**
+     * Verifies that crossProduct throws {@link WrongSizeException} when the arrays have different lengths.
+     */
+    @Test
+    void crossProduct_whenArraysHaveDifferentLengths_throwsWrongSizeException() {
+        final var v1 = new double[SHORT_SIZE];
+        final var v2 = new double[VECTOR_SIZE];
+
+        assertThrows(WrongSizeException.class, () -> Utils.crossProduct(v1, v2));
+    }
+
+    /**
+     * Verifies that crossProduct computes the result and both Jacobians of the unit vectors.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void crossProduct_whenJacobiansProvided_computesJacobians() throws WrongSizeException {
+        final var v1 = new double[]{1.0, 0.0, 0.0};
+        final var v2 = new double[]{0.0, 1.0, 0.0};
+        final var jacobian1 = new Matrix(VECTOR_SIZE, VECTOR_SIZE);
+        final var jacobian2 = new Matrix(VECTOR_SIZE, VECTOR_SIZE);
+
+        final var result = Utils.crossProduct(v1, v2, jacobian1, jacobian2);
+
+        assertEquals(1.0, result[2], ABSOLUTE_ERROR);
+        assertEquals(1.0, jacobian1.getElementAt(1, 2), ABSOLUTE_ERROR);
+        assertEquals(1.0, jacobian2.getElementAt(0, 2), ABSOLUTE_ERROR);
+    }
+
+    /**
+     * Verifies that isSymmetric throws {@link IllegalArgumentException} when the threshold is negative.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isSymmetric_whenNegativeThreshold_throwsIllegalArgumentException() throws WrongSizeException {
+        final var square = Matrix.identity(VECTOR_SIZE, VECTOR_SIZE);
+
+        assertThrows(IllegalArgumentException.class, () -> Utils.isSymmetric(square, NEGATIVE_THRESHOLD));
+    }
+
+    /**
+     * Verifies that isSymmetric returns false when the matrix is not square.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
+     */
+    @Test
+    void isSymmetric_whenNonSquareMatrix_returnsFalse() throws WrongSizeException {
+        final var nonSquare = new Matrix(VECTOR_SIZE, SHORT_SIZE);
+
+        assertFalse(Utils.isSymmetric(nonSquare, ROUND_ERROR));
+    }
+
+    /**
+     * Generates random sizes to solve linear systems of equations.
+     *
+     * @param randomColumnsB true to generate a random number of columns for the parameters matrix, false to use a
+     *                       single column.
+     * @return generated sizes.
+     */
+    private static SolveSizes randomSolveSizes(final boolean randomColumnsB) {
+        final var randomizer = new UniformRandomizer();
+        final var rows = randomizer.nextInt(MIN_COLUMNS + ROWS_OFFSET, MAX_COLUMNS + ROWS_OFFSET);
+        final var columns = randomizer.nextInt(MIN_COLUMNS + COLUMNS_OFFSET, rows - 1);
+        final var colsB = randomColumnsB ? randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS) : 1;
+        return new SolveSizes(rows, columns, colsB);
+    }
+
+    /**
+     * Generates random sizes to invert matrices, where the number of rows is always greater than the number of
+     * columns.
+     *
+     * @return generated sizes.
+     */
+    private static SolveSizes randomInverseSizes() {
+        final var randomizer = new UniformRandomizer();
+        final var columns = randomizer.nextInt(MIN_COLUMNS + COLUMNS_OFFSET, MAX_COLUMNS + COLUMNS_OFFSET);
+        final var rows = randomizer.nextInt(columns + 1, MAX_ROWS + INVERSE_ROWS_OFFSET);
+        return new SolveSizes(rows, columns, 1);
+    }
+
+    /**
+     * Asserts that two matrices are equal within a tolerance.
+     *
+     * @param expected  expected matrix.
+     * @param actual    actual matrix.
+     * @param tolerance maximum allowed difference between elements.
+     */
+    private static void assertMatricesEqual(final Matrix expected, final Matrix actual, final double tolerance) {
+        assertTrue(expected.equals(actual, tolerance), "matrices are not equal within tolerance");
+    }
+
+    /**
+     * Asserts that a matrix is the identity within a tolerance.
+     *
+     * @param actual    matrix to be checked.
+     * @param size      size of the expected identity matrix.
+     * @param tolerance maximum allowed difference between elements.
+     * @throws WrongSizeException if the identity matrix cannot be created.
+     */
+    private static void assertIdentity(final Matrix actual, final int size, final double tolerance)
+            throws WrongSizeException {
+        assertMatricesEqual(Matrix.identity(size, size), actual, tolerance);
+    }
+
+    /**
+     * Asserts, element by element, that the leading square block of a matrix is the identity within a tolerance.
+     *
+     * @param identity  matrix to be checked.
+     * @param size      size of the block to be checked.
+     * @param tolerance maximum allowed difference between elements.
+     */
+    private static void assertIdentityElements(final Matrix identity, final int size, final double tolerance) {
+        for (var j = 0; j < size; j++) {
+            for (var i = 0; i < size; i++) {
+                if (i == j) {
+                    assertEquals(1.0, identity.getElementAt(i, j), tolerance);
+                } else {
+                    assertEquals(0.0, identity.getElementAt(i, j), tolerance);
+                }
+            }
+        }
+    }
+
+    /**
+     * Asserts that a jacobian of a skew matrix has the expected elements.
+     *
+     * @param jacobian jacobian to be checked.
+     */
+    private static void assertSkewJacobian(final Matrix jacobian) {
+        for (var j = 0; j < JACOBIAN_COLUMNS; j++) {
+            for (var i = 0; i < JACOBIAN_ROWS; i++) {
+                assertEquals(EXPECTED_SKEW_JACOBIAN[i][j], jacobian.getElementAt(i, j), 0.0);
+            }
+        }
+    }
+
+    /**
+     * Creates a column matrix containing {@link #MATRIX_VECTOR}.
+     *
+     * @return a new column matrix.
+     * @throws WrongSizeException if the matrix cannot be created.
+     */
+    private static Matrix createColumnMatrix() throws WrongSizeException {
+        final var m = new Matrix(VECTOR_SIZE, 1);
+        for (var i = 0; i < VECTOR_SIZE; i++) {
+            m.setElementAt(i, 0, MATRIX_VECTOR[i]);
+        }
+        return m;
+    }
+
+    /**
+     * Creates the matrix whose columns are {@link #CROSS_MATRIX_COLUMNS}.
+     *
+     * @return a new matrix.
+     * @throws WrongSizeException if the matrix cannot be created.
+     */
+    private static Matrix createCrossMatrix() throws WrongSizeException {
+        final var m = new Matrix(VECTOR_SIZE, VECTOR_SIZE);
+        for (var j = 0; j < VECTOR_SIZE; j++) {
+            for (var i = 0; i < VECTOR_SIZE; i++) {
+                m.setElementAt(i, j, CROSS_MATRIX_COLUMNS[j][i]);
+            }
+        }
+        return m;
+    }
+
+    /**
+     * Asserts that a matrix contains the columns of {@link #EXPECTED_CROSS_MATRIX_COLUMNS}.
+     *
+     * @param output matrix to be checked.
+     */
+    private static void assertCrossMatrix(final Matrix output) {
+        for (var j = 0; j < VECTOR_SIZE; j++) {
+            for (var i = 0; i < VECTOR_SIZE; i++) {
+                assertEquals(EXPECTED_CROSS_MATRIX_COLUMNS[j][i], output.getElementAt(i, j), ABSOLUTE_ERROR);
+            }
+        }
+    }
+
+    /**
+     * Creates a random upper triangular matrix (zeros below the diagonal).
+     *
+     * @param size number of rows and columns.
+     * @return a new matrix.
+     * @throws WrongSizeException if the matrix cannot be created.
+     */
+    private static Matrix createRandomUpperTriangularMatrix(final int size) throws WrongSizeException {
+        final var upper = Matrix.createWithUniformRandomValues(size, size, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        for (var j = 0; j < size; j++) {
+            for (var i = j + 1; i < size; i++) {
+                upper.setElementAt(i, j, 0.0);
+            }
+        }
+        return upper;
+    }
+
+    /**
+     * Creates a random lower triangular matrix (zeros above the diagonal).
+     *
+     * @param size number of rows and columns.
+     * @return a new matrix.
+     * @throws WrongSizeException if the matrix cannot be created.
+     */
+    private static Matrix createRandomLowerTriangularMatrix(final int size) throws WrongSizeException {
+        final var lower = Matrix.createWithUniformRandomValues(size, size, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        for (var j = 0; j < size; j++) {
+            for (var i = j + 1; i < size; i++) {
+                lower.setElementAt(j, i, 0.0);
+            }
+        }
+        return lower;
     }
 
     /**
@@ -1833,6 +3230,153 @@ class UtilsTest {
 
                 m.setElementAt(i, j, value);
             }
+        }
+    }
+
+    /**
+     * Creates random arrays to test dot products.
+     *
+     * @return a fixture containing two random arrays of the same length and their expected dot product.
+     */
+    private static DotProductFixture createDotProductFixture() {
+        final var randomizer = new UniformRandomizer();
+        final var length = randomizer.nextInt(MIN_LENGTH + 1, MAX_LENGTH);
+
+        final var input1 = new double[length];
+        final var input2 = new double[length];
+        randomizer.fill(input1, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        randomizer.fill(input2, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+
+        var expectedResult = 0.0;
+        for (var i = 0; i < length; i++) {
+            expectedResult += input1[i] * input2[i];
+        }
+
+        return new DotProductFixture(length, input1, input2, expectedResult);
+    }
+
+    /**
+     * Creates a random symmetric positive definite matrix and the blocks used to compute its Schur complements.
+     *
+     * @return the created fixture.
+     * @throws WrongSizeException if matrices cannot be created.
+     */
+    private static SchurFixture createSchurFixture() throws WrongSizeException {
+        final var randomizer = new UniformRandomizer();
+        final var size = randomizer.nextInt(MIN_ROWS + 1, MAX_ROWS);
+        final var pos = randomizer.nextInt(1, size);
+
+        final var m = DecomposerHelper.getSymmetricPositiveDefiniteMatrixInstance(
+                DecomposerHelper.getLeftLowerTriangulatorFactor(size));
+
+        // as defined in https://en.wikipedia.org/wiki/Schur_complement
+        final var a = m.getSubmatrix(0, 0, pos - 1, pos - 1);
+        final var b = m.getSubmatrix(0, pos, pos - 1, size - 1);
+        final var c = m.getSubmatrix(pos, 0, size - 1, pos - 1);
+        final var d = m.getSubmatrix(pos, pos, size - 1, size - 1);
+
+        assertMatricesEqual(b, c.transposeAndReturnNew(), ABSOLUTE_ERROR);
+
+        return new SchurFixture(m, a, b, c, d, size, pos);
+    }
+
+    /**
+     * Asserts that a matrix is the Schur complement it is expected to be.
+     *
+     * @param result   matrix to be checked.
+     * @param expected expected Schur complement.
+     * @param size     expected number of rows and columns of the result.
+     */
+    private static void assertSchurComplement(final Matrix result, final Matrix expected, final int size) {
+        assertEquals(size, result.getRows());
+        assertEquals(size, result.getColumns());
+        assertMatricesEqual(expected, result, ABSOLUTE_ERROR);
+    }
+
+    /**
+     * Asserts that a matrix is the square root (an upper triangular matrix) of the Schur complement it is
+     * expected to be.
+     *
+     * @param result   matrix to be checked.
+     * @param expected expected Schur complement.
+     * @param size     expected number of rows and columns of the result.
+     * @throws WrongSizeException if the transposed matrix cannot be multiplied.
+     */
+    private static void assertSquareRootOfSchurComplement(
+            final Matrix result, final Matrix expected, final int size) throws WrongSizeException {
+        assertEquals(size, result.getRows());
+        assertEquals(size, result.getColumns());
+
+        final var schurc = result.transposeAndReturnNew().multiplyAndReturnNew(result);
+        assertMatricesEqual(expected, schurc, ABSOLUTE_ERROR);
+    }
+
+    /**
+     * Asserts that a matrix is the inverse of the block it was computed from.
+     *
+     * @param block original block.
+     * @param iA    computed inverse block.
+     * @throws WrongSizeException if the identity matrix cannot be created.
+     */
+    private static void assertInverseBlock(final Matrix block, final Matrix iA) throws WrongSizeException {
+        final var size = block.getRows();
+        assertEquals(size, iA.getRows());
+        assertEquals(size, iA.getColumns());
+        assertIdentity(block.multiplyAndReturnNew(iA), size, ABSOLUTE_ERROR);
+    }
+
+    /**
+     * Sizes of linear systems or matrices to be inverted.
+     *
+     * @param rows    number of rows of the system matrix.
+     * @param columns number of columns of the system matrix.
+     * @param colsB   number of columns of the parameters matrix.
+     */
+    private record SolveSizes(int rows, int columns, int colsB) {
+    }
+
+    /**
+     * Random arrays used to test dot products.
+     *
+     * @param length         length of both arrays.
+     * @param input1         first array.
+     * @param input2         second array.
+     * @param expectedResult expected dot product of both arrays.
+     */
+    private record DotProductFixture(int length, double[] input1, double[] input2, double expectedResult) {
+    }
+
+    /**
+     * Symmetric positive definite matrix and the blocks it is partitioned in to compute Schur complements.
+     *
+     * @param m    whole matrix.
+     * @param a    upper left block.
+     * @param b    upper right block.
+     * @param c    lower left block.
+     * @param d    lower right block.
+     * @param size size of the whole matrix.
+     * @param pos  position delimiting the blocks.
+     */
+    private record SchurFixture(Matrix m, Matrix a, Matrix b, Matrix c, Matrix d, int size, int pos) {
+
+        /**
+         * Computes the Schur complement of A, which is D - C * A^-1 * B.
+         *
+         * @return the Schur complement of A.
+         * @throws AlgebraException if A cannot be inverted.
+         */
+        Matrix schurComplementOfA() throws AlgebraException {
+            return d.subtractAndReturnNew(c.multiplyAndReturnNew(Utils.inverse(a).multiplyAndReturnNew(b)));
+        }
+
+        /**
+         * Computes the Schur complement of D, which is A - B * D^-1 * C.
+         *
+         * @return the Schur complement of D.
+         * @throws AlgebraException if D cannot be inverted.
+         */
+        Matrix schurComplementOfD() throws AlgebraException {
+            return a.subtractAndReturnNew(b.multiplyAndReturnNew(Utils.inverse(d).multiplyAndReturnNew(c)));
         }
     }
 }

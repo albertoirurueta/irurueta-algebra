@@ -173,7 +173,7 @@ public class MultivariateNormalDist {
         if (mean.length == 0) {
             throw new IllegalArgumentException("length of mean array must be greater than zero");
         }
-        this.mu = mean;
+        mu = mean;
     }
 
     /**
@@ -234,7 +234,7 @@ public class MultivariateNormalDist {
                 }
             }
 
-            this.cov = new Matrix(covariance);
+            cov = new Matrix(covariance);
             covBasis = null;
             variances = null;
         } catch (final AlgebraException e) {
@@ -368,15 +368,13 @@ public class MultivariateNormalDist {
             throw new IllegalArgumentException(POINT_LENGTH_MUST_MATCH_MEAN);
         }
 
-        var detCov = 0.0;
         try {
-            detCov = Utils.det(cov);
-        } catch (final WrongSizeException ignored) {
-            // never thrown
+            final var detCov = Utils.det(cov);
+            final var factor = 1.0 / Math.sqrt(Math.pow(2.0 * Math.PI, k) * detCov);
+            return factor * Math.exp(MINUS_HALF * squaredMahalanobisDistance(x));
+        } catch (final WrongSizeException e) {
+            throw new IllegalStateException(e);
         }
-
-        final var factor = 1.0 / Math.sqrt(Math.pow(2.0 * Math.PI, k) * detCov);
-        return factor * Math.exp(MINUS_HALF * squaredMahalanobisDistance(x));
     }
 
     /**
@@ -418,7 +416,7 @@ public class MultivariateNormalDist {
                 basis.copyFrom(covBasis);
             }
 
-            for (int i = 0; i < k; i++) {
+            for (var i = 0; i < k; i++) {
                 final var singleBasis = covBasis.getSubmatrixAsArray(0, i, k - 1, i);
                 final var coordX = ArrayUtils.dotProduct(x, singleBasis);
                 final var coordMu = ArrayUtils.dotProduct(mu, singleBasis);
@@ -427,8 +425,8 @@ public class MultivariateNormalDist {
 
         } catch (final DecomposerException e) {
             throw e;
-        } catch (final AlgebraException ignored) {
-            // never thrown
+        } catch (final AlgebraException e) {
+            throw new IllegalStateException(e);
         }
 
         return p;
@@ -452,7 +450,7 @@ public class MultivariateNormalDist {
      * @throws DecomposerException      if covariance is numerically unstable (i.e.
      *                                  contains NaNs or very large numbers).
      */
-    public double cdf(double[] x) throws NotReadyException, DecomposerException {
+    public double cdf(final double[] x) throws NotReadyException, DecomposerException {
         return cdf(x, null);
     }
 
@@ -521,7 +519,7 @@ public class MultivariateNormalDist {
             System.arraycopy(mu, 0, result, 0, k);
             for (var i = 0; i < k; i++) {
                 final var singleBasis = covBasis.getSubmatrixAsArray(0, i, k - 1, i);
-                final double coord = NormalDist.invcdf(p[i], mu[i], Math.sqrt(variances[i])) - mu[i];
+                final var coord = NormalDist.invcdf(p[i], mu[i], Math.sqrt(variances[i])) - mu[i];
                 // coord*singleBasis
                 ArrayUtils.multiplyByScalar(singleBasis, coord, singleBasis);
 
@@ -530,8 +528,8 @@ public class MultivariateNormalDist {
             }
         } catch (final DecomposerException e) {
             throw e;
-        } catch (final AlgebraException ignored) {
-            // never thrown
+        } catch (final AlgebraException e) {
+            throw new IllegalStateException(e);
         }
     }
 
@@ -777,8 +775,8 @@ public class MultivariateNormalDist {
             transDiffMatrix.multiply(invCov);
             transDiffMatrix.multiply(diffMatrix);
 
-        } catch (final WrongSizeException ignored) {
-            // never thrown
+        } catch (final WrongSizeException e) {
+            throw new IllegalStateException(e);
         }
 
         return transDiffMatrix.getElementAtIndex(0);
@@ -917,8 +915,8 @@ public class MultivariateNormalDist {
                                  final MultivariateNormalDist result) throws WrongSizeException {
         try {
             propagate(evaluator, dist.getMean(), dist.getCovariance(), result);
-        } catch (final InvalidCovarianceMatrixException ignored) {
-            // never thrown
+        } catch (final InvalidCovarianceMatrixException e) {
+            throw new IllegalStateException(e);
         }
     }
 

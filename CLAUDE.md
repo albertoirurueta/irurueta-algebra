@@ -24,7 +24,7 @@ mvn site                                  # full reporting site (javadoc, covera
 ```
 
 Notes:
-- Tests use JUnit 5 (Jupiter); test classes are package-private (`class FooTest`), matching production package structure under `src/test/java/com/irurueta/algebra` and `.../statistics`.
+- Tests use JUnit 5 (Jupiter) and Mockito (`mockito-core`, loaded as an explicit `-javaagent` in surefire's `argLine`); test classes are package-private (`class FooTest`), matching production package structure under `src/test/java/com/irurueta/algebra` and `.../statistics`.
 - The `extras` Maven profile (active by default) attaches sources and Javadoc jars; disable it with `-P '!extras'` for plain builds (as CI does).
 - The `sign` profile (GPG signing) and deploy to Maven Central require credentials and are only relevant to release CI, not local development.
 - A `validate`-phase build step (via `groovy-maven-plugin`) regenerates `src/main/resources/com/irurueta/algebra/build-info.properties` (backing `BuildInfo.java`) on every Maven invocation — this is expected, not a stray diff to "fix", though it can be a spurious uncommitted change worth checking before committing.
@@ -58,3 +58,12 @@ Notes:
 - `checkstyle.xml` enforces (among others): 120-char line length, no tabs, mandatory Javadoc on every package (`JavadocPackage` — hence a `package-info.java` per package), braces required on all blocks, `HiddenField`, `MagicNumber`, max 2 declared exception types per `throws` clause (`ThrowsCount`), and `MissingOverride`/`MissingDeprecated` annotation checks.
 - Constructor/method parameters are consistently declared `final`.
 - Every public/protected member carries a Javadoc block (see `Decomposer.java` for the house style: full explanation of state transitions and `@throws` semantics per method).
+
+### Conventions
+
+- Member order: constants, fields, constructors, methods, nested types; each group from public to private. Overloads are contiguous, with the `*AndReturnNew` variant right after them. Private helpers go at the bottom, never next to their caller.
+- Use `final var` for inferable locals; keep an explicit type only where it carries information (a numeric width that matters, a required supertype) or where `var` cannot be used (array initialisers). Make every local `final` unless it is reassigned, and avoid `Type x = null;` locals: create and return the value inside the `try` instead.
+- Never swallow exceptions: unreachable internal exception paths throw `IllegalStateException` wrapping the cause.
+- No redundant `this.`; utility classes are `final` with a private constructor.
+- Tests: name methods `methodBeingTested_whenCondition_expectedResult`, one behaviour per test, use JUnit `Assertions` only, use Mockito `CALLS_REAL_METHODS` mocks for abstract classes (no hand-written fakes), one `*Test` per public class, package-private test classes, Javadoc on test classes, methods, fields and helpers, and named constants instead of magic numbers.
+- Checkstyle enforces `DeclarationOrder`, `OverloadMethodsDeclarationOrder` and `MagicNumber` (among others).
