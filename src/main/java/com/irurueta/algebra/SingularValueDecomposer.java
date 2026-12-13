@@ -309,7 +309,7 @@ public class SingularValueDecomposer extends Decomposer {
             throw new IllegalArgumentException();
         }
 
-        this.maxIters = maxIterations;
+        maxIters = maxIterations;
     }
 
     /**

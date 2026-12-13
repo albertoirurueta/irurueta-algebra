@@ -40,6 +40,12 @@ public class Matrix implements Serializable, Cloneable {
     private static final double HALF = 0.5;
 
     /**
+     * Message of the exception raised when a factory method receives an empty
+     * array, since a matrix must have at least one row and one column.
+     */
+    private static final String EMPTY_ARRAY_MESSAGE = "array must not be empty";
+
+    /**
      * Number of matrix rows.
      */
     private int rows;
@@ -1644,7 +1650,8 @@ public class Matrix implements Serializable, Cloneable {
      *
      * @param diagonal Array containing the elements to be set on the diagonal
      * @return A diagonal matrix
-     * @throws NullPointerException Raised if provided diagonal array is null
+     * @throws NullPointerException     Raised if provided diagonal array is null
+     * @throws IllegalArgumentException Raised if provided diagonal array is empty
      */
     public static Matrix diagonal(final double[] diagonal) {
         try {
@@ -1652,7 +1659,7 @@ public class Matrix implements Serializable, Cloneable {
             diagonal(diagonal, out);
             return out;
         } catch (final WrongSizeException e) {
-            throw new IllegalStateException(e);
+            throw new IllegalArgumentException(EMPTY_ARRAY_MESSAGE, e);
         }
     }
 
@@ -1661,6 +1668,7 @@ public class Matrix implements Serializable, Cloneable {
      *
      * @param array Array used as source to copy values from
      * @return Returns matrix created from array
+     * @throws IllegalArgumentException if provided array is empty
      */
     public static Matrix newFromArray(final double[] array) {
         return newFromArray(array, DEFAULT_USE_COLUMN_ORDER);
@@ -1672,6 +1680,7 @@ public class Matrix implements Serializable, Cloneable {
      * @param array         Array used as source to copy values from
      * @param isColumnOrder True if column order must be used, false otherwise
      * @return Returns matrix created from array
+     * @throws IllegalArgumentException if provided array is empty
      */
     public static Matrix newFromArray(final double[] array, final boolean isColumnOrder) {
         try {
@@ -1685,7 +1694,7 @@ public class Matrix implements Serializable, Cloneable {
                 return m;
             }
         } catch (final WrongSizeException e) {
-            throw new IllegalStateException(e);
+            throw new IllegalArgumentException(EMPTY_ARRAY_MESSAGE, e);
         }
     }
 
@@ -1962,8 +1971,8 @@ public class Matrix implements Serializable, Cloneable {
             throw new WrongSizeException();
         }
 
-        this.rows = numRows;
-        this.columns = numColumns;
+        rows = numRows;
+        columns = numColumns;
 
         // instantiate buffers of data
         buffer = new double[numRows * numColumns];

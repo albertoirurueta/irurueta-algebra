@@ -1759,7 +1759,6 @@ public final class Utils {
             schurc(m, pos, fromStart, sqrt, result, iA);
             return result;
         } catch (final WrongSizeException e) {
-            // never happens
             throw new IllegalStateException(e);
         }
     }

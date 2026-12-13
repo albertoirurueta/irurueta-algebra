@@ -2966,6 +2966,16 @@ class MatrixTest {
     }
 
     /**
+     * Checks that creating a diagonal matrix from an empty array throws an IllegalArgumentException.
+     */
+    @Test
+    void diagonal_whenEmptyArray_throwsIllegalArgumentException() {
+        final var empty = new double[0];
+
+        assertThrows(IllegalArgumentException.class, () -> Matrix.diagonal(empty));
+    }
+
+    /**
      * Checks that a matrix created from an array has a single column for default and column order, and a single row
      * for row order.
      */
@@ -3005,6 +3015,36 @@ class MatrixTest {
         assertEquals(1, m.getRows());
         assertEquals(length, m.getColumns());
         assertArrayEquals(array2, array, 0.0);
+    }
+
+    /**
+     * Checks that creating a matrix from an empty array using the default order throws an IllegalArgumentException.
+     */
+    @Test
+    void newFromArray_whenEmptyArrayAndDefaultOrder_throwsIllegalArgumentException() {
+        final var empty = new double[0];
+
+        assertThrows(IllegalArgumentException.class, () -> Matrix.newFromArray(empty));
+    }
+
+    /**
+     * Checks that creating a matrix from an empty array using column order throws an IllegalArgumentException.
+     */
+    @Test
+    void newFromArray_whenEmptyArrayAndColumnOrder_throwsIllegalArgumentException() {
+        final var empty = new double[0];
+
+        assertThrows(IllegalArgumentException.class, () -> Matrix.newFromArray(empty, true));
+    }
+
+    /**
+     * Checks that creating a matrix from an empty array using row order throws an IllegalArgumentException.
+     */
+    @Test
+    void newFromArray_whenEmptyArrayAndRowOrder_throwsIllegalArgumentException() {
+        final var empty = new double[0];
+
+        assertThrows(IllegalArgumentException.class, () -> Matrix.newFromArray(empty, false));
     }
 
     /**
