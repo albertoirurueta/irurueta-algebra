@@ -104,16 +104,6 @@ class QRDecomposerTest {
     private static final double ABSOLUTE_ERROR = 1e-6;
 
     /**
-     * Relative error used when checking approximate solutions of overdetermined systems.
-     */
-    private static final double RELATIVE_ERROR = 0.35;
-
-    /**
-     * Minimum ratio of elements that must be within the relative error for an approximate solution to be valid.
-     */
-    private static final double VALID_RATIO = 0.25;
-
-    /**
      * Invalid (negative) rounding error.
      */
     private static final double NEGATIVE_ROUND_ERROR = -1.0;
@@ -585,7 +575,7 @@ class QRDecomposerTest {
     }
 
     /**
-     * Verifies that an overdetermined system is approximately solved.
+     * Verifies that an overdetermined system is solved in the least squares sense.
      *
      * @throws WrongSizeException           if a matrix cannot be created.
      * @throws RankDeficientMatrixException never happens.
@@ -595,7 +585,7 @@ class QRDecomposerTest {
      * @throws NotAvailableException        never happens.
      */
     @Test
-    void solve_whenOverdeterminedSystem_returnsApproximateSolution() throws WrongSizeException,
+    void solve_whenOverdeterminedSystem_returnsLeastSquaresSolution() throws WrongSizeException,
             RankDeficientMatrixException, NotReadyException, LockedException, DecomposerException,
             NotAvailableException {
         final var sizes = randomSystemSizes();
@@ -607,14 +597,7 @@ class QRDecomposerTest {
 
         final var s = decomposer.solve(b);
 
-        // check that solution after calling solve matches following equation:
-        // m * s = b
-        final var b2 = m.multiplyAndReturnNew(s);
-
-        assertEquals(b.getRows(), b2.getRows());
-        assertEquals(b.getColumns(), b2.getColumns());
-
-        assertApproximatelyEqual(b, b2);
+        DecomposerHelper.assertLeastSquaresSolution(m, s, b);
     }
 
     /**
@@ -763,7 +746,8 @@ class QRDecomposerTest {
     }
 
     /**
-     * Verifies that an overdetermined system is approximately solved into the provided result matrix.
+     * Verifies that an overdetermined system is solved in the least squares sense into the provided result
+     * matrix.
      *
      * @throws WrongSizeException           if a matrix cannot be created.
      * @throws RankDeficientMatrixException never happens.
@@ -773,7 +757,7 @@ class QRDecomposerTest {
      * @throws NotAvailableException        never happens.
      */
     @Test
-    void solve_whenResultProvidedAndOverdeterminedSystem_storesApproximateSolution() throws WrongSizeException,
+    void solve_whenResultProvidedAndOverdeterminedSystem_storesLeastSquaresSolution() throws WrongSizeException,
             RankDeficientMatrixException, NotReadyException, LockedException, DecomposerException,
             NotAvailableException {
         final var sizes = randomSystemSizes();
@@ -786,14 +770,7 @@ class QRDecomposerTest {
 
         decomposer.solve(b, s);
 
-        // check that solution after calling solve matches following equation:
-        // m * s = b
-        final var b2 = m.multiplyAndReturnNew(s);
-
-        assertEquals(b.getRows(), b2.getRows());
-        assertEquals(b.getColumns(), b2.getColumns());
-
-        assertApproximatelyEqual(b, b2);
+        DecomposerHelper.assertLeastSquaresSolution(m, s, b);
     }
 
     /**
@@ -948,28 +925,6 @@ class QRDecomposerTest {
 
         // Check that test is similar to identity
         assertTrue(test.equals(Matrix.identity(size, size), ABSOLUTE_ERROR), "Q is not orthogonal");
-    }
-
-    /**
-     * Asserts that at least {@link #VALID_RATIO} of the elements of the actual matrix are within
-     * {@link #RELATIVE_ERROR} of the expected matrix.
-     *
-     * @param expected expected matrix.
-     * @param actual   actual matrix.
-     */
-    private static void assertApproximatelyEqual(final Matrix expected, final Matrix actual) {
-        var valid = 0;
-        final var total = actual.getColumns() * actual.getRows();
-        for (var j = 0; j < actual.getColumns(); j++) {
-            for (var i = 0; i < actual.getRows(); i++) {
-                final var relError = Math.abs(RELATIVE_ERROR * actual.getElementAt(i, j));
-                if (Math.abs(actual.getElementAt(i, j) - expected.getElementAt(i, j)) < relError) {
-                    valid++;
-                }
-            }
-        }
-
-        assertTrue(((double) valid / (double) total) > VALID_RATIO, "Too few elements are close to expected values");
     }
 
     /**

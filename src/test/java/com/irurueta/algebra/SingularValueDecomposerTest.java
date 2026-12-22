@@ -71,19 +71,14 @@ class SingularValueDecomposerTest {
     private static final double RELATIVE_ERROR = 3.0;
 
     /**
-     * Relative error tolerated when checking least squares solutions of overdetermined systems.
+     * Relative error tolerated when comparing the 2-norm with its approximation.
      */
-    private static final double RELATIVE_ERROR_OVERDETERMINED = 0.36;
+    private static final double RELATIVE_ERROR_NORM2 = 0.36;
 
     /**
      * Absolute error tolerated when comparing floating point values.
      */
     private static final double ABSOLUTE_ERROR = 1e-6;
-
-    /**
-     * Minimum ratio of elements that must be valid when checking overdetermined solutions.
-     */
-    private static final double VALID_RATIO = 0.15;
 
     /**
      * Rounding error tolerated when checking orthogonality.
@@ -851,7 +846,7 @@ class SingularValueDecomposerTest {
 
         decomposer.decompose();
         final var norm2 = decomposer.getNorm2();
-        assertEquals(norm2, normFro, norm2 * RELATIVE_ERROR_OVERDETERMINED);
+        assertEquals(norm2, normFro, norm2 * RELATIVE_ERROR_NORM2);
     }
 
     /**
@@ -1162,38 +1157,19 @@ class SingularValueDecomposerTest {
         final var columns = randomizer.nextInt(MIN_COLUMNS + SOLVE_COLUMNS_OFFSET, rows - 1);
         final var columns2 = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
 
-        final var b = Matrix.createWithUniformRandomValues(rows, columns2, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var s2 = new Matrix(1, 1);
 
         // Try for overdetermined system (rows > columns)
         final var m = DecomposerHelper.getNonSingularMatrixInstance(rows, columns);
-        final var b3 = Matrix.createWithUniformRandomValues(rows, columns2, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        final var b = Matrix.createWithUniformRandomValues(rows, columns2, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
         final var decomposer = new SingularValueDecomposer(m);
         decomposer.decompose();
 
-        final var s = decomposer.solve(b3);
-        decomposer.solve(b3, s2);
+        final var s = decomposer.solve(b);
+        decomposer.solve(b, s2);
 
-        // check that solution after calling solve matches following equation:
-        // m * s = b
-        final var b2 = m.multiplyAndReturnNew(s);
-
-        assertEquals(b3.getRows(), b2.getRows());
-        assertEquals(b3.getColumns(), b2.getColumns());
-        var valid = 0;
-        final var total = b2.getColumns() * b2.getRows();
-        for (var j = 0; j < b2.getColumns(); j++) {
-            for (var i = 0; i < b2.getRows(); i++) {
-                final var relError = Math.abs(RELATIVE_ERROR_OVERDETERMINED * b2.getElementAt(i, j));
-                if (Math.abs(b2.getElementAt(i, j) - b.getElementAt(i, j)) < relError) {
-                    valid++;
-                }
-            }
-        }
-
+        DecomposerHelper.assertLeastSquaresSolution(m, s, b);
         assertEquals(s, s2);
-
-        assertTrue(((double) valid / (double) total) > VALID_RATIO);
     }
 
     /**
@@ -1310,38 +1286,18 @@ class SingularValueDecomposerTest {
         final var rows = randomizer.nextInt(MIN_ROWS + SOLVE_ROWS_OFFSET, MAX_ROWS + SOLVE_ROWS_OFFSET);
         final var columns = randomizer.nextInt(MIN_COLUMNS + SOLVE_COLUMNS_OFFSET, rows - 1);
 
-        final var b = Matrix.createWithUniformRandomValues(rows, 1, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE).toArray();
-
         // Try for overdetermined system (rows > columns)
         final var m = DecomposerHelper.getNonSingularMatrixInstance(rows, columns);
-        final var b3 = Matrix.createWithUniformRandomValues(rows, 1, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE).toArray();
-        final var s3 = new double[columns];
+        final var b = Matrix.createWithUniformRandomValues(rows, 1, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE).toArray();
+        final var s2 = new double[columns];
         final var decomposer = new SingularValueDecomposer(m);
         decomposer.decompose();
 
-        final var s = decomposer.solve(b3);
-        decomposer.solve(b3, s3);
+        final var s = decomposer.solve(b);
+        decomposer.solve(b, s2);
 
-        // check that solution after calling solve matches following equation:
-        // m * s = b
-        final var b2 = m.multiplyAndReturnNew(Matrix.newFromArray(s3));
-
-        assertEquals(b.length, b2.getRows());
-        assertEquals(1, b2.getColumns());
-        var valid = 0;
-        final var total = b2.getColumns() * b2.getRows();
-        for (var j = 0; j < b2.getColumns(); j++) {
-            for (var i = 0; i < b2.getRows(); i++) {
-                final var relError = Math.abs(RELATIVE_ERROR_OVERDETERMINED * b2.getElementAt(i, j));
-                if (Math.abs(b2.getElementAt(i, j) - b[i]) < relError) {
-                    valid++;
-                }
-            }
-        }
-
-        assertArrayEquals(s3, s, 0.0);
-
-        assertTrue(((double) valid / (double) total) > VALID_RATIO);
+        DecomposerHelper.assertLeastSquaresSolution(m, Matrix.newFromArray(s), Matrix.newFromArray(b));
+        assertArrayEquals(s, s2, 0.0);
     }
 
     /**
