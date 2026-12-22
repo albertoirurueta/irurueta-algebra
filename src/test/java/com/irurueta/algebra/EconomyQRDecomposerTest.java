@@ -89,16 +89,6 @@ class EconomyQRDecomposerTest {
     private static final double ABSOLUTE_ERROR = 1e-6;
 
     /**
-     * Relative error used when checking approximate solutions of overdetermined systems.
-     */
-    private static final double RELATIVE_ERROR_OVERDETERMINED = 0.35;
-
-    /**
-     * Minimum ratio of elements that must be within the relative error for an approximate solution to be valid.
-     */
-    private static final double VALID_RATIO = 0.25;
-
-    /**
      * Invalid (negative) rounding error.
      */
     private static final double NEGATIVE_ROUND_ERROR = -1.0;
@@ -636,7 +626,7 @@ class EconomyQRDecomposerTest {
     }
 
     /**
-     * Verifies that an overdetermined system is approximately solved.
+     * Verifies that an overdetermined system is solved in the least squares sense.
      *
      * @throws WrongSizeException           if a matrix cannot be created.
      * @throws RankDeficientMatrixException never happens.
@@ -645,7 +635,7 @@ class EconomyQRDecomposerTest {
      * @throws NotAvailableException        never happens.
      */
     @Test
-    void solve_whenOverdeterminedSystem_returnsApproximateSolution() throws WrongSizeException,
+    void solve_whenOverdeterminedSystem_returnsLeastSquaresSolution() throws WrongSizeException,
             RankDeficientMatrixException, NotReadyException, LockedException, NotAvailableException {
         final var sizes = randomSystemSizes();
         final var m = DecomposerHelper.getNonSingularMatrixInstance(sizes.rows(), sizes.columns());
@@ -656,26 +646,7 @@ class EconomyQRDecomposerTest {
 
         final var s = decomposer.solve(b);
 
-        // check that solution after calling solve matches following equation:
-        // m * s = b
-        final var b2 = m.multiplyAndReturnNew(s);
-
-        assertEquals(b2.getRows(), b.getRows());
-        assertEquals(b2.getColumns(), b.getColumns());
-
-        var valid = 0;
-        final var total = b2.getColumns() * b2.getRows();
-        for (var j = 0; j < b2.getColumns(); j++) {
-            for (var i = 0; i < b2.getRows(); i++) {
-                final var relError = Math.abs(RELATIVE_ERROR_OVERDETERMINED * b2.getElementAt(i, j));
-                if (Math.abs(b2.getElementAt(i, j) - b.getElementAt(i, j)) < relError) {
-                    valid++;
-                }
-            }
-        }
-
-        assertTrue((double) valid / (double) total > VALID_RATIO,
-                "Too few elements are close to expected values");
+        DecomposerHelper.assertLeastSquaresSolution(m, s, b);
     }
 
     /**

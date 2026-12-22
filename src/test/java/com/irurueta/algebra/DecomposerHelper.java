@@ -17,6 +17,9 @@ package com.irurueta.algebra;
 
 import com.irurueta.statistics.UniformRandomizer;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 /**
  * Helper methods generating random matrices used to test decomposers.
  */
@@ -51,6 +54,11 @@ public class DecomposerHelper {
      * Error used to determine whether rows are linearly dependent.
      */
     private static final double ERROR = 1e-8;
+
+    /**
+     * Error, relative to the scale of the system, tolerated when checking least squares solutions.
+     */
+    private static final double LEAST_SQUARES_ERROR = 1e-9;
 
     /**
      * Generates a random lower triangular matrix having positive diagonal elements, which is the Cholesky factor
@@ -248,5 +256,31 @@ public class DecomposerHelper {
         }
 
         return m;
+    }
+
+    /**
+     * Asserts that provided solution is a least squares solution of the linear system of equations a * x = b.
+     * In an overdetermined system a * x is not close to b in general, but the residual a * x - b of a least squares
+     * solution is always orthogonal to the columns of a, that is: a' * (a * x - b) = 0.
+     * The tolerance is relative to the norms of a, x and b, so that it does not depend on how well-conditioned a is.
+     *
+     * @param a matrix of the system.
+     * @param x solution to be checked.
+     * @param b right-hand side of the system.
+     * @throws WrongSizeException if the sizes of provided matrices do not match.
+     */
+    static void assertLeastSquaresSolution(final Matrix a, final Matrix x, final Matrix b)
+            throws WrongSizeException {
+        assertEquals(a.getColumns(), x.getRows());
+        assertEquals(b.getColumns(), x.getColumns());
+
+        final var residual = a.multiplyAndReturnNew(x).subtractAndReturnNew(b);
+        final var projection = a.transposeAndReturnNew().multiplyAndReturnNew(residual);
+
+        final var normA = Utils.normF(a);
+        final var scale = normA * (normA * Utils.normF(x) + Utils.normF(b));
+
+        assertTrue(Utils.normF(projection) <= LEAST_SQUARES_ERROR * scale,
+                "Residual is not orthogonal to the columns of the system matrix");
     }
 }
