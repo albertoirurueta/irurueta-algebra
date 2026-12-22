@@ -366,7 +366,8 @@ public final class ArrayUtils {
     public static double angle(final double[] firstOperand, final double[] secondOperand) {
         final var norm1 = Utils.normF(firstOperand);
         final var norm2 = Utils.normF(secondOperand);
-        return Math.acos(Math.min(dotProduct(firstOperand, secondOperand) / norm1 / norm2, 1.0));
+        // rounding errors might make the cosine of parallel arrays slightly exceed the range [-1, 1]
+        return Math.acos(Math.clamp(dotProduct(firstOperand, secondOperand) / norm1 / norm2, -1.0, 1.0));
     }
 
     /**

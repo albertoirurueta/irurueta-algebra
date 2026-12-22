@@ -70,7 +70,7 @@ class GaussJordanEliminationTest {
         final var rows = randomizer.nextInt(MIN_COLUMNS + ROWS_OFFSET, MAX_COLUMNS + ROWS_OFFSET);
         final var colsB = randomizer.nextInt(MIN_COLUMNS, MAX_COLUMNS);
 
-        final var a = DecomposerHelper.getNonSingularMatrixInstance(rows, rows);
+        final var a = createWellConditionedMatrix(rows);
         final var b = Matrix.createWithUniformRandomValues(rows, colsB, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
         final var a2 = new Matrix(a);
@@ -133,7 +133,7 @@ class GaussJordanEliminationTest {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_COLUMNS + ROWS_OFFSET, MAX_COLUMNS + ROWS_OFFSET);
 
-        final var a = DecomposerHelper.getNonSingularMatrixInstance(rows, rows);
+        final var a = createWellConditionedMatrix(rows);
         final var b = new double[rows];
         randomizer.fill(b, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
 
@@ -195,7 +195,7 @@ class GaussJordanEliminationTest {
         final var randomizer = new UniformRandomizer();
         final var rows = randomizer.nextInt(MIN_COLUMNS + ROWS_OFFSET, MAX_COLUMNS + ROWS_OFFSET);
 
-        final var a = DecomposerHelper.getNonSingularMatrixInstance(rows, rows);
+        final var a = createWellConditionedMatrix(rows);
 
         final var a2 = new Matrix(a);
 
@@ -232,5 +232,22 @@ class GaussJordanEliminationTest {
 
         final var a4 = new Matrix(rows, rows);
         assertThrows(SingularMatrixException.class, () -> GaussJordanElimination.inverse(a4));
+    }
+
+    /**
+     * Creates a random well-conditioned square matrix, so that solutions obtained with different algorithms can be
+     * compared. Largest elements are located in the anti-diagonal, so that elimination needs to pivot.
+     *
+     * @param size number of rows and columns of the matrix.
+     * @return created matrix.
+     * @throws WrongSizeException if provided size is not valid.
+     */
+    private static Matrix createWellConditionedMatrix(final int size) throws WrongSizeException {
+        final var result = Matrix.createWithUniformRandomValues(size, size, MIN_RANDOM_VALUE, MAX_RANDOM_VALUE);
+        for (var i = 0; i < size; i++) {
+            final var j = size - 1 - i;
+            result.setElementAt(i, j, result.getElementAt(i, j) + size * MAX_RANDOM_VALUE);
+        }
+        return result;
     }
 }
