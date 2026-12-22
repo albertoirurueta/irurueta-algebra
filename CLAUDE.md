@@ -71,7 +71,7 @@ This repository also has its own `com.irurueta.statistics` package (`Multivariat
 
 ## Code style
 
-- `checkstyle.xml` enforces (among others): 120-char line length, no tabs, mandatory Javadoc on every package (`JavadocPackage` — hence a `package-info.java` per package), braces required on all blocks, `HiddenField`, `MagicNumber`, max 2 declared exception types per `throws` clause (`ThrowsCount`), and `MissingOverride`/`MissingDeprecated` annotation checks.
+- `checkstyle.xml` enforces (among others): 120-char line length, no tabs, mandatory Javadoc on every package (`JavadocPackage` — hence a `package-info.java` per package, except `com.irurueta.statistics`, which must not have one because it clashes with the one in `irurueta-statistics`; suppressed in `checkstyle.xml` until issue #52 moves the package), braces required on all blocks, `HiddenField`, `MagicNumber`, max 2 declared exception types per `throws` clause (`ThrowsCount`), and `MissingOverride`/`MissingDeprecated` annotation checks.
 - Constructor/method parameters are consistently declared `final`.
 - Every public/protected member carries a Javadoc block (see `Decomposer.java` for the house style: full explanation of state transitions and `@throws` semantics per method).
 
