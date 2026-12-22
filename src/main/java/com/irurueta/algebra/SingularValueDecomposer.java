@@ -740,6 +740,9 @@ public class SingularValueDecomposer extends Decomposer {
             throw new NotAvailableException();
         }
         final var rank = getRank(singularValueThreshold);
+        if (rank == 0) {
+            throw new NotAvailableException();
+        }
         internalGetRange(rank, singularValueThreshold, range);
     }
 
@@ -851,6 +854,9 @@ public class SingularValueDecomposer extends Decomposer {
             throw new NotAvailableException();
         }
         final var nullity = getNullity(singularValueThreshold);
+        if (nullity == 0) {
+            throw new NotAvailableException();
+        }
         internalGetNullspace(nullity, singularValueThreshold, nullspace);
     }
 

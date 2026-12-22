@@ -73,6 +73,16 @@ class ArrayUtilsTest {
     private static final int SHORT_LENGTH = 2;
 
     /**
+     * Array whose cosine with its opposite is slightly smaller than -1 because of rounding errors.
+     */
+    private static final double[] ROUNDED_ARRAY = {1.0, 5.0};
+
+    /**
+     * Opposite of {@link #ROUNDED_ARRAY}.
+     */
+    private static final double[] OPPOSITE_ROUNDED_ARRAY = {-1.0, -5.0};
+
+    /**
      * Checks that multiplying a double array by a scalar stores the scaled values in the result array and in a new
      * array.
      */
@@ -585,7 +595,8 @@ class ArrayUtilsTest {
                 dotProduct += input1[i] * input2[i];
             }
 
-            final var expectedResult = Math.acos(dotProduct / norm1 / norm2);
+            // rounding errors might make the cosine of parallel arrays slightly exceed the range [-1, 1]
+            final var expectedResult = Math.acos(Math.clamp(dotProduct / norm1 / norm2, -1.0, 1.0));
 
             final var result = ArrayUtils.angle(input1, input2);
 
@@ -600,6 +611,15 @@ class ArrayUtilsTest {
         }
 
         assertTrue(numValid > 0, "no valid random arrays were found");
+    }
+
+    /**
+     * Checks that the angle between opposite arrays is PI, even if rounding errors make their cosine smaller than -1.
+     */
+    @Test
+    void angle_whenOppositeArrays_returnsPi() {
+        assertEquals(Math.PI, ArrayUtils.angle(ROUNDED_ARRAY, OPPOSITE_ROUNDED_ARRAY), ABSOLUTE_ERROR);
+        assertEquals(Math.PI, ArrayUtils.angle(OPPOSITE_ROUNDED_ARRAY, ROUNDED_ARRAY), ABSOLUTE_ERROR);
     }
 
     /**

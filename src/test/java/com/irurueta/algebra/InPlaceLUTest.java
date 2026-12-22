@@ -461,7 +461,7 @@ class InPlaceLUTest {
     @Test
     void luSolveInPlace_whenInvalidPivot_throwsIllegalArgumentExceptionAndKeepsPivot() {
         final var lu = PIVOT_LU;
-        final var b = PIVOT_B;
+        final var b = PIVOT_B.clone();
 
         // repeated entry
         final var repeated = new int[]{1, 1, 0};

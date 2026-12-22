@@ -4055,6 +4055,8 @@ class UtilsTest {
 
     /**
      * Creates a random symmetric positive definite matrix and the blocks used to compute its Schur complements.
+     * The matrix is well-conditioned, because expected Schur complements are computed using explicit inverses of its
+     * blocks, which are not accurate otherwise.
      *
      * @return the created fixture.
      * @throws WrongSizeException if matrices cannot be created.
@@ -4066,6 +4068,12 @@ class UtilsTest {
 
         final var m = DecomposerHelper.getSymmetricPositiveDefiniteMatrixInstance(
                 DecomposerHelper.getLeftLowerTriangulatorFactor(size));
+
+        // the condition number of L * L' grows exponentially with its size. Increasing the diagonal ensures that no
+        // eigenvalue of the matrix, nor of its diagonal blocks, is smaller than size
+        for (var i = 0; i < size; i++) {
+            m.setElementAt(i, i, m.getElementAt(i, i) + size);
+        }
 
         // as defined in https://en.wikipedia.org/wiki/Schur_complement
         final var a = m.getSubmatrix(0, 0, pos - 1, pos - 1);

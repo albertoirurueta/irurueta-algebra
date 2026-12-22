@@ -1010,6 +1010,23 @@ class SingularValueDecomposerTest {
     }
 
     /**
+     * Checks that the range of a zero matrix is not available, because its rank is zero.
+     *
+     * @throws AlgebraException if the matrix cannot be created or decomposed.
+     */
+    @Test
+    void getRange_whenRankIsZero_throwsNotAvailableException() throws AlgebraException {
+        final var decomposer = new SingularValueDecomposer(new Matrix(SQUARE_SIZE, SQUARE_SIZE));
+        decomposer.decompose();
+
+        final var result = new Matrix(1, 1);
+        assertThrows(NotAvailableException.class, decomposer::getRange);
+        assertThrows(NotAvailableException.class, () -> decomposer.getRange(result));
+        assertThrows(NotAvailableException.class, () -> decomposer.getRange(EPS));
+        assertThrows(NotAvailableException.class, () -> decomposer.getRange(EPS, result));
+    }
+
+    /**
      * Checks that the null-space of a matrix with some singular values randomly set to zero has orthonormal
      * columns and as many columns as the nullity, or that {@link NotAvailableException} is thrown when the
      * nullity is zero.
@@ -1063,6 +1080,23 @@ class SingularValueDecomposerTest {
 
             assertIdentity(ident);
         }
+    }
+
+    /**
+     * Checks that the null-space of a full rank matrix is not available, because its nullity is zero.
+     *
+     * @throws AlgebraException if the matrix cannot be created or decomposed.
+     */
+    @Test
+    void getNullspace_whenNullityIsZero_throwsNotAvailableException() throws AlgebraException {
+        final var decomposer = new SingularValueDecomposer(Matrix.identity(SQUARE_SIZE, SQUARE_SIZE));
+        decomposer.decompose();
+
+        final var result = new Matrix(1, 1);
+        assertThrows(NotAvailableException.class, decomposer::getNullspace);
+        assertThrows(NotAvailableException.class, () -> decomposer.getNullspace(result));
+        assertThrows(NotAvailableException.class, () -> decomposer.getNullspace(EPS));
+        assertThrows(NotAvailableException.class, () -> decomposer.getNullspace(EPS, result));
     }
 
     /**

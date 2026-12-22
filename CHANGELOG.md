@@ -12,6 +12,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Removed `package-info.java` from the `com.irurueta.statistics` package, because it clashed with the one in the
   `irurueta-statistics` library.
 
+### Fixed
+
+- `ArrayUtils.angle` no longer returns `NaN` for opposite arrays when rounding errors make their cosine smaller than
+  -1.
+- `SingularValueDecomposer.getRange` and `getNullspace` variants storing the result in a provided matrix now throw
+  `NotAvailableException`, as documented, instead of `IllegalStateException` when the rank or the nullity is zero.
+
 ## [1.7.0] - 2026-12-13
 
 ### Added
