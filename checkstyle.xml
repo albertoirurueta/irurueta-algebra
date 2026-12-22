@@ -7,6 +7,13 @@
 		
 	<module name="SuppressWarningsFilter"/>
 
+	<!-- com.irurueta.statistics must not have a package-info.java: irurueta-statistics already provides one for the
+	     same package and both clash. Remove this filter when the package is moved (issue #52). -->
+	<module name="SuppressionSingleFilter">
+		<property name="checks" value="JavadocPackage"/>
+		<property name="files" value="com[\\/]irurueta[\\/]statistics[\\/]"/>
+	</module>
+
 	<!-- Javadoc -->
 	<module name="JavadocPackage"/>
 	

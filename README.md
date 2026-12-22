@@ -62,7 +62,7 @@ graph LR
 ## 🚦 Project status
 
 - Latest release: `1.7.0`
-- Current development version: `1.8.0-SNAPSHOT`
+- Current development version: `1.7.1-SNAPSHOT`
 - Java target: Java 21
 - Build system: Maven
 - License: Apache License 2.0
@@ -99,7 +99,7 @@ For local development against the current repository snapshot:
 <dependency>
     <groupId>com.irurueta</groupId>
     <artifactId>irurueta-algebra</artifactId>
-    <version>1.8.0-SNAPSHOT</version>
+    <version>1.7.1-SNAPSHOT</version>
 </dependency>
 ```
 

@@ -7,6 +7,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Removed
+
+- Removed `package-info.java` from the `com.irurueta.statistics` package, because it clashed with the one in the
+  `irurueta-statistics` library.
+
 ## [1.7.0] - 2026-12-13
 
 ### Added
