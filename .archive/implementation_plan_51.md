@@ -3,8 +3,8 @@
 ## Task summary
 
 `src/main/java/com/irurueta/statistics/package-info.java` clashes with the `package-info` that `irurueta-statistics`
-ships for the same package. Remove it, keep Checkstyle clean without it, and set the development version to
-`1.7.1-SNAPSHOT` so that other libraries can use the fix. Moving the package is out of scope (issue #52).
+ships for the same package. Remove it and keep Checkstyle clean without it. The fix ships
+with the current development version, `1.8.0-SNAPSHOT`, so that other libraries can use it. Moving the package is out of scope (issue #52).
 
 Source: GitHub issue #51
 Base branch: develop
@@ -18,6 +18,9 @@ Choices made while planning (challenge them in review):
 - **`docs/antora.yml` is not touched**: it holds the latest released version (`1.7.0`).
 - **No new unit test**: no class or behaviour changes. The checks are the build, the jar contents and Checkstyle.
 
+- **The version stays at `1.8.0-SNAPSHOT`** (decided during the pull request review). The plan first lowered it to
+  `1.7.1-SNAPSHOT`, but `sync.yml` would then skip the sync after releasing 1.7.1, because `sync_1.8.0` already exists.
+
 Open clarifications: none
 
 ## Acceptance criteria coverage
@@ -27,7 +30,7 @@ Open clarifications: none
 | 1 | "`src/main/java/com/irurueta/statistics/package-info.java` does not exist, and the built jar has no `com/irurueta/statistics/package-info.class` entry." | `unzip -l` of the jar built from a clean `target` | Task 1.1, Task 1.6 | cli |
 | 2 | "`mvn checkstyle:checkstyle` reports no `JavadocPackage` violation, and the rule still applies to `com.irurueta.algebra`." | Checkstyle report, plus a temporary negative check on the `algebra` package | Task 1.2, Task 1.6 | cli |
 | 3 | "`mvn clean install` passes; PMD, CPD and SpotBugs report no new findings." | full build and quality gate compared with the baseline | Task 1.6 | text |
-| 4 | "`pom.xml`, `README.md` and `installation.adoc` show `1.7.1-SNAPSHOT` as the development version." | `grep` finds no `1.8.0-SNAPSHOT` in those files | Task 1.4, Task 1.6 | text |
+| 4 | "`pom.xml`, `README.md` and `installation.adoc` still show `1.8.0-SNAPSHOT` as the development version." | the three files have no diff against `develop` | Task 1.4, Task 1.6 | text |
 | 5 | "`CHANGELOG.md` records the removal and `CLAUDE.md` documents the exception." | manual: read both entries | Task 1.3, Task 1.5 | none |
 | 6 | "The snapshot is deployed from `develop` so that dependent libraries can use it." | manual, after merge: the `develop.yml` workflow runs `mvn deploy` on push to `develop` | Task 1.4 | none |
 
@@ -47,7 +50,7 @@ Open clarifications: none
 
 ### Group 1 — Parallelizable: yes
 
-- [x] Task 1. Remove the clashing `package-info.java` and set version 1.7.1-SNAPSHOT _(java)_ — no new tests (no behaviour change); 988 tests pass, Checkstyle 0 (checked without its cache), PMD 0, SpotBugs 0, CPD 2 as in the baseline, 0 new secrets; statistics package line coverage unchanged.
+- [x] Task 1. Remove the clashing `package-info.java` and keep version 1.8.0-SNAPSHOT _(java)_ — no new tests (no behaviour change); 988 tests pass, Checkstyle 0 (checked without its cache), PMD 0, SpotBugs 0, CPD 2 as in the baseline, 0 new secrets; statistics package line coverage unchanged.
   - [x] Task 1.1. Delete `src/main/java/com/irurueta/statistics/package-info.java` with `git rm`.
   - [x] Task 1.2. In `checkstyle.xml`, right after `SuppressWarningsFilter`, add a filter limited to that package. Keep
     `JavadocPackage` as it is:
@@ -62,8 +65,8 @@ Open clarifications: none
   - [x] Task 1.3. In `CLAUDE.md`, "Code style" section, extend the `JavadocPackage` mention: every package has a
     `package-info.java` except `com.irurueta.statistics`, which must not have one because it clashes with the one in
     `irurueta-statistics` (suppressed in `checkstyle.xml`, until issue #52 moves the package).
-  - [x] Task 1.4. Replace `1.8.0-SNAPSHOT` with `1.7.1-SNAPSHOT` in `pom.xml` (project version), `README.md` (two places)
-    and `docs/modules/ROOT/pages/installation.adoc` (one place). Leave every `1.7.0` mention as it is.
+  - [x] Task 1.4. Leave `1.8.0-SNAPSHOT` as it is in `pom.xml`, `README.md` and
+    `docs/modules/ROOT/pages/installation.adoc` (the change to `1.7.1-SNAPSHOT` was reverted).
   - [x] Task 1.5. In `CHANGELOG.md`, under `## [Unreleased]`, add:
     ```markdown
     ### Removed
@@ -73,11 +76,11 @@ Open clarifications: none
     ```
   - [x] Task 1.6. Verify:
     - `mvn clean install` passes, delegated to the `iru-gate-runner` agent, with every test passing;
-    - `unzip -l target/irurueta-algebra-1.7.1-SNAPSHOT.jar` lists no `com/irurueta/statistics/package-info.class` and
+    - `unzip -l target/irurueta-algebra-1.8.0-SNAPSHOT.jar` lists no `com/irurueta/statistics/package-info.class` and
       still lists the three classes of that package;
     - `mvn checkstyle:checkstyle` reports no `JavadocPackage` violation; then temporarily move
       `src/main/java/com/irurueta/algebra/package-info.java` away, check that the violation is reported for that
       package, and restore the file;
     - PMD, CPD and SpotBugs report no finding that was not in the baseline;
-    - `git grep -n "1.8.0-SNAPSHOT" -- pom.xml README.md docs/modules` returns nothing;
+    - `pom.xml`, `README.md` and `docs/modules` have no diff against `develop`;
     - `git status` shows only the files named above and `implementation_plan.md`; nothing under `docs/node_modules`.
