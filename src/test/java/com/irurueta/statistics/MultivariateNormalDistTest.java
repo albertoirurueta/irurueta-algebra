@@ -1798,9 +1798,9 @@ class MultivariateNormalDistTest {
     @Test
     void jointCdf_whenPositiveCorrelation_returnsReferenceValue()
             throws AlgebraException, InvalidCovarianceMatrixException {
-        final var dist = new MultivariateNormalDist(new double[2], createCorrelation(POSITIVE_CORRELATION));
+        final var dist = new MultivariateNormalDist(new double[DIMS], createCorrelation(POSITIVE_CORRELATION));
 
-        final var result = dist.jointCdf(new double[2], REFERENCE_SAMPLES, createSeededRandomizer());
+        final var result = dist.jointCdf(new double[DIMS], REFERENCE_SAMPLES, createSeededRandomizer());
 
         assertEquals(POSITIVE_CORRELATION_PROBABILITY, result, LARGE_ABSOLUTE_ERROR);
     }
@@ -1814,9 +1814,9 @@ class MultivariateNormalDistTest {
     @Test
     void jointCdf_whenNegativeCorrelation_returnsReferenceValue()
             throws AlgebraException, InvalidCovarianceMatrixException {
-        final var dist = new MultivariateNormalDist(new double[2], createCorrelation(NEGATIVE_CORRELATION));
+        final var dist = new MultivariateNormalDist(new double[DIMS], createCorrelation(NEGATIVE_CORRELATION));
 
-        final var result = dist.jointCdf(new double[2], REFERENCE_SAMPLES, createSeededRandomizer());
+        final var result = dist.jointCdf(new double[DIMS], REFERENCE_SAMPLES, createSeededRandomizer());
 
         assertEquals(NEGATIVE_CORRELATION_PROBABILITY, result, LARGE_ABSOLUTE_ERROR);
     }
