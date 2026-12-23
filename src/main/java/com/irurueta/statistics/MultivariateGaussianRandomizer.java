@@ -19,6 +19,7 @@ package com.irurueta.statistics;
 import com.irurueta.algebra.AlgebraException;
 import com.irurueta.algebra.CholeskyDecomposer;
 import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.Utils;
 import com.irurueta.algebra.WrongSizeException;
 import java.util.Random;
 
@@ -26,8 +27,25 @@ import java.util.Random;
  * Generates pseudo-random values following a multivariate Gaussian distribution
  * having the specified mean and covariance. By default, mean is equal to zero
  * and the covariance is equal to the identity (unitary standard deviation).
+ * <p>
+ * Samples are generated as {@code x = mean + L * z}, where {@code L} is the lower
+ * triangular Cholesky factor of the covariance and {@code z} contains independent
+ * standard Gaussian values.
+ * <p>
+ * Mean and covariance are copied when they are set and when they are returned, so
+ * they are never shared with the caller.
  */
 public class MultivariateGaussianRandomizer {
+
+    /**
+     * Error message: number of dimensions must be greater than zero.
+     */
+    private static final String DIMENSIONS_MUST_BE_POSITIVE = "number of dimensions must be greater than zero";
+
+    /**
+     * Error message: mean and covariance must have the same size.
+     */
+    private static final String MEAN_MUST_MATCH_COVARIANCE = "mean must have same covariance size";
 
     /**
      * Contains mean values to be used for random value generation.
@@ -45,14 +63,14 @@ public class MultivariateGaussianRandomizer {
     private Matrix l;
 
     /**
-     * Instance in charge of generating pseudo-random values. Secure instances
-     * can be used if the generated values need to be ensured "more" random at
-     * the expense of higher computational cost.
+     * Generates the independent standard Gaussian values (zero mean and unitary
+     * standard deviation) that are transformed into multivariate samples.
      */
-    private final Random internalRandom;
+    private final GaussianRandomizer gaussianRandomizer;
 
     /**
      * Constructor.
+     * Uses one dimension, zero mean and unitary variance.
      */
     public MultivariateGaussianRandomizer() {
         this(new Random());
@@ -60,22 +78,50 @@ public class MultivariateGaussianRandomizer {
 
     /**
      * Constructor.
-     * Because neither mean nor covariance are provided, default values will be
-     * used instead.
+     * Because neither mean nor covariance are provided, one dimension, zero mean
+     * and unitary variance will be used instead.
      *
      * @param internalRandom internal random instance in charge of generating
      *                       pseudo-random values.
      * @throws NullPointerException thrown if provided internal random is null.
      */
     public MultivariateGaussianRandomizer(final Random internalRandom) {
-        if (internalRandom == null) {
-            throw new NullPointerException();
+        this(internalRandom, 1);
+    }
+
+    /**
+     * Constructor.
+     * Uses zero mean and identity covariance.
+     *
+     * @param dims number of dimensions.
+     * @throws IllegalArgumentException if provided number of dimensions is zero or
+     *                                  negative.
+     */
+    public MultivariateGaussianRandomizer(final int dims) {
+        this(new Random(), dims);
+    }
+
+    /**
+     * Constructor.
+     * Uses zero mean and identity covariance.
+     *
+     * @param internalRandom internal random instance in charge of generating
+     *                       pseudo-random values.
+     * @param dims           number of dimensions.
+     * @throws IllegalArgumentException if provided number of dimensions is zero or
+     *                                  negative.
+     * @throws NullPointerException     thrown if provided internal random is null.
+     */
+    public MultivariateGaussianRandomizer(final Random internalRandom, final int dims) {
+        gaussianRandomizer = new GaussianRandomizer(internalRandom);
+        if (dims <= 0) {
+            throw new IllegalArgumentException(DIMENSIONS_MUST_BE_POSITIVE);
         }
 
-        this.internalRandom = internalRandom;
-        mean = new double[1];
+        mean = new double[dims];
         try {
-            covariance = l = Matrix.identity(1, 1);
+            covariance = Matrix.identity(dims, dims);
+            l = Matrix.identity(dims, dims);
         } catch (final WrongSizeException e) {
             throw new IllegalStateException(e);
         }
@@ -90,7 +136,7 @@ public class MultivariateGaussianRandomizer {
      *                                          covariance size. Mean length must be equal to size of square covariance
      *                                          matrix.
      * @throws InvalidCovarianceMatrixException if provided covariance matrix is
-     *                                          not symmetric positive definite.
+     *                                          not finite, symmetric and positive definite.
      */
     public MultivariateGaussianRandomizer(final double[] mean, final Matrix covariance)
             throws WrongSizeException, InvalidCovarianceMatrixException {
@@ -108,71 +154,213 @@ public class MultivariateGaussianRandomizer {
      *                                          covariance size. Mean length must be equal to size of square covariance
      *                                          matrix.
      * @throws InvalidCovarianceMatrixException if provided covariance matrix is
-     *                                          not symmetric positive definite.
+     *                                          not finite, symmetric and positive definite.
      * @throws NullPointerException             thrown if provided internal random is null.
      */
     public MultivariateGaussianRandomizer(
             final Random internalRandom, final double[] mean, final Matrix covariance) throws WrongSizeException,
             InvalidCovarianceMatrixException {
-        if (internalRandom == null) {
-            throw new NullPointerException();
-        }
-
-        this.internalRandom = internalRandom;
+        gaussianRandomizer = new GaussianRandomizer(internalRandom);
         setMeanAndCovariance(mean, covariance);
+    }
+
+    /**
+     * Constructor.
+     *
+     * @param distribution distribution whose mean and covariance will be used.
+     * @throws WrongSizeException               if mean and covariance of provided
+     *                                          distribution have different sizes.
+     * @throws InvalidCovarianceMatrixException if covariance of provided distribution
+     *                                          is not finite, symmetric and positive definite.
+     * @throws NullPointerException             if provided distribution is null.
+     */
+    public MultivariateGaussianRandomizer(final MultivariateNormalDist distribution)
+            throws WrongSizeException, InvalidCovarianceMatrixException {
+        this(new Random(), distribution);
+    }
+
+    /**
+     * Constructor.
+     *
+     * @param internalRandom internal random instance in charge of generating
+     *                       pseudo-random values.
+     * @param distribution   distribution whose mean and covariance will be used.
+     * @throws WrongSizeException               if mean and covariance of provided
+     *                                          distribution have different sizes.
+     * @throws InvalidCovarianceMatrixException if covariance of provided distribution
+     *                                          is not finite, symmetric and positive definite.
+     * @throws NullPointerException             if provided internal random or distribution
+     *                                          is null.
+     */
+    public MultivariateGaussianRandomizer(final Random internalRandom, final MultivariateNormalDist distribution)
+            throws WrongSizeException, InvalidCovarianceMatrixException {
+        this(internalRandom, distribution.getMean(), distribution.getCovariance());
+    }
+
+    /**
+     * Returns internal instance in charge of generating pseudo-random values.
+     *
+     * @return instance in charge of generating pseudo-random values.
+     */
+    public Random getInternalRandom() {
+        return gaussianRandomizer.getInternalRandom();
+    }
+
+    /**
+     * Sets internal instance in charge of generating pseudo-random values. Secure
+     * instances can be used if the generated values need to be ensured "more"
+     * random at the expense of higher computational cost.
+     *
+     * @param internalRandom instance in charge of generating pseudo-random values.
+     * @throws NullPointerException if provided value is null.
+     */
+    public void setInternalRandom(final Random internalRandom) {
+        gaussianRandomizer.setInternalRandom(internalRandom);
+    }
+
+    /**
+     * Sets the seed of the internal random instance.
+     * Whenever the same seed is used with the same mean and covariance, the
+     * generated sequence of samples will be the same (unless the internal instance
+     * is a {@link java.security.SecureRandom}).
+     *
+     * @param seed value to be used as seed.
+     */
+    public void setSeed(final long seed) {
+        gaussianRandomizer.setSeed(seed);
+    }
+
+    /**
+     * Returns number of dimensions of generated samples.
+     *
+     * @return number of dimensions.
+     */
+    public int getDimensions() {
+        return mean.length;
     }
 
     /**
      * Returns mean value to be used for Gaussian random value generation.
      *
-     * @return mean value.
+     * @return a copy of the mean value.
      */
     public double[] getMean() {
-        return mean;
+        return mean.clone();
+    }
+
+    /**
+     * Sets mean value to be used for Gaussian random value generation, and keeps
+     * current covariance.
+     * To change the number of dimensions use
+     * {@link #setMeanAndCovariance(double[], Matrix)} instead.
+     *
+     * @param mean mean to be set. Its values are copied.
+     * @throws WrongSizeException if mean length is not equal to current number of
+     *                            dimensions. This instance is left unmodified.
+     */
+    public void setMean(final double[] mean) throws WrongSizeException {
+        if (mean.length != this.mean.length) {
+            throw new WrongSizeException(MEAN_MUST_MATCH_COVARIANCE);
+        }
+        this.mean = mean.clone();
     }
 
     /**
      * Returns covariance to be used for Gaussian random value generation.
      *
-     * @return covariance.
+     * @return a copy of the covariance.
      */
     public Matrix getCovariance() {
-        return covariance;
+        return new Matrix(covariance);
+    }
+
+    /**
+     * Sets covariance to be used for Gaussian random value generation, and keeps
+     * current mean.
+     * To change the number of dimensions use
+     * {@link #setMeanAndCovariance(double[], Matrix)} instead.
+     * If an exception is thrown, this instance is left unmodified.
+     *
+     * @param covariance covariance to be set. Its values are copied.
+     * @throws WrongSizeException               if covariance is not a square matrix having
+     *                                          the current number of dimensions.
+     * @throws InvalidCovarianceMatrixException if provided covariance matrix is
+     *                                          not finite, symmetric and positive definite.
+     */
+    public void setCovariance(final Matrix covariance) throws WrongSizeException, InvalidCovarianceMatrixException {
+        setMeanAndCovariance(mean, covariance);
     }
 
     /**
      * Sets mean and covariance to generate multivariate Gaussian random values.
+     * If an exception is thrown, this instance is left unmodified.
      *
-     * @param newMean       mean to be set.
-     * @param newCovariance covariance to be set.
+     * @param newMean       mean to be set. Its values are copied.
+     * @param newCovariance covariance to be set. Its values are copied.
      * @throws WrongSizeException               if mean length is not compatible with
      *                                          covariance size. Mean length must be equal to size of square covariance
      *                                          matrix.
      * @throws InvalidCovarianceMatrixException if provided covariance matrix is
-     *                                          not symmetric positive definite.
+     *                                          not finite, symmetric and positive definite.
      */
     public final void setMeanAndCovariance(final double[] newMean, final Matrix newCovariance)
             throws WrongSizeException, InvalidCovarianceMatrixException {
         final var length = newMean.length;
         if (newCovariance.getRows() != length || newCovariance.getColumns() != length) {
-            throw new WrongSizeException("mean must have same covariance size");
+            throw new WrongSizeException(MEAN_MUST_MATCH_COVARIANCE);
         }
 
+        final var newL = choleskyFactor(newCovariance);
+
+        mean = newMean.clone();
+        covariance = new Matrix(newCovariance);
+        l = newL;
+    }
+
+    /**
+     * Returns the distribution followed by generated values.
+     *
+     * @return a new distribution having a copy of current mean and covariance.
+     */
+    public MultivariateNormalDist getDistribution() {
+        final var result = new MultivariateNormalDist();
+        getDistribution(result);
+        return result;
+    }
+
+    /**
+     * Stores current mean and covariance into provided distribution.
+     *
+     * @param result distribution where a copy of current mean and covariance will be
+     *               stored.
+     * @throws NullPointerException if provided distribution is null.
+     */
+    public void getDistribution(final MultivariateNormalDist result) {
         try {
-            final var decomposer = new CholeskyDecomposer(newCovariance);
-            decomposer.decompose();
-            if (!decomposer.isSPD()) {
-                throw new InvalidCovarianceMatrixException(
-                        "covariance matrix must be symmetric positive definite (non singular)");
-            }
-
-            mean = newMean;
-            covariance = newCovariance;
-
-            l = decomposer.getL();
-        } catch (final AlgebraException e) {
-            throw new InvalidCovarianceMatrixException("covariance matrix must be square", e);
+            // covariance has already been validated
+            result.setMeanAndCovariance(getMean(), covariance, false);
+        } catch (final InvalidCovarianceMatrixException e) {
+            throw new IllegalStateException(e);
         }
+    }
+
+    /**
+     * Sets mean and covariance from provided distribution. The number of dimensions
+     * might change.
+     * Later changes in provided distribution do not affect this instance.
+     * If an exception is thrown, this instance is left unmodified.
+     *
+     * @param distribution distribution whose mean and covariance will be used.
+     * @throws WrongSizeException               if mean and covariance of provided
+     *                                          distribution have different sizes.
+     * @throws InvalidCovarianceMatrixException if covariance of provided distribution
+     *                                          is not finite, symmetric and positive definite, which can happen if
+     *                                          its validation was disabled.
+     * @throws NullPointerException             if provided distribution is null.
+     */
+    public void setDistribution(final MultivariateNormalDist distribution)
+            throws WrongSizeException, InvalidCovarianceMatrixException {
+        setMeanAndCovariance(distribution.getMean(), distribution.getCovariance());
     }
 
     /**
@@ -193,20 +381,16 @@ public class MultivariateGaussianRandomizer {
         // generate initial Gaussian values with zero mean and unitary standard
         // deviation
         final var tmp = new double[n];
-        for (var i = 0; i < n; i++) {
-            tmp[i] = internalRandom.nextGaussian();
-        }
+        gaussianRandomizer.fill(tmp);
 
         // multiply square root of covariance (its Lower triangular Cholesky
         // decomposition) by the generated values and add mean
         for (var i = 0; i < n; i++) {
             values[i] = 0.0;
 
-            for (var j = 0; j < n; j++) {
-                if (i >= j) {
-                    // only evaluate lower triangular portion
-                    values[i] += l.getElementAt(i, j) * tmp[j];
-                }
+            // only evaluate lower triangular portion
+            for (var j = 0; j <= i; j++) {
+                values[i] += l.getElementAt(i, j) * tmp[j];
             }
 
             // add mean
@@ -224,5 +408,82 @@ public class MultivariateGaussianRandomizer {
         final var values = new double[mean.length];
         next(values);
         return values;
+    }
+
+    /**
+     * Generates several samples having current mean and covariance of this instance.
+     * Generated values are the same as the ones obtained by calling {@link #next()}
+     * once per sample.
+     *
+     * @param samples number of samples to generate.
+     * @return a new matrix containing one sample on each row, and as many columns as
+     * the number of dimensions.
+     * @throws IllegalArgumentException if provided number of samples is zero or
+     *                                  negative.
+     */
+    public Matrix nextSamples(final int samples) {
+        if (samples <= 0) {
+            throw new IllegalArgumentException("number of samples must be greater than zero");
+        }
+
+        try {
+            final var result = new Matrix(samples, mean.length);
+            nextSamples(result);
+            return result;
+        } catch (final WrongSizeException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Fills provided matrix with samples having current mean and covariance of this
+     * instance. One sample is generated for each row of the matrix.
+     * Generated values are the same as the ones obtained by calling {@link #next()}
+     * once per sample.
+     *
+     * @param result matrix where samples will be stored.
+     * @throws IllegalArgumentException if the number of columns of provided matrix is
+     *                                  not equal to the number of dimensions.
+     */
+    public void nextSamples(final Matrix result) {
+        final var dims = mean.length;
+        if (result.getColumns() != dims) {
+            throw new IllegalArgumentException("number of columns must be equal to the number of dimensions");
+        }
+
+        final var values = new double[dims];
+        final var samples = result.getRows();
+        for (var i = 0; i < samples; i++) {
+            next(values);
+            for (var j = 0; j < dims; j++) {
+                result.setElementAt(i, j, values[j]);
+            }
+        }
+    }
+
+    /**
+     * Validates provided covariance and computes its Cholesky factor.
+     *
+     * @param covariance covariance to be decomposed. Must be square.
+     * @return lower triangular Cholesky factor.
+     * @throws InvalidCovarianceMatrixException if provided covariance matrix is
+     *                                          not finite, symmetric and positive definite.
+     */
+    private static Matrix choleskyFactor(final Matrix covariance) throws InvalidCovarianceMatrixException {
+        if (!Utils.isFinite(covariance)) {
+            throw new InvalidCovarianceMatrixException("covariance matrix must only contain finite values");
+        }
+
+        try {
+            final var decomposer = new CholeskyDecomposer(covariance);
+            decomposer.decompose();
+            if (!decomposer.isSPD()) {
+                throw new InvalidCovarianceMatrixException(
+                        "covariance matrix must be symmetric positive definite (non singular)");
+            }
+            return decomposer.getL();
+        } catch (final AlgebraException e) {
+            throw new InvalidCovarianceMatrixException("covariance matrix must be square", e);
+        }
     }
 }
