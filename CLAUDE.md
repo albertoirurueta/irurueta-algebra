@@ -65,7 +65,7 @@ Current irurueta dependencies:
 
 | Artifact | Version | Scope | Used for |
 |---|---|---|---|
-| `com.irurueta:irurueta-statistics` | 1.4.2 | compile | Random number generation in main code (`UniformRandomizer`, `GaussianRandomizer`, e.g. `Matrix.createWithUniformRandomValues` / `createWithGaussianRandomValues`); randomizers and statistical distributions must come from this library rather than being written here. |
+| `com.irurueta:irurueta-statistics` | 1.5.0-SNAPSHOT | compile | Random number generation in main code (`UniformRandomizer`, `GaussianRandomizer`, e.g. `Matrix.createWithUniformRandomValues` / `createWithGaussianRandomValues`); randomizers and statistical distributions must come from this library rather than being written here. |
 
 This repository also has its own `com.irurueta.statistics` package (`MultivariateNormalDist`, `MultivariateGaussianRandomizer`, `InvalidCovarianceMatrixException`), which shares its package name with `irurueta-statistics`. A class in `com.irurueta.statistics` may therefore come from either one: check both before adding anything to that package, and never duplicate a class that already exists in the dependency.
 
