@@ -92,6 +92,10 @@ listed below. The table maps each class to the section or page it is based on.
 |Higham, _Accuracy and Stability of Numerical Algorithms_; Shewchuk, "Adaptive Precision Floating-Point
 Arithmetic and Fast Robust Geometric Predicates"
 |Higham Lemma 3.1 (error bound); Shewchuk 1997 (filtered predicates)
+
+|xref:multivariate-normal-distribution.adoc[`MultivariateNormalDist`]
+|Genz, "Numerical Computation of Multivariate Normal Probabilities" (`jointCdf`)
+|Genz 1992, pp. 141-149 (separation of variables)
 |===
 
 === Cited references
@@ -127,3 +131,5 @@ and they are also cited directly in this library's class-level Javadoc:
   Chapter 3, "Basics".
 * Shewchuk, J.R. 1997, "Adaptive Precision Floating-Point Arithmetic and Fast Robust Geometric
   Predicates", _Discrete & Computational Geometry_ 18(3), pp. 305-363.
+* Genz, A. 1992, "Numerical Computation of Multivariate Normal Probabilities", _Journal of Computational
+  and Graphical Statistics_ 1(2), pp. 141-149.

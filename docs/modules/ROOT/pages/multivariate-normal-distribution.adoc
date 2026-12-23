@@ -1,0 +1,221 @@
+= Multivariate Normal Distribution
+:description: MultivariateNormalDist evaluates multivariate Gaussian densities and probabilities, estimates the joint cumulative probability with Genz's Monte Carlo method, and can be deep copied and serialized.
+:keywords: MultivariateNormalDist, multivariate normal distribution Java, multivariate Gaussian, joint cumulative probability, orthant probability, Genz, Monte Carlo, Cholesky, covariance, Copyable, Serializable
+:stem: latexmath
+
+NOTE: This documentation was generated with the assistance of AI. Please report any inaccuracies.
+
+`MultivariateNormalDist`, in the `com.irurueta.statistics` package, represents a normal (Gaussian)
+distribution of stem:[d] dimensions, defined by a mean stem:[\boldsymbol{\mu}] and a covariance
+matrix stem:[\Sigma].
+
+== Creating a distribution
+
+The covariance must be a square, symmetric and positive definite (non singular) matrix having as many
+rows as the length of the mean.
+
+[source,java]
+----
+// standard distribution of 3 dimensions: zero mean and identity covariance
+var standard = new MultivariateNormalDist(3);
+
+// given mean and covariance
+var covariance = new Matrix(2, 2);
+covariance.setSubmatrix(0, 0, 1, 1, new double[]{1.0, 0.5, 0.5, 1.0});
+var dist = new MultivariateNormalDist(new double[]{0.0, 0.0}, covariance);
+----
+
+The constructor validates the covariance and throws `InvalidCovarianceMatrixException` if it is not
+valid. Validation can be disabled with
+`new MultivariateNormalDist(mean, covariance, false)`, which only checks that the matrix is square.
+Note that the mean array is stored as provided, without copying it, while the covariance matrix is
+copied.
+
+== Probability density
+
+`p(x)` evaluates the probability density function:
+
+[stem]
+++++
+p(\mathbf{x}) = \frac{1}{\sqrt{(2\pi)^d \det \Sigma}}
+\exp\left(-\frac{1}{2} (\mathbf{x} - \boldsymbol{\mu})^T \Sigma^{-1} (\mathbf{x} - \boldsymbol{\mu})\right)
+++++
+
+[source,java]
+----
+double density = dist.p(new double[]{0.0, 0.0});  // 0.18377...
+----
+
+== Cumulative probabilities
+
+There are two different cumulative probabilities. They only answer the same question when the
+variables are independent and the basis of the covariance matches the original axes.
+
+[cols="1,2,2",options="header"]
+|===
+|Method
+|Directions
+|Value
+
+|`cdf(x)`
+|Basis of independent variances of the covariance
+|Exact product of one dimensional probabilities
+
+|`jointCdf(x)`
+|Original axes
+|Monte Carlo estimate of stem:[P(X_1 \le x_1, \dots, X_d \le x_d)]
+|===
+
+[source,java]
+----
+var x = new double[]{0.0, 0.0};
+double alongBasis = dist.cdf(x);    // 0.25
+double joint = dist.jointCdf(x);    // close to 1/3
+----
+
+=== Along the basis of the covariance
+
+`cdf` decomposes the covariance as stem:[\Sigma = V \mathrm{diag}(\sigma_1^2, \dots, \sigma_d^2) V^T].
+Along the columns stem:[\mathbf{v}_i] of the basis stem:[V] the components are independent, so the
+result is:
+
+[stem]
+++++
+\mathrm{cdf}(\mathbf{x}) =
+\prod_{i=1}^{d} \Phi\left(\frac{\mathbf{v}_i^T (\mathbf{x} - \boldsymbol{\mu})}{\sigma_i}\right)
+++++
+
+where stem:[\Phi] is the standard normal cumulative distribution function. This is the probability of
+the region bounded along the directions of stem:[V], including the sign of each direction as returned by
+the decomposition. `cdf(x, basis)` also returns that basis, which is available afterwards through
+`getCovarianceBasis()` together with `getVariances()`.
+
+=== Along the original axes
+
+`jointCdf` estimates the probability of every variable being less than or equal to its coordinate,
+using the separation of variables of Genz (1992). With the Cholesky factorization
+stem:[\Sigma = L L^T] and stem:[\mathbf{X} = \boldsymbol{\mu} + L \mathbf{Y}], where
+stem:[\mathbf{Y}] is a standard normal vector, the limits stem:[\mathbf{b} = \mathbf{x} - \boldsymbol{\mu}]
+can be applied one variable at a time:
+
+[stem]
+++++
+e_1 = \Phi\left(\frac{b_1}{l_{11}}\right)
+++++
+
+and for stem:[i = 2, \dots, d], with stem:[w_{i-1}] uniformly distributed in stem:[\lbrack 0, 1)]:
+
+[stem]
+++++
+y_{i-1} = \Phi^{-1}(w_{i-1} e_{i-1}), \qquad
+e_i = \Phi\left(\frac{b_i - \sum_{j=1}^{i-1} l_{ij} y_j}{l_{ii}}\right)
+++++
+
+The estimate is the average over stem:[N] samples of the product of these conditional probabilities:
+
+[stem]
+++++
+P(\mathbf{X} \le \mathbf{x}) \approx \frac{e_1}{N} \sum_{k=1}^{N} \prod_{i=2}^{d} e_i^{(k)}
+++++
+
+Some consequences of this method:
+
+* One dimensional distributions give the exact value, and diagonal covariances give the product of the
+one dimensional probabilities (up to rounding errors).
+* A coordinate equal to plus infinity removes (marginalizes) that variable, a coordinate equal to
+minus infinity gives zero, and a `NaN` coordinate gives `NaN`.
+* The covariance must be symmetric positive definite, otherwise `DecomposerException` is thrown. This
+can only happen when validation was disabled or after propagating uncertainty.
+* The state of the distribution is not modified.
+
+=== Accuracy and number of samples
+
+The number of samples is `MultivariateNormalDist.DEFAULT_JOINT_CDF_SAMPLES` (100,000) unless another
+value is given with `jointCdf(x, samples)`. The error decreases as stem:[1 / \sqrt{N}]: one more digit
+needs 100 times more samples, and the computation time grows linearly with stem:[N].
+
+The following root mean square errors were measured at the mean of distributions with unit variances.
+They depend on the problem and are only indicative.
+
+[cols="1,1,1,1",options="header"]
+|===
+|Samples
+|2D, correlation 0.5
+|2D, correlation -0.8
+|3D, correlations 0.5, 0.3, 0.2
+
+|1,000
+|1.9e-3
+|2.6e-3
+|1.7e-3
+
+|10,000
+|5.5e-4
+|7.5e-4
+|5.8e-4
+
+|100,000
+|1.7e-4
+|2.4e-4
+|1.9e-4
+
+|1,000,000
+|5.4e-5
+|8.0e-5
+|5.4e-5
+|===
+
+=== Reproducible results
+
+Each call to `jointCdf(x)` or `jointCdf(x, samples)` uses a new randomizer, so results differ slightly
+between calls. To get reproducible results, provide a `UniformRandomizer` built with a seeded
+`java.util.Random`:
+
+[source,java]
+----
+var randomizer = new UniformRandomizer(new Random(1234L));
+double probability = dist.jointCdf(x, 1_000_000, randomizer);
+----
+
+== Copying
+
+`MultivariateNormalDist` implements `Copyable` from
+https://github.com/albertoirurueta/irurueta-statistics[irurueta-statistics]. Copies are deep: the mean,
+the covariance and the cached basis and variances are not shared between instances.
+
+[source,java]
+----
+var copy = dist.copy();                             // or new MultivariateNormalDist(dist)
+
+var other = new MultivariateNormalDist(3);
+other.copyFrom(dist);                               // other now has 2 dimensions
+dist.copyTo(other);                                 // same as other.copyFrom(dist)
+----
+
+`copyFrom` and `copyTo` require both instances to be of the same concrete class, otherwise they throw
+`IllegalArgumentException`.
+
+== Serialization
+
+Instances are `Serializable`, including the cached basis and variances:
+
+[source,java]
+----
+var bytes = new ByteArrayOutputStream();
+try (var output = new ObjectOutputStream(bytes)) {
+    output.writeObject(dist);
+}
+
+try (var input = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+    var restored = (MultivariateNormalDist) input.readObject();
+}
+----
+
+The serialized form contains `Matrix` instances, and `Matrix` does not declare an explicit
+`serialVersionUID`, so compatibility of serialized data between different library versions is not
+guaranteed.
+
+== Reference
+
+A. Genz (1992), "Numerical Computation of Multivariate Normal Probabilities", _Journal of Computational
+and Graphical Statistics_ 1(2), pp. 141-149. See also the xref:reference.adoc[bibliography].

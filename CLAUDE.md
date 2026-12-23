@@ -51,7 +51,7 @@ Notes:
 
 **Exception hierarchy**: `AlgebraException` is the common checked-exception root; most public algebra methods throw one of its subclasses (`WrongSizeException`, `SingularMatrixException`, `RankDeficientMatrixException`, `DecomposerException` and its subclasses, `NotReadyException`, `NotAvailableException`, `LockedException`) rather than unchecked exceptions — check a method's `throws` clause to know which of these can surface.
 
-**`com.irurueta.statistics`** (small, separate from the main `algebra` package): `MultivariateNormalDist` and `MultivariateGaussianRandomizer`, plus `InvalidCovarianceMatrixException` — used together with `Matrix`/decomposers for Gaussian sampling and covariance validation.
+**`com.irurueta.statistics`** (small, separate from the main `algebra` package): `MultivariateNormalDist` and `MultivariateGaussianRandomizer`, plus `InvalidCovarianceMatrixException` — used together with `Matrix`/decomposers for Gaussian sampling and covariance validation. `MultivariateNormalDist` is `Serializable` and `Copyable` (deep copies). Its `cdf` is a product of one-dimensional probabilities along the basis of the covariance, while `jointCdf` is a Monte Carlo (Genz) estimate of the joint probability along the original axes.
 
 ## irurueta dependencies
 
@@ -65,7 +65,7 @@ Current irurueta dependencies:
 
 | Artifact | Version | Scope | Used for |
 |---|---|---|---|
-| `com.irurueta:irurueta-statistics` | 1.5.0-SNAPSHOT | compile | Random number generation in main code (`UniformRandomizer`, `GaussianRandomizer`, e.g. `Matrix.createWithUniformRandomValues` / `createWithGaussianRandomValues`); randomizers and statistical distributions must come from this library rather than being written here. |
+| `com.irurueta:irurueta-statistics` | 1.5.0-SNAPSHOT | compile | Random number generation in main code (`UniformRandomizer`, `GaussianRandomizer`, e.g. `Matrix.createWithUniformRandomValues` / `createWithGaussianRandomValues`); randomizers and statistical distributions must come from this library rather than being written here. `MultivariateNormalDist` implements its `Copyable` and uses `NormalDist` (one-dimensional c.d.f. and its inverse) and `UniformRandomizer` (`jointCdf`). |
 
 This repository also has its own `com.irurueta.statistics` package (`MultivariateNormalDist`, `MultivariateGaussianRandomizer`, `InvalidCovarianceMatrixException`), which shares its package name with `irurueta-statistics`. A class in `com.irurueta.statistics` may therefore come from either one: check both before adding anything to that package, and never duplicate a class that already exists in the dependency.
 
