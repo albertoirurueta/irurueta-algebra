@@ -15,8 +15,10 @@
  */
 package com.irurueta.statistics;
 
+import com.irurueta.SerializationHelper;
 import com.irurueta.algebra.AlgebraException;
 import com.irurueta.algebra.ArrayUtils;
+import com.irurueta.algebra.DecomposerException;
 import com.irurueta.algebra.DecomposerHelper;
 import com.irurueta.algebra.Matrix;
 import com.irurueta.algebra.NotReadyException;
@@ -24,18 +26,25 @@ import com.irurueta.algebra.Utils;
 import com.irurueta.algebra.WrongSizeException;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.io.ObjectStreamClass;
 import java.util.Arrays;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
@@ -128,6 +137,101 @@ class MultivariateNormalDistTest {
      * Tabulated standard normal c.d.f. values at {@link #STD_OFFSETS}.
      */
     private static final double[] STD_CDF = {0.00135, 0.02275, 0.15866, 0.5, 0.84134, 0.97725, 0.99865};
+
+    /**
+     * Expected serialization version.
+     */
+    private static final long SERIAL_VERSION_UID = 1L;
+
+    /**
+     * Value added to an element to modify it.
+     */
+    private static final double OFFSET = 1.0;
+
+    /**
+     * Number of dimensions of the three dimensional cases.
+     */
+    private static final int THREE_DIMS = 3;
+
+    /**
+     * Seed of the randomizers used to obtain reproducible estimates.
+     */
+    private static final long SEED = 1234L;
+
+    /**
+     * Number of samples used to check estimates against reference values.
+     */
+    private static final int REFERENCE_SAMPLES = 1_000_000;
+
+    /**
+     * Number of samples used when accuracy is not relevant.
+     */
+    private static final int FEW_SAMPLES = 1000;
+
+    /**
+     * Invalid negative number of samples.
+     */
+    private static final int NEGATIVE_SAMPLES = -1;
+
+    /**
+     * Tolerance of estimates obtained with non seeded randomizers.
+     */
+    private static final double UNSEEDED_ERROR = 5e-3;
+
+    /**
+     * Tolerance of exact estimates.
+     */
+    private static final double EXACT_ERROR = 1e-12;
+
+    /**
+     * First correlation of the two dimensional reference cases.
+     */
+    private static final double POSITIVE_CORRELATION = 0.5;
+
+    /**
+     * Second correlation of the two dimensional reference cases.
+     */
+    private static final double NEGATIVE_CORRELATION = -0.8;
+
+    /**
+     * Joint probability at the mean of a 2D distribution with correlation 0.5.
+     */
+    private static final double POSITIVE_CORRELATION_PROBABILITY = 1.0 / 3.0;
+
+    /**
+     * Joint probability at the mean of a 2D distribution with correlation -0.8.
+     */
+    private static final double NEGATIVE_CORRELATION_PROBABILITY = 0.102416382349566726;
+
+    /**
+     * Correlation between the first and third variables of the 3D reference case.
+     */
+    private static final double CORRELATION_13 = 0.3;
+
+    /**
+     * Correlation between the second and third variables of the 3D reference case.
+     */
+    private static final double CORRELATION_23 = 0.2;
+
+    /**
+     * Joint probability at the mean of the 3D reference case.
+     */
+    private static final double THREE_DIMENSIONS_PROBABILITY = 0.206936891884079972;
+
+    /**
+     * Standard deviations used to scale correlation matrices.
+     */
+    private static final double[] STD_DEVIATIONS = {2.0, 0.5, 3.0};
+
+    /**
+     * Non zero mean.
+     */
+    private static final double[] NON_ZERO_MEAN = {1.0, -2.0, 3.0};
+
+    /**
+     * Point of a diagonal or one dimensional case.
+     */
+    private static final double[] POINT = {0.5, -1.0, 2.0};
 
     /**
      * Verifies that the default constructor creates a one dimensional standard distribution.
@@ -1180,6 +1284,880 @@ class MultivariateNormalDistTest {
     }
 
     /**
+     * Verifies that a serialization round trip keeps mean and covariance, and keeps the caches unset.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     * @throws IOException if serialization fails.
+     * @throws ClassNotFoundException if the class of the object cannot be found.
+     */
+    @Test
+    void serialization_whenCovarianceNotProcessed_keepsStateWithoutCaches()
+            throws AlgebraException, InvalidCovarianceMatrixException, IOException, ClassNotFoundException {
+        final var dist = new MultivariateNormalDist(createMean(), createCovariance());
+
+        final var bytes = SerializationHelper.serialize(dist);
+        final MultivariateNormalDist result = SerializationHelper.deserialize(bytes);
+
+        assertNotSame(dist, result);
+        assertSameState(dist, result);
+        assertNull(result.getCovarianceBasis());
+        assertNull(result.getVariances());
+    }
+
+    /**
+     * Verifies that a serialization round trip keeps the processed basis and variances.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     * @throws IOException if serialization fails.
+     * @throws ClassNotFoundException if the class of the object cannot be found.
+     */
+    @Test
+    void serialization_whenCovarianceProcessed_keepsBasisAndVariances()
+            throws AlgebraException, InvalidCovarianceMatrixException, IOException, ClassNotFoundException {
+        final var dist = createProcessedDistribution();
+
+        final var bytes = SerializationHelper.serialize(dist);
+        final MultivariateNormalDist result = SerializationHelper.deserialize(bytes);
+
+        assertNotSame(dist, result);
+        assertNotNull(result.getCovarianceBasis());
+        assertNotNull(result.getVariances());
+        assertSameState(dist, result);
+    }
+
+    /**
+     * Verifies the serialization version of the class.
+     */
+    @Test
+    void serialVersionUID_whenLookedUp_isOne() {
+        final var streamClass = ObjectStreamClass.lookup(MultivariateNormalDist.class);
+
+        assertEquals(SERIAL_VERSION_UID, streamClass.getSerialVersionUID());
+    }
+
+    /**
+     * Verifies that the state is copied when the caches are computed.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void constructor_whenCopyingInstanceAndCachesComputed_copiesState()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = createProcessedDistribution();
+
+        final var result = new MultivariateNormalDist(dist);
+
+        assertNotSame(dist, result);
+        assertSameState(dist, result);
+    }
+
+    /**
+     * Verifies that the state is copied when the caches are not computed.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void constructor_whenCopyingInstanceAndCachesNotComputed_copiesState()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(createMean(), createCovariance());
+
+        final var result = new MultivariateNormalDist(dist);
+
+        assertNotSame(dist, result);
+        assertSameState(dist, result);
+    }
+
+    /**
+     * Verifies that the state is copied when the caches are computed.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void copy_whenCalledAndCachesComputed_copiesState()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = createProcessedDistribution();
+
+        final var result = dist.copy();
+
+        assertNotSame(dist, result);
+        assertSameState(dist, result);
+    }
+
+    /**
+     * Verifies that the state is copied when the caches are not computed.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void copy_whenCalledAndCachesNotComputed_copiesState()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(createMean(), createCovariance());
+
+        final var result = dist.copy();
+
+        assertNotSame(dist, result);
+        assertSameState(dist, result);
+    }
+
+    /**
+     * Verifies that the state is copied when the caches are computed.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void copyFrom_whenCalledAndCachesComputed_copiesState()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = createProcessedDistribution();
+
+        final var result = new MultivariateNormalDist(DIMS);
+        result.copyFrom(dist);
+
+        assertNotSame(dist, result);
+        assertSameState(dist, result);
+    }
+
+    /**
+     * Verifies that the state is copied when the caches are not computed.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void copyFrom_whenCalledAndCachesNotComputed_copiesState()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(createMean(), createCovariance());
+
+        final var result = new MultivariateNormalDist(DIMS);
+        result.copyFrom(dist);
+
+        assertNotSame(dist, result);
+        assertSameState(dist, result);
+    }
+
+    /**
+     * Verifies that the state is copied when the caches are computed.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void copyTo_whenCalledAndCachesComputed_copiesState()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = createProcessedDistribution();
+
+        final var result = new MultivariateNormalDist(DIMS);
+        dist.copyTo(result);
+
+        assertNotSame(dist, result);
+        assertSameState(dist, result);
+    }
+
+    /**
+     * Verifies that the state is copied when the caches are not computed.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void copyTo_whenCalledAndCachesNotComputed_copiesState()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(createMean(), createCovariance());
+
+        final var result = new MultivariateNormalDist(DIMS);
+        dist.copyTo(result);
+
+        assertNotSame(dist, result);
+        assertSameState(dist, result);
+    }
+
+    /**
+     * Verifies that copying replaces the state of a destination having other dimensions and computed caches.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void copyFrom_whenDestinationHasOtherDimensions_replacesState()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = createProcessedDistribution();
+        final var result = new MultivariateNormalDist(LONG_LENGTH);
+        result.processCovariance();
+
+        result.copyFrom(dist);
+
+        assertSameState(dist, result);
+    }
+
+    /**
+     * Verifies that copying resets the computed caches of the destination when the source has none.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void copyFrom_whenSourceCachesNotComputed_resetsDestinationCaches()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(createMean(), createCovariance());
+        final var result = new MultivariateNormalDist(LONG_LENGTH);
+        result.processCovariance();
+
+        result.copyFrom(dist);
+
+        assertSameState(dist, result);
+        assertNull(result.getCovarianceBasis());
+        assertNull(result.getVariances());
+    }
+
+    /**
+     * Verifies that changing the mean of the copy does not change the other instance.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void copy_whenMeanOfCopyModified_doesNotChangeOtherInstance()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = createProcessedDistribution();
+        final var result = dist.copy();
+        final var expected = dist.getMean().clone();
+
+        result.getMean()[0] += OFFSET;
+
+        assertArrayEquals(expected, dist.getMean(), 0.0);
+    }
+
+    /**
+     * Verifies that changing the covariance basis of the copy does not change the other instance.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void copy_whenCovarianceBasisOfCopyModified_doesNotChangeOtherInstance()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = createProcessedDistribution();
+        final var result = dist.copy();
+        final var expected = new Matrix(dist.getCovarianceBasis());
+
+        result.getCovarianceBasis().setElementAt(0, 0, result.getCovarianceBasis().getElementAt(0, 0) + OFFSET);
+
+        assertEquals(expected, dist.getCovarianceBasis());
+    }
+
+    /**
+     * Verifies that changing the variances of the copy does not change the other instance.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void copy_whenVariancesOfCopyModified_doesNotChangeOtherInstance()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = createProcessedDistribution();
+        final var result = dist.copy();
+        final var expected = dist.getVariances().clone();
+
+        result.getVariances()[0] += OFFSET;
+
+        assertArrayEquals(expected, dist.getVariances(), 0.0);
+    }
+
+    /**
+     * Verifies that setting the covariance of the copy does not change the other instance.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void copy_whenCovarianceOfCopySet_doesNotChangeOtherInstance()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = createProcessedDistribution();
+        final var result = dist.copy();
+        final var expected = dist.getCovariance();
+
+        result.setCovariance(Matrix.identity(DIMS, DIMS));
+
+        assertEquals(expected, dist.getCovariance());
+    }
+
+    /**
+     * Verifies that changing the mean of the source does not change the other instance.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void copy_whenMeanOfSourceModified_doesNotChangeOtherInstance()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = createProcessedDistribution();
+        final var result = dist.copy();
+        final var expected = result.getMean().clone();
+
+        dist.getMean()[0] += OFFSET;
+
+        assertArrayEquals(expected, result.getMean(), 0.0);
+    }
+
+    /**
+     * Verifies that changing the covariance basis of the source does not change the other instance.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void copy_whenCovarianceBasisOfSourceModified_doesNotChangeOtherInstance()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = createProcessedDistribution();
+        final var result = dist.copy();
+        final var expected = new Matrix(result.getCovarianceBasis());
+
+        dist.getCovarianceBasis().setElementAt(0, 0, dist.getCovarianceBasis().getElementAt(0, 0) + OFFSET);
+
+        assertEquals(expected, result.getCovarianceBasis());
+    }
+
+    /**
+     * Verifies that changing the variances of the source does not change the other instance.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void copy_whenVariancesOfSourceModified_doesNotChangeOtherInstance()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = createProcessedDistribution();
+        final var result = dist.copy();
+        final var expected = result.getVariances().clone();
+
+        dist.getVariances()[0] += OFFSET;
+
+        assertArrayEquals(expected, result.getVariances(), 0.0);
+    }
+
+    /**
+     * Verifies that setting the covariance of the source does not change the other instance.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void copy_whenCovarianceOfSourceSet_doesNotChangeOtherInstance()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = createProcessedDistribution();
+        final var result = dist.copy();
+        final var expected = result.getCovariance();
+
+        dist.setCovariance(Matrix.identity(DIMS, DIMS));
+
+        assertEquals(expected, result.getCovariance());
+    }
+
+    /**
+     * Verifies that copying does not write into the mean array previously held by the destination.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void copyFrom_whenDestinationHasMeanArray_doesNotModifyIt()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(createMean(), createCovariance());
+        final var previousMean = new double[DIMS];
+        final var result = new MultivariateNormalDist(DIMS);
+        result.setMean(previousMean);
+
+        result.copyFrom(dist);
+
+        assertArrayEquals(new double[DIMS], previousMean, 0.0);
+        assertNotSame(previousMean, result.getMean());
+    }
+
+    /**
+     * Verifies that the copy constructor rejects a null instance.
+     */
+    @Test
+    void constructor_whenCopiedInstanceIsNull_throwsNullPointerException() {
+        assertThrows(NullPointerException.class, () -> new MultivariateNormalDist((MultivariateNormalDist) null));
+    }
+
+    /**
+     * Verifies that copyFrom rejects a null instance.
+     */
+    @Test
+    void copyFrom_whenNull_throwsNullPointerException() {
+        final var dist = new MultivariateNormalDist(DIMS);
+
+        assertThrows(NullPointerException.class, () -> dist.copyFrom(null));
+    }
+
+    /**
+     * Verifies that copyFrom of an instance into itself has no effect.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void copyFrom_whenSameInstance_keepsState()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = createProcessedDistribution();
+        final var mean = dist.getMean();
+        final var basis = dist.getCovarianceBasis();
+        final var variances = dist.getVariances();
+
+        dist.copyFrom(dist);
+
+        assertSame(mean, dist.getMean());
+        assertSame(basis, dist.getCovarianceBasis());
+        assertSame(variances, dist.getVariances());
+    }
+
+    /**
+     * Verifies that copyTo rejects a null instance.
+     */
+    @Test
+    void copyTo_whenNull_throwsNullPointerException() {
+        final var dist = new MultivariateNormalDist(DIMS);
+
+        assertThrows(NullPointerException.class, () -> dist.copyTo(null));
+    }
+
+    /**
+     * Verifies that copyTo of an instance into itself has no effect.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void copyTo_whenSameInstance_keepsState()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = createProcessedDistribution();
+        final var mean = dist.getMean();
+        final var basis = dist.getCovarianceBasis();
+        final var variances = dist.getVariances();
+
+        dist.copyTo(dist);
+
+        assertSame(mean, dist.getMean());
+        assertSame(basis, dist.getCovarianceBasis());
+        assertSame(variances, dist.getVariances());
+    }
+
+    /**
+     * Verifies that copying from a different concrete class is rejected and leaves the destination unmodified.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void copyFrom_whenDifferentClass_throwsIllegalArgumentException()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = createProcessedDistribution();
+        final var expected = dist.copy();
+        final var other = new MultivariateNormalDist(LONG_LENGTH) {
+        };
+
+        assertThrows(IllegalArgumentException.class, () -> dist.copyFrom(other));
+
+        assertSameState(expected, dist);
+    }
+
+    /**
+     * Verifies that copying to a different concrete class is rejected and leaves the destination unmodified.
+     *
+     * @throws AlgebraException if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void copyTo_whenDifferentClass_throwsIllegalArgumentException()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = createProcessedDistribution();
+        final var result = new MultivariateNormalDist(LONG_LENGTH) {
+        };
+
+        assertThrows(IllegalArgumentException.class, () -> dist.copyTo(result));
+
+        assertArrayEquals(new double[LONG_LENGTH], result.getMean(), 0.0);
+        assertEquals(Matrix.identity(LONG_LENGTH, LONG_LENGTH), result.getCovariance());
+        assertNull(result.getCovarianceBasis());
+        assertNull(result.getVariances());
+    }
+
+    /**
+     * Verifies the estimate at the mean of a 2D distribution with positive correlation.
+     *
+     * @throws AlgebraException if a computation fails.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void jointCdf_whenPositiveCorrelation_returnsReferenceValue()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(new double[DIMS], createCorrelation(POSITIVE_CORRELATION));
+
+        final var result = dist.jointCdf(new double[DIMS], REFERENCE_SAMPLES, createSeededRandomizer());
+
+        assertEquals(POSITIVE_CORRELATION_PROBABILITY, result, LARGE_ABSOLUTE_ERROR);
+    }
+
+    /**
+     * Verifies the estimate at the mean of a 2D distribution with negative correlation.
+     *
+     * @throws AlgebraException if a computation fails.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void jointCdf_whenNegativeCorrelation_returnsReferenceValue()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(new double[DIMS], createCorrelation(NEGATIVE_CORRELATION));
+
+        final var result = dist.jointCdf(new double[DIMS], REFERENCE_SAMPLES, createSeededRandomizer());
+
+        assertEquals(NEGATIVE_CORRELATION_PROBABILITY, result, LARGE_ABSOLUTE_ERROR);
+    }
+
+    /**
+     * Verifies the estimate at the mean of a 3D correlated distribution.
+     *
+     * @throws AlgebraException if a computation fails.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void jointCdf_whenThreeDimensions_returnsReferenceValue()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(new double[THREE_DIMS], createThreeDimensionalCorrelation());
+
+        final var result = dist.jointCdf(new double[THREE_DIMS], REFERENCE_SAMPLES, createSeededRandomizer());
+
+        assertEquals(THREE_DIMENSIONS_PROBABILITY, result, LARGE_ABSOLUTE_ERROR);
+    }
+
+    /**
+     * Verifies that a non zero mean and non unit variances give the reference value at the mean.
+     *
+     * @throws AlgebraException if a computation fails.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void jointCdf_whenScaledCovarianceAtNonZeroMean_returnsReferenceValue()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var cov = createThreeDimensionalCorrelation();
+        for (var i = 0; i < cov.getRows(); i++) {
+            for (var j = 0; j < cov.getColumns(); j++) {
+                cov.setElementAt(i, j, cov.getElementAt(i, j) * (STD_DEVIATIONS[i] * STD_DEVIATIONS[j]));
+            }
+        }
+        final var dist = new MultivariateNormalDist(NON_ZERO_MEAN.clone(), cov);
+
+        final var result = dist.jointCdf(NON_ZERO_MEAN.clone(), REFERENCE_SAMPLES, createSeededRandomizer());
+
+        assertEquals(THREE_DIMENSIONS_PROBABILITY, result, LARGE_ABSOLUTE_ERROR);
+    }
+
+    /**
+     * Verifies that a diagonal covariance gives the product of the marginal probabilities.
+     *
+     * @throws AlgebraException if a computation fails.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void jointCdf_whenDiagonalCovariance_returnsProductOfMarginals()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(NON_ZERO_MEAN.clone(), Matrix.diagonal(STD_DEVIATIONS));
+        var expected = 1.0;
+        for (var i = 0; i < POINT.length; i++) {
+            expected *= NormalDist.cdf(POINT[i], NON_ZERO_MEAN[i], Math.sqrt(STD_DEVIATIONS[i]));
+        }
+
+        final var result = dist.jointCdf(POINT.clone(), FEW_SAMPLES, createSeededRandomizer());
+
+        assertEquals(expected, result, EXACT_ERROR);
+    }
+
+    /**
+     * Verifies that a one dimensional distribution gives its exact c.d.f. without drawing random values.
+     *
+     * @throws AlgebraException if a computation fails.
+     */
+    @Test
+    void jointCdf_whenOneDimension_returnsNormalCdf() throws AlgebraException {
+        final var dist = new MultivariateNormalDist(1);
+        final var randomizer = mock(UniformRandomizer.class);
+
+        final var result = dist.jointCdf(new double[]{POINT[0]}, FEW_SAMPLES, randomizer);
+
+        assertEquals(NormalDist.cdf(POINT[0], 0.0, 1.0), result, 0.0);
+        verify(randomizer, never()).nextDouble();
+    }
+
+    /**
+     * Verifies that positive infinity in the last coordinate gives the marginal probability of the others.
+     *
+     * @throws AlgebraException if a computation fails.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void jointCdf_whenLastCoordinateIsPositiveInfinity_returnsMarginalProbability()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(new double[THREE_DIMS], createThreeDimensionalCorrelation());
+        final var expected = QUADRANT_PROBABILITY + Math.asin(POSITIVE_CORRELATION) / (2.0 * Math.PI);
+
+        final var result = dist.jointCdf(new double[]{0.0, 0.0, Double.POSITIVE_INFINITY}, REFERENCE_SAMPLES,
+                createSeededRandomizer());
+
+        assertEquals(expected, result, LARGE_ABSOLUTE_ERROR);
+    }
+
+    /**
+     * Verifies that positive infinity in the first coordinate gives the marginal probability of the others.
+     *
+     * @throws AlgebraException if a computation fails.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void jointCdf_whenFirstCoordinateIsPositiveInfinity_returnsMarginalProbability()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(new double[THREE_DIMS], createThreeDimensionalCorrelation());
+        final var expected = QUADRANT_PROBABILITY + Math.asin(CORRELATION_23) / (2.0 * Math.PI);
+
+        final var result = dist.jointCdf(new double[]{Double.POSITIVE_INFINITY, 0.0, 0.0}, REFERENCE_SAMPLES,
+                createSeededRandomizer());
+
+        assertEquals(expected, result, LARGE_ABSOLUTE_ERROR);
+    }
+
+    /**
+     * Verifies that negative infinity in the last coordinate gives zero.
+     *
+     * @throws AlgebraException if a computation fails.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void jointCdf_whenLastCoordinateIsNegativeInfinity_returnsZero()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(new double[THREE_DIMS], createThreeDimensionalCorrelation());
+
+        final var result = dist.jointCdf(new double[]{0.0, 0.0, Double.NEGATIVE_INFINITY}, FEW_SAMPLES,
+                createSeededRandomizer());
+
+        assertEquals(0.0, result, 0.0);
+    }
+
+    /**
+     * Verifies that negative infinity in the first coordinate gives zero.
+     *
+     * @throws AlgebraException if a computation fails.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void jointCdf_whenFirstCoordinateIsNegativeInfinity_returnsZero()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(new double[THREE_DIMS], createThreeDimensionalCorrelation());
+
+        final var result = dist.jointCdf(new double[]{Double.NEGATIVE_INFINITY, 0.0, 0.0}, FEW_SAMPLES,
+                createSeededRandomizer());
+
+        assertEquals(0.0, result, 0.0);
+    }
+
+    /**
+     * Verifies that positive infinity in all coordinates gives one.
+     *
+     * @throws AlgebraException if a computation fails.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void jointCdf_whenAllCoordinatesArePositiveInfinity_returnsOne()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(new double[THREE_DIMS], createThreeDimensionalCorrelation());
+        final var x = new double[THREE_DIMS];
+        Arrays.fill(x, Double.POSITIVE_INFINITY);
+
+        final var result = dist.jointCdf(x, FEW_SAMPLES, createSeededRandomizer());
+
+        assertEquals(1.0, result, 0.0);
+    }
+
+    /**
+     * Verifies that a NaN coordinate gives NaN.
+     *
+     * @throws AlgebraException if a computation fails.
+     */
+    @Test
+    void jointCdf_whenCoordinateIsNaN_returnsNaN()
+            throws AlgebraException {
+        final var dist = new MultivariateNormalDist(DIMS);
+
+        final var result = dist.jointCdf(new double[]{0.0, Double.NaN}, FEW_SAMPLES, createSeededRandomizer());
+
+        assertTrue(Double.isNaN(result));
+    }
+
+    /**
+     * Verifies that the same seed gives the same result.
+     *
+     * @throws AlgebraException if a computation fails.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void jointCdf_whenSameSeed_returnsSameResult()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(new double[THREE_DIMS], createThreeDimensionalCorrelation());
+
+        final var result1 = dist.jointCdf(POINT.clone(), FEW_SAMPLES, createSeededRandomizer());
+        final var result2 = dist.jointCdf(POINT.clone(), FEW_SAMPLES, createSeededRandomizer());
+
+        assertEquals(result1, result2, 0.0);
+    }
+
+    /**
+     * Verifies that the estimate does not modify the state of the instance.
+     *
+     * @throws AlgebraException if a computation fails.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void jointCdf_whenCalled_doesNotModifyState()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var mean = createMean();
+        final var expectedMean = mean.clone();
+        final var cov = createCovariance();
+        final var dist = new MultivariateNormalDist(mean, cov);
+
+        dist.jointCdf(createMean(), FEW_SAMPLES, createSeededRandomizer());
+
+        assertSame(mean, dist.getMean());
+        assertArrayEquals(expectedMean, dist.getMean(), 0.0);
+        assertEquals(cov, dist.getCovariance());
+        assertNull(dist.getCovarianceBasis());
+        assertNull(dist.getVariances());
+    }
+
+    /**
+     * Verifies that a randomizer always returning zero gives a probability.
+     *
+     * @throws AlgebraException if a computation fails.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void jointCdf_whenRandomizerReturnsZero_returnsProbability()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(new double[THREE_DIMS], createThreeDimensionalCorrelation());
+        final var randomizer = mock(UniformRandomizer.class, withSettings().stubOnly());
+
+        final var result = dist.jointCdf(new double[THREE_DIMS], FEW_SAMPLES, randomizer);
+
+        assertTrue(result >= 0.0 && result <= 1.0, "not a probability: " + result);
+    }
+
+    /**
+     * Verifies that the overload using default values is close to the reference value.
+     *
+     * @throws AlgebraException if a computation fails.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void jointCdf_whenDefaultSamplesAndRandomizer_returnsReferenceValue()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(new double[DIMS], createCorrelation(POSITIVE_CORRELATION));
+
+        final var result = dist.jointCdf(new double[DIMS]);
+
+        assertEquals(POSITIVE_CORRELATION_PROBABILITY, result, UNSEEDED_ERROR);
+    }
+
+    /**
+     * Verifies that the overload using default values is close to the reference value.
+     *
+     * @throws AlgebraException if a computation fails.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void jointCdf_whenDefaultRandomizer_returnsReferenceValue()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(new double[DIMS], createCorrelation(POSITIVE_CORRELATION));
+
+        final var result = dist.jointCdf(new double[DIMS],
+                MultivariateNormalDist.DEFAULT_JOINT_CDF_SAMPLES);
+
+        assertEquals(POSITIVE_CORRELATION_PROBABILITY, result, UNSEEDED_ERROR);
+    }
+
+    /**
+     * Verifies that a point of wrong length is rejected.
+     */
+    @Test
+    void jointCdf_whenWrongPointLength_throwsIllegalArgumentException() {
+        final var dist = new MultivariateNormalDist(DIMS);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> dist.jointCdf(new double[LONG_LENGTH], FEW_SAMPLES, createSeededRandomizer()));
+    }
+
+    /**
+     * Verifies that zero samples is rejected.
+     */
+    @Test
+    void jointCdf_whenZeroSamples_throwsIllegalArgumentException() {
+        final var dist = new MultivariateNormalDist(DIMS);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> dist.jointCdf(new double[DIMS], 0, createSeededRandomizer()));
+    }
+
+    /**
+     * Verifies that a negative number of samples is rejected.
+     */
+    @Test
+    void jointCdf_whenNegativeSamples_throwsIllegalArgumentException() {
+        final var dist = new MultivariateNormalDist(DIMS);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> dist.jointCdf(new double[DIMS], NEGATIVE_SAMPLES, createSeededRandomizer()));
+    }
+
+    /**
+     * Verifies that a null randomizer is rejected.
+     */
+    @Test
+    void jointCdf_whenNullRandomizer_throwsNullPointerException() {
+        final var dist = new MultivariateNormalDist(DIMS);
+
+        assertThrows(NullPointerException.class,
+                () -> dist.jointCdf(new double[DIMS], FEW_SAMPLES, null));
+    }
+
+    /**
+     * Verifies that an instance that is not ready is rejected.
+     */
+    @Test
+    void jointCdf_whenNotReady_throwsNotReadyException() {
+        final var dist = new MultivariateNormalDist(DIMS);
+        dist.setMean(new double[LONG_LENGTH]);
+
+        assertThrows(NotReadyException.class, () -> dist.jointCdf(new double[LONG_LENGTH]));
+    }
+
+    /**
+     * Verifies that a singular covariance set without validation is rejected.
+     *
+     * @throws AlgebraException if a computation fails.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void jointCdf_whenSingularCovariance_throwsDecomposerException()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(new double[DIMS], createCorrelation(1.0), false);
+
+        assertThrows(DecomposerException.class, () -> dist.jointCdf(new double[DIMS]));
+    }
+
+    /**
      * Asserts that a distribution is the result of propagating the provided mean and covariance through the
      * provided evaluator.
      *
@@ -1283,5 +2261,72 @@ class MultivariateNormalDistTest {
         final var cov = createCovariance();
         cov.multiplyByScalar(SMALL_COVARIANCE_FACTOR);
         return cov;
+    }
+
+    /**
+     * Creates a random distribution whose covariance has been processed.
+     *
+     * @return a new distribution.
+     * @throws AlgebraException                 if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    private static MultivariateNormalDist createProcessedDistribution()
+            throws AlgebraException, InvalidCovarianceMatrixException {
+        final var dist = new MultivariateNormalDist(createMean(), createCovariance());
+        dist.processCovariance();
+        return dist;
+    }
+
+    /**
+     * Checks that two distributions have equal mean, covariance, basis and variances.
+     *
+     * @param expected expected distribution.
+     * @param actual   distribution to check.
+     */
+    private static void assertSameState(final MultivariateNormalDist expected, final MultivariateNormalDist actual) {
+        assertArrayEquals(expected.getMean(), actual.getMean(), 0.0);
+        assertEquals(expected.getCovariance(), actual.getCovariance());
+        assertEquals(expected.getCovarianceBasis(), actual.getCovarianceBasis());
+        assertArrayEquals(expected.getVariances(), actual.getVariances(), 0.0);
+    }
+
+    /**
+     * Creates a randomizer with a fixed seed.
+     *
+     * @return a new randomizer.
+     */
+    private static UniformRandomizer createSeededRandomizer() {
+        return new UniformRandomizer(new Random(SEED));
+    }
+
+    /**
+     * Creates a 2x2 correlation matrix.
+     *
+     * @param rho correlation between both variables.
+     * @return a new matrix.
+     * @throws WrongSizeException if the matrix cannot be created.
+     */
+    private static Matrix createCorrelation(final double rho) throws WrongSizeException {
+        final var result = Matrix.identity(DIMS, DIMS);
+        result.setElementAt(0, 1, rho);
+        result.setElementAt(1, 0, rho);
+        return result;
+    }
+
+    /**
+     * Creates the correlation matrix of the three dimensional reference case.
+     *
+     * @return a new matrix.
+     * @throws WrongSizeException if the matrix cannot be created.
+     */
+    private static Matrix createThreeDimensionalCorrelation() throws WrongSizeException {
+        final var result = Matrix.identity(THREE_DIMS, THREE_DIMS);
+        result.setElementAt(0, 1, POSITIVE_CORRELATION);
+        result.setElementAt(1, 0, POSITIVE_CORRELATION);
+        result.setElementAt(0, 2, CORRELATION_13);
+        result.setElementAt(2, 0, CORRELATION_13);
+        result.setElementAt(1, 2, CORRELATION_23);
+        result.setElementAt(2, 1, CORRELATION_23);
+        return result;
     }
 }

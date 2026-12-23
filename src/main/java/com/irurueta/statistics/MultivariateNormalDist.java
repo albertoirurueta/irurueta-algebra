@@ -16,13 +16,27 @@
 package com.irurueta.statistics;
 
 import com.irurueta.algebra.*;
+import java.io.Serializable;
 import java.util.Arrays;
+import java.util.Objects;
 
 /**
  * Contains methods to work with multivariate normal (i.e. Gaussian)
  * distributions.
+ * <p>
+ * Instances are serializable and can be deep copied following the contract of {@link Copyable}.
  */
-public class MultivariateNormalDist {
+public class MultivariateNormalDist implements Serializable, Copyable<MultivariateNormalDist> {
+
+    /**
+     * Default number of samples used to estimate the joint cumulative distribution function.
+     */
+    public static final int DEFAULT_JOINT_CDF_SAMPLES = 100_000;
+
+    /**
+     * Serialization version.
+     */
+    private static final long serialVersionUID = 1L;
 
     /**
      * Error message: number of dimensions must be greater than zero.
@@ -50,9 +64,40 @@ public class MultivariateNormalDist {
     private static final String MEAN_NOT_DEFINED = "mean not defined";
 
     /**
+     * Error message: source and destination of a copy must be of the same class.
+     */
+    private static final String DIFFERENT_CLASS = "source and destination must be of the same class";
+
+    /**
      * Exponent factor of the multivariate Gaussian density.
      */
     private static final double MINUS_HALF = -0.5;
+
+    /**
+     * Error message: number of samples must be greater than zero.
+     */
+    private static final String SAMPLES_MUST_BE_POSITIVE = "number of samples must be greater than zero";
+
+    /**
+     * Error message: a randomizer must be provided.
+     */
+    private static final String RANDOMIZER_REQUIRED = "randomizer must be provided";
+
+    /**
+     * Error message: covariance must be symmetric positive definite.
+     */
+    private static final String COVARIANCE_MUST_BE_SPD =
+            "covariance matrix must be symmetric positive definite (non singular)";
+
+    /**
+     * Mean of the standard normal distribution.
+     */
+    private static final double STANDARD_MEAN = 0.0;
+
+    /**
+     * Standard deviation of the standard normal distribution.
+     */
+    private static final double STANDARD_DEVIATION = 1.0;
 
     /**
      * Mean value of Gaussian distribution.
@@ -152,6 +197,18 @@ public class MultivariateNormalDist {
     }
 
     /**
+     * Copy constructor.
+     * Creates a deep copy of provided instance, including its cached covariance basis and variances. Nothing is
+     * validated or recomputed.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException if {@code other} is {@code null}.
+     */
+    public MultivariateNormalDist(final MultivariateNormalDist other) {
+        copyState(other);
+    }
+
+    /**
      * Gets array containing mean of this multivariate Gaussian distribution.
      *
      * @return mean of multivariate Gaussian distribution.
@@ -229,8 +286,7 @@ public class MultivariateNormalDist {
                 final var decomposer = new CholeskyDecomposer(covariance);
                 decomposer.decompose();
                 if (!decomposer.isSPD()) {
-                    throw new InvalidCovarianceMatrixException(
-                            "covariance matrix must be symmetric positive definite (non singular)");
+                    throw new InvalidCovarianceMatrixException(COVARIANCE_MUST_BE_SPD);
                 }
             }
 
@@ -385,6 +441,7 @@ public class MultivariateNormalDist {
      * of the basis of independent variances obtained from covariance matrix.
      * Because the c.d.f is a probability, it always returns values between 0.0
      * and 1.0.
+     * Use {@link #jointCdf(double[])} to estimate the joint probability along the original axes.
      * NOTE: this method will resize provided basis instance if needed.
      *
      * @param x     point where c.d.f. is evaluated.
@@ -440,6 +497,7 @@ public class MultivariateNormalDist {
      * of the basis of independent variances obtained from covariance matrix.
      * Because the c.d.f is a probability, it always returns values between 0.0
      * and 1.0.
+     * Use {@link #jointCdf(double[])} to estimate the joint probability along the original axes.
      *
      * @param x point where c.d.f. is evaluated.
      * @return evaluation of c.d.f.
@@ -452,6 +510,90 @@ public class MultivariateNormalDist {
      */
     public double cdf(final double[] x) throws NotReadyException, DecomposerException {
         return cdf(x, null);
+    }
+
+    /**
+     * Estimates the joint cumulative probability P(X1 &lt;= x1, ..., Xd &lt;= xd) of this distribution using
+     * {@link #DEFAULT_JOINT_CDF_SAMPLES} samples and a new randomizer.
+     *
+     * @param x point where the joint cumulative probability is estimated.
+     * @return estimated joint cumulative probability.
+     * @throws NotReadyException        if this instance is not ready (mean and covariance have not been provided or
+     *                                  are not valid).
+     * @throws IllegalArgumentException if length of provided point is not equal to length of current mean.
+     * @throws DecomposerException      if covariance is not symmetric positive definite.
+     * @see #jointCdf(double[], int, UniformRandomizer)
+     */
+    public double jointCdf(final double[] x) throws NotReadyException, DecomposerException {
+        return jointCdf(x, DEFAULT_JOINT_CDF_SAMPLES);
+    }
+
+    /**
+     * Estimates the joint cumulative probability P(X1 &lt;= x1, ..., Xd &lt;= xd) of this distribution using the
+     * provided number of samples and a new randomizer.
+     *
+     * @param x       point where the joint cumulative probability is estimated.
+     * @param samples number of Monte Carlo samples. Must be greater than zero.
+     * @return estimated joint cumulative probability.
+     * @throws NotReadyException        if this instance is not ready (mean and covariance have not been provided or
+     *                                  are not valid).
+     * @throws IllegalArgumentException if length of provided point is not equal to length of current mean, or if the
+     *                                  number of samples is zero or less.
+     * @throws DecomposerException      if covariance is not symmetric positive definite.
+     * @see #jointCdf(double[], int, UniformRandomizer)
+     */
+    public double jointCdf(final double[] x, final int samples) throws NotReadyException, DecomposerException {
+        return jointCdf(x, samples, new UniformRandomizer());
+    }
+
+    /**
+     * Estimates the joint cumulative probability P(X1 &lt;= x1, ..., Xd &lt;= xd) of this distribution, this is, the
+     * probability of each variable being less than or equal to its coordinate, along the original axes. This differs
+     * from {@link #cdf(double[])}, which is a product of one dimensional probabilities along the basis of
+     * independent variances of the covariance matrix.
+     * <p>
+     * The value is a Monte Carlo estimate obtained with the separation of variables of Genz over the Cholesky factor
+     * of the covariance. Its error decreases as 1 / sqrt(samples). Results are reproducible when a randomizer built
+     * with a seeded {@link java.util.Random} is provided. The result is exact for one dimensional distributions.
+     * <p>
+     * Infinite coordinates are accepted: positive infinity marginalizes that variable and negative infinity gives
+     * zero. If any coordinate is NaN, the result is NaN.
+     * <p>
+     * The state of this instance is not modified.
+     * <p>
+     * Reference: A. Genz (1992), "Numerical Computation of Multivariate Normal Probabilities", Journal of
+     * Computational and Graphical Statistics 1(2), pp. 141-149.
+     *
+     * @param x          point where the joint cumulative probability is estimated.
+     * @param samples    number of Monte Carlo samples. Must be greater than zero.
+     * @param randomizer generator of uniform random values.
+     * @return estimated joint cumulative probability, between 0.0 and 1.0.
+     * @throws NotReadyException        if this instance is not ready (mean and covariance have not been provided or
+     *                                  are not valid).
+     * @throws IllegalArgumentException if length of provided point is not equal to length of current mean, or if the
+     *                                  number of samples is zero or less.
+     * @throws NullPointerException     if randomizer is {@code null}.
+     * @throws DecomposerException      if covariance is not symmetric positive definite.
+     */
+    public double jointCdf(final double[] x, final int samples, final UniformRandomizer randomizer)
+            throws NotReadyException, DecomposerException {
+        if (!isReady()) {
+            throw new NotReadyException();
+        }
+        if (x.length != mu.length) {
+            throw new IllegalArgumentException(POINT_LENGTH_MUST_MATCH_MEAN);
+        }
+        if (samples <= 0) {
+            throw new IllegalArgumentException(SAMPLES_MUST_BE_POSITIVE);
+        }
+        Objects.requireNonNull(randomizer, RANDOMIZER_REQUIRED);
+
+        final var l = choleskyFactor();
+        if (Arrays.stream(x).anyMatch(Double::isNaN)) {
+            return Double.NaN;
+        }
+
+        return genzEstimate(ArrayUtils.subtractAndReturnNew(x, mu), l, samples, randomizer);
     }
 
     /**
@@ -975,6 +1117,140 @@ public class MultivariateNormalDist {
         final var result = new MultivariateNormalDist();
         propagateThisDistribution(evaluator, result);
         return result;
+    }
+
+    /**
+     * Creates a deep copy of this instance. Subclasses must override this method to return an instance of their own
+     * class.
+     *
+     * @return a new instance with the same mean, covariance, covariance basis and variances.
+     */
+    @Override
+    public MultivariateNormalDist copy() {
+        return new MultivariateNormalDist(this);
+    }
+
+    /**
+     * Replaces the state of this instance with a deep copy of the state of provided instance. Subclasses adding state
+     * must override this method and call it before copying the new state.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException     if {@code other} is {@code null}.
+     * @throws IllegalArgumentException if {@code other} is not of the same concrete class as this instance (this
+     *                                  instance is left unmodified).
+     */
+    @Override
+    public void copyFrom(final MultivariateNormalDist other) {
+        if (getClass() != other.getClass()) {
+            throw new IllegalArgumentException(DIFFERENT_CLASS);
+        }
+        if (this != other) {
+            copyState(other);
+        }
+    }
+
+    /**
+     * Copies the state of this instance into provided instance. It is equivalent to {@code result.copyFrom(this)}.
+     *
+     * @param result instance where the copy is stored.
+     * @throws NullPointerException     if {@code result} is {@code null}.
+     * @throws IllegalArgumentException if {@code result} is not of the same concrete class as this instance
+     *                                  ({@code result} is left unmodified).
+     */
+    @Override
+    public void copyTo(final MultivariateNormalDist result) {
+        result.copyFrom(this);
+    }
+
+    /**
+     * Replaces the state of this instance with a deep copy of the state of provided instance.
+     *
+     * @param other instance to copy from.
+     * @throws NullPointerException if {@code other} is {@code null}.
+     */
+    private void copyState(final MultivariateNormalDist other) {
+        mu = other.mu != null ? other.mu.clone() : null;
+        cov = other.cov != null ? new Matrix(other.cov) : null;
+        covBasis = other.covBasis != null ? new Matrix(other.covBasis) : null;
+        variances = other.variances != null ? other.variances.clone() : null;
+    }
+
+    /**
+     * Computes the lower triangular Cholesky factor of current covariance.
+     *
+     * @return a new matrix containing the factor.
+     * @throws DecomposerException if covariance is not symmetric positive definite.
+     */
+    private Matrix choleskyFactor() throws DecomposerException {
+        try {
+            final var decomposer = new CholeskyDecomposer(cov);
+            decomposer.decompose();
+            if (!decomposer.isSPD()) {
+                throw new DecomposerException(COVARIANCE_MUST_BE_SPD);
+            }
+            return decomposer.getL();
+        } catch (final DecomposerException e) {
+            throw e;
+        } catch (final AlgebraException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Estimates a joint cumulative probability using the separation of variables of Genz.
+     *
+     * @param b          upper integration limits relative to the mean.
+     * @param l          lower triangular Cholesky factor of the covariance.
+     * @param samples    number of Monte Carlo samples.
+     * @param randomizer generator of uniform random values.
+     * @return estimated probability.
+     */
+    private static double genzEstimate(
+            final double[] b, final Matrix l, final int samples, final UniformRandomizer randomizer) {
+        // probability of the first variable is the same for every sample
+        final var first = NormalDist.cdf(b[0] / l.getElementAt(0, 0), STANDARD_MEAN, STANDARD_DEVIATION);
+        if (b.length == 1 || first == 0.0) {
+            return first;
+        }
+
+        final var y = new double[b.length - 1];
+        var sum = 0.0;
+        for (var i = 0; i < samples; i++) {
+            sum += genzSample(b, l, first, y, randomizer);
+        }
+
+        return first * (sum / samples);
+    }
+
+    /**
+     * Evaluates one sample of the separation of variables of Genz.
+     *
+     * @param b          upper integration limits relative to the mean.
+     * @param l          lower triangular Cholesky factor of the covariance.
+     * @param first      probability of the first variable.
+     * @param y          work array where drawn standard normal values are stored.
+     * @param randomizer generator of uniform random values.
+     * @return product of the conditional probabilities of all variables but the first one.
+     */
+    private static double genzSample(
+            final double[] b, final Matrix l, final double first, final double[] y,
+            final UniformRandomizer randomizer) {
+        var product = 1.0;
+        var e = first;
+        for (var i = 1; i < b.length && product > 0.0; i++) {
+            // inverse c.d.f. does not accept zero
+            final var p = Math.max(randomizer.nextDouble() * e, Double.MIN_NORMAL);
+            y[i - 1] = NormalDist.invcdf(p, STANDARD_MEAN, STANDARD_DEVIATION);
+
+            var conditionalMean = 0.0;
+            for (var j = 0; j < i; j++) {
+                conditionalMean += l.getElementAt(i, j) * y[j];
+            }
+
+            e = NormalDist.cdf((b[i] - conditionalMean) / l.getElementAt(i, i), STANDARD_MEAN, STANDARD_DEVIATION);
+            product *= e;
+        }
+        return product;
     }
 
     /**

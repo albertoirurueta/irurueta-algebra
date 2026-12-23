@@ -7,6 +7,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `MultivariateNormalDist` is now `Serializable` and `Copyable` (`copy`, `copyFrom`, `copyTo` and a copy
+  constructor).
+- `MultivariateNormalDist.jointCdf`, a Monte Carlo estimate of the joint cumulative probability, with a configurable
+  number of samples and randomizer.
+
 ### Changed
 
 - Updated the `irurueta-statistics` dependency to 1.5.0-SNAPSHOT.

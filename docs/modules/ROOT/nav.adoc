@@ -15,5 +15,6 @@
 ** xref:frobenius-norm.adoc[Frobenius norm]
 ** xref:one-norm.adoc[One norm]
 ** xref:infinity-norm.adoc[Infinity norm]
+* xref:multivariate-normal-distribution.adoc[Multivariate normal distribution]
 * xref:robust-predicates.adoc[Robust predicates]
 * xref:reference.adoc[Reference]
