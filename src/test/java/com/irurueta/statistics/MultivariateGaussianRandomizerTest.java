@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
 import java.util.Random;
+import java.util.concurrent.ThreadLocalRandom;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -276,32 +277,36 @@ class MultivariateGaussianRandomizerTest {
     }
 
     /**
-     * Verifies that a mean whose length differs from the covariance size is rejected.
+     * Verifies that a mean whose length differs from the covariance size is rejected and the current state is kept.
      *
      * @throws WrongSizeException if a matrix cannot be created.
      */
     @Test
-    void setMeanAndCovariance_whenSizesDiffer_throwsWrongSizeException() throws WrongSizeException {
+    void setMeanAndCovariance_whenSizesDiffer_throwsWrongSizeExceptionAndKeepsState() throws WrongSizeException {
         final var randomizer = new MultivariateGaussianRandomizer();
         final var cov = createCovariance();
         final var mean = new double[WRONG_LENGTH];
 
         assertThrows(WrongSizeException.class, () -> randomizer.setMeanAndCovariance(mean, cov));
+        assertArrayEquals(new double[1], randomizer.getMean(), 0.0);
+        assertEquals(Matrix.identity(1, 1), randomizer.getCovariance());
     }
 
     /**
-     * Verifies that a covariance that is not positive definite is rejected.
+     * Verifies that a covariance that is not positive definite is rejected and the current state is kept.
      *
      * @throws WrongSizeException if a matrix cannot be created.
      */
     @Test
-    void setMeanAndCovariance_whenInvalidCovariance_throwsInvalidCovarianceMatrixException()
+    void setMeanAndCovariance_whenInvalidCovariance_throwsExceptionAndKeepsState()
             throws WrongSizeException {
         final var randomizer = new MultivariateGaussianRandomizer();
         final var mean = createMean();
         final var cov = new Matrix(DIMS, DIMS);
 
         assertThrows(InvalidCovarianceMatrixException.class, () -> randomizer.setMeanAndCovariance(mean, cov));
+        assertArrayEquals(new double[1], randomizer.getMean(), 0.0);
+        assertEquals(Matrix.identity(1, 1), randomizer.getCovariance());
     }
 
     /**
@@ -489,6 +494,50 @@ class MultivariateGaussianRandomizerTest {
     }
 
     /**
+     * Verifies that the constructor with a null random instance and dimensions throws.
+     */
+    @Test
+    void constructor_whenNullRandomAndDimensions_throwsNullPointerException() {
+        assertThrows(NullPointerException.class, () -> new MultivariateGaussianRandomizer(null, DIMS));
+    }
+
+    /**
+     * Verifies that the constructor with a null random instance and a distribution throws.
+     */
+    @Test
+    void constructor_whenNullRandomAndDistribution_throwsNullPointerException() {
+        final var distribution = new MultivariateNormalDist(DIMS);
+
+        assertThrows(NullPointerException.class, () -> new MultivariateGaussianRandomizer(null, distribution));
+    }
+
+    /**
+     * Verifies that the constructor with a distribution throws when its covariance is not positive definite.
+     *
+     * @throws WrongSizeException               if a matrix cannot be created.
+     * @throws InvalidCovarianceMatrixException if the covariance is not valid.
+     */
+    @Test
+    void constructor_whenDistributionWithInvalidCovariance_throwsInvalidCovarianceMatrixException()
+            throws WrongSizeException, InvalidCovarianceMatrixException {
+        final var distribution = new MultivariateNormalDist(new double[DIMS], new Matrix(DIMS, DIMS), false);
+
+        assertThrows(InvalidCovarianceMatrixException.class,
+                () -> new MultivariateGaussianRandomizer(distribution));
+    }
+
+    /**
+     * Verifies that the constructor with a distribution throws when its mean and covariance have different sizes.
+     */
+    @Test
+    void constructor_whenDistributionSizesDiffer_throwsWrongSizeException() {
+        final var distribution = new MultivariateNormalDist(DIMS);
+        distribution.setMean(new double[WRONG_LENGTH]);
+
+        assertThrows(WrongSizeException.class, () -> new MultivariateGaussianRandomizer(distribution));
+    }
+
+    /**
      * Verifies that the internal random instance can be replaced.
      */
     @Test
@@ -528,6 +577,16 @@ class MultivariateGaussianRandomizerTest {
         final var values2 = randomizer.nextSamples(FEW_SAMPLES);
 
         assertEquals(values1, values2);
+    }
+
+    /**
+     * Verifies that setting a seed fails when the internal random instance does not support it.
+     */
+    @Test
+    void setSeed_whenNotSupportedByInternalRandom_throwsUnsupportedOperationException() {
+        final var randomizer = new MultivariateGaussianRandomizer(ThreadLocalRandom.current());
+
+        assertThrows(UnsupportedOperationException.class, () -> randomizer.setSeed(SEED));
     }
 
     /**
@@ -620,16 +679,18 @@ class MultivariateGaussianRandomizerTest {
     }
 
     /**
-     * Verifies that a covariance with other number of dimensions is rejected.
+     * Verifies that a covariance with other number of dimensions is rejected and the current state is kept.
      *
      * @throws WrongSizeException if a matrix cannot be created.
      */
     @Test
-    void setCovariance_whenWrongSize_throwsWrongSizeException() throws WrongSizeException {
+    void setCovariance_whenWrongSize_throwsWrongSizeExceptionAndKeepsState() throws WrongSizeException {
         final var randomizer = new MultivariateGaussianRandomizer(DIMS);
         final var covariance = createCorrelatedCovariance();
 
         assertThrows(WrongSizeException.class, () -> randomizer.setCovariance(covariance));
+        assertArrayEquals(new double[DIMS], randomizer.getMean(), 0.0);
+        assertEquals(Matrix.identity(DIMS, DIMS), randomizer.getCovariance());
     }
 
     /**
@@ -708,15 +769,18 @@ class MultivariateGaussianRandomizerTest {
     }
 
     /**
-     * Verifies that modifying the provided mean and covariance does not modify the randomizer.
+     * Verifies that modifying the provided mean and covariance does not modify the randomizer nor the generated
+     * values.
      *
      * @throws WrongSizeException               if a matrix cannot be created.
      * @throws InvalidCovarianceMatrixException if the covariance is not valid.
      */
     @Test
-    void setMeanAndCovariance_whenProvidedValuesAreModified_keepsMeanAndCovariance()
+    void setMeanAndCovariance_whenProvidedValuesAreModified_keepsStateAndValues()
             throws WrongSizeException, InvalidCovarianceMatrixException {
-        final var randomizer = new MultivariateGaussianRandomizer();
+        final var expected = new MultivariateGaussianRandomizer(
+                new Random(SEED), CORRELATED_MEAN, createCorrelatedCovariance());
+        final var randomizer = new MultivariateGaussianRandomizer(new Random(SEED));
         final var mean = CORRELATED_MEAN.clone();
         final var covariance = createCorrelatedCovariance();
         randomizer.setMeanAndCovariance(mean, covariance);
@@ -726,6 +790,7 @@ class MultivariateGaussianRandomizerTest {
 
         assertArrayEquals(CORRELATED_MEAN, randomizer.getMean(), 0.0);
         assertEquals(createCorrelatedCovariance(), randomizer.getCovariance());
+        assertArrayEquals(expected.next(), randomizer.next(), 0.0);
     }
 
     /**
@@ -786,6 +851,16 @@ class MultivariateGaussianRandomizerTest {
     }
 
     /**
+     * Verifies that a null result distribution is rejected.
+     */
+    @Test
+    void getDistribution_whenNullResult_throwsNullPointerException() {
+        final var randomizer = new MultivariateGaussianRandomizer();
+
+        assertThrows(NullPointerException.class, () -> randomizer.getDistribution(null));
+    }
+
+    /**
      * Verifies that a distribution replaces mean, covariance and number of dimensions.
      *
      * @throws WrongSizeException               if a matrix cannot be created.
@@ -822,15 +897,21 @@ class MultivariateGaussianRandomizerTest {
     }
 
     /**
-     * Verifies that a distribution whose mean and covariance have different sizes is rejected.
+     * Verifies that a distribution whose mean and covariance have different sizes is rejected and the current
+     * state is kept.
+     *
+     * @throws WrongSizeException if a matrix cannot be created.
      */
     @Test
-    void setDistribution_whenMeanAndCovarianceSizesDiffer_throwsWrongSizeException() {
+    void setDistribution_whenMeanAndCovarianceSizesDiffer_throwsWrongSizeExceptionAndKeepsState()
+            throws WrongSizeException {
         final var randomizer = new MultivariateGaussianRandomizer();
         final var distribution = new MultivariateNormalDist(DIMS);
         distribution.setMean(new double[WRONG_LENGTH]);
 
         assertThrows(WrongSizeException.class, () -> randomizer.setDistribution(distribution));
+        assertArrayEquals(new double[1], randomizer.getMean(), 0.0);
+        assertEquals(Matrix.identity(1, 1), randomizer.getCovariance());
     }
 
     /**

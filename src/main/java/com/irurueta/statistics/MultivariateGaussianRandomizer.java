@@ -225,6 +225,9 @@ public class MultivariateGaussianRandomizer {
      * is a {@link java.security.SecureRandom}).
      *
      * @param seed value to be used as seed.
+     * @throws UnsupportedOperationException if the internal random instance does not
+     *                                       support setting a seed, such as
+     *                                       {@link java.util.concurrent.ThreadLocalRandom}.
      */
     public void setSeed(final long seed) {
         gaussianRandomizer.setSeed(seed);
@@ -483,7 +486,7 @@ public class MultivariateGaussianRandomizer {
             }
             return decomposer.getL();
         } catch (final AlgebraException e) {
-            throw new InvalidCovarianceMatrixException("covariance matrix must be square", e);
+            throw new IllegalStateException(e);
         }
     }
 }
