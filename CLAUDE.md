@@ -28,6 +28,7 @@ Notes:
 - The `extras` Maven profile (active by default) attaches sources and Javadoc jars; disable it with `-P '!extras'` for plain builds (as CI does).
 - The `sign` profile (GPG signing) and deploy to Maven Central require credentials and are only relevant to release CI, not local development.
 - A `validate`-phase build step (via `groovy-maven-plugin`) regenerates `src/main/resources/com/irurueta/algebra/build-info.properties` (backing `BuildInfo.java`) on every Maven invocation — this is expected, not a stray diff to "fix", though it can be a spurious uncommitted change worth checking before committing.
+- `maven-enforcer-plugin` (`requireReleaseDeps`, `onlyWhenRelease`) fails the build when the project version is a release and any dependency is a SNAPSHOT; development (`-SNAPSHOT`) builds are not affected.
 
 ## Architecture
 
