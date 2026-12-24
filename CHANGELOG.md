@@ -13,9 +13,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   constructor).
 - `MultivariateNormalDist.jointCdf`, a Monte Carlo estimate of the joint cumulative probability, with a configurable
   number of samples and randomizer.
+- `MultivariateGaussianRandomizer`: constructors from a number of dimensions or a `MultivariateNormalDist`,
+  `getInternalRandom`, `setInternalRandom`, `setSeed`, `getDimensions`, `setMean`, `setCovariance`,
+  `getDistribution`, `setDistribution`, and `nextSamples` to generate several samples at once.
 
 ### Changed
 
+- `MultivariateGaussianRandomizer` copies the mean and covariance it receives, and `getMean` and `getCovariance`
+  return copies.
 - Updated the `irurueta-statistics` dependency to 1.5.0-SNAPSHOT.
 
 ### Removed
@@ -25,6 +30,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- `MultivariateGaussianRandomizer` samples are no longer altered by modifying the mean or covariance outside of the
+  randomizer, and infinite covariances are now rejected with `InvalidCovarianceMatrixException`.
 - `ArrayUtils.angle` no longer returns `NaN` for opposite arrays when rounding errors make their cosine smaller than
   -1.
 - `SingularValueDecomposer.getRange` and `getNullspace` variants storing the result in a provided matrix now throw
