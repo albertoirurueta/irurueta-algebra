@@ -22,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `MultivariateGaussianRandomizer` copies the mean and covariance it receives, and `getMean` and `getCovariance`
   return copies.
 - Updated the `irurueta-statistics` dependency to 1.5.0-SNAPSHOT.
+- The build of a release version now fails if it depends on SNAPSHOT versions (`maven-enforcer-plugin`).
 
 ### Removed
 
