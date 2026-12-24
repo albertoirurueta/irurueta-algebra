@@ -1,0 +1,371 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ToeplitzSolver.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-algebra</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.algebra</a> &gt; <span class="el_source">ToeplitzSolver.java</span></div><h1>ToeplitzSolver.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2026 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.irurueta.algebra;
+
+/**
+ * Solves linear systems of equations A * x = y where A is a square Toeplitz matrix, that is, a matrix having constant
+ * values along each of its diagonals, so that each element only depends on the difference between its row and column:
+ * {@code A[i][j] = R[i - j]}.
+ * &lt;p&gt;
+ * Systems are solved using the Levinson recursion, which solves systems of increasing size 1, 2, ..., N. At each size,
+ * the solution and two auxiliary vectors are obtained from the ones of the previous size. The auxiliary vectors are the
+ * solutions of the systems whose right-hand sides are the next column and the next row of the Toeplitz matrix.
+ * &lt;p&gt;
+ * Cost: solving a system of N equations requires {@code O(N^2)} time and {@code O(N)} additional memory, whereas
+ * {@link Utils#solve(Matrix, double[], double[])} requires {@code O(N^3)} time and {@code O(N^2)} memory for the
+ * expanded matrix.
+ * &lt;p&gt;
+ * Storage order: matrices are never expanded, only their distinct values are provided:
+ * &lt;ul&gt;
+ *     &lt;li&gt;For general matrices, {@code 2 * N - 1} values are needed, from the top-right corner of A to its bottom-left
+ *     corner, so that {@code r[N - 1 + i - j] = A[i][j]}. This is, the first row of A reversed, followed by its first
+ *     column without the repeated top-left element.&lt;/li&gt;
+ *     &lt;li&gt;For symmetric matrices, only the N values of the first column (or row) of A are needed, so that
+ *     {@code r[|i - j|] = A[i][j]}.&lt;/li&gt;
+ * &lt;/ul&gt;
+ * &lt;p&gt;
+ * Aliasing: the array where the solution is stored can be the same one containing the right-hand side, which is then
+ * overwritten. However, it cannot be the array containing the values of the matrix, otherwise the result is
+ * unspecified. All other input arrays are not modified. When the right-hand side array is used to store the solution,
+ * its values are lost if a {@link SingularMatrixException} is thrown, so a different array must be provided if the
+ * system is going to be solved by other means in that case.
+ * &lt;p&gt;
+ * Limitations: since pivoting would destroy the Toeplitz structure, all the leading principal minors of A (the
+ * determinants of its top-left submatrices) must be non-zero, even if A is not singular. Positive definite matrices,
+ * such as the autocorrelation matrices found in Wiener filters, and strictly diagonally dominant matrices always
+ * fulfill this requirement. Matrices that do not fulfill it but are not singular can be solved using
+ * {@link Utils#solve(Matrix, double[], double[])}.
+ * &lt;p&gt;
+ * Numerical stability: the recursion is accurate for well-conditioned positive definite or strictly diagonally dominant
+ * matrices. For other matrices accuracy can be poor if any leading principal minor is close to zero, even if A itself
+ * is well-conditioned. Leading principal minors are considered to be zero when they cannot be told apart from rounding
+ * errors, and then a {@link SingularMatrixException} is thrown instead of returning a meaningless solution.
+ * &lt;p&gt;
+ * Values that are {@code NaN} or infinite are not detected, and propagate to the solution.
+ * &lt;p&gt;
+ * Thread safety: methods are stateless, but the array where the solution is stored must not be shared among threads.
+ */
+public final class ToeplitzSolver {
+
+    /**
+     * Tolerance per accumulated term used to determine whether a denominator of the recursion is zero, relative to
+     * the magnitude of the terms being accumulated. It is a few times larger than the rounding error of a term.
+     */
+<span class="fc" id="L67">    private static final double RELATIVE_TOLERANCE = 16.0 * Math.ulp(1.0);</span>
+
+    /**
+     * Error message used when there are no equations to be solved.
+     */
+    private static final String EMPTY_SYSTEM = &quot;right-hand side must contain at least 1 value&quot;;
+
+    /**
+     * Error message used when the number of values of a general Toeplitz matrix is not valid.
+     */
+    private static final String INVALID_GENERAL_LENGTH =
+            &quot;a general Toeplitz matrix must contain 2 * N - 1 values, where N is the right-hand side length&quot;;
+
+    /**
+     * Error message used when the number of values of a symmetric Toeplitz matrix is not valid.
+     */
+    private static final String INVALID_SYMMETRIC_LENGTH =
+            &quot;a symmetric Toeplitz matrix must contain as many values as the right-hand side&quot;;
+
+    /**
+     * Error message used when the length of the solution is not valid.
+     */
+    private static final String INVALID_SOLUTION_LENGTH = &quot;solution and right-hand side must have the same length&quot;;
+
+    /**
+     * Error message used when a leading principal minor is zero.
+     */
+    private static final String ZERO_LEADING_MINOR =
+            &quot;a leading principal minor is zero or almost zero. Levinson recursion cannot be used, although matrix is &quot;
+                    + &quot;not necessarily singular&quot;;
+
+    /**
+     * Constructor to prevent instantiation of this utility class.
+     */
+    private ToeplitzSolver() {
+    }
+
+    /**
+     * Solves A * x = y, where A is a general (not necessarily symmetric) square Toeplitz matrix.
+     *
+     * @param r values of the Toeplitz matrix, where {@code r[N - 1 + i - j] = A[i][j]}. Its length must be exactly
+     *          {@code 2 * N - 1}, being N the length of y. Not modified.
+     * @param y right-hand side. It must contain at least 1 value. Not modified, unless it is the same array as x.
+     * @param x array where the solution is stored. It must have the same length as y, and it can be the same array as
+     *          y, but not the same array as r. If it is y, its original values are also lost when a
+     *          SingularMatrixException is thrown.
+     * @throws WrongSizeException      if y is empty or the length of r or x is not valid. Then, x is not modified.
+     * @throws SingularMatrixException if any leading principal minor of A is zero up to rounding errors, which does
+     *                                 not necessarily mean that A is singular. Contents of x are then unspecified.
+     */
+    public static void solve(final double[] r, final double[] y, final double[] x)
+            throws WrongSizeException, SingularMatrixException {
+<span class="fc" id="L119">        final var n = y.length;</span>
+<span class="fc" id="L120">        checkSizes(n, x.length);</span>
+<span class="fc bfc" id="L121" title="All 2 branches covered.">        if (r.length != 2L * n - 1L) {</span>
+<span class="fc" id="L122">            throw new WrongSizeException(INVALID_GENERAL_LENGTH);</span>
+        }
+
+        // position of the main diagonal value
+<span class="fc" id="L126">        final var c = n - 1;</span>
+<span class="fc" id="L127">        checkDiagonal(r[c]);</span>
+<span class="fc" id="L128">        x[0] = y[0] / r[c];</span>
+<span class="fc bfc" id="L129" title="All 2 branches covered.">        if (n == 1) {</span>
+<span class="fc" id="L130">            return;</span>
+        }
+
+        // g and h are the auxiliary vectors obtained from the rows and columns of A, respectively
+<span class="fc" id="L134">        final var g = new double[c];</span>
+<span class="fc" id="L135">        final var h = new double[c];</span>
+<span class="fc" id="L136">        g[0] = r[c - 1] / r[c];</span>
+<span class="fc" id="L137">        h[0] = r[c + 1] / r[c];</span>
+
+<span class="fc bfc" id="L139" title="All 2 branches covered.">        for (var s = 1; s &lt; n; s++) {</span>
+            // extend the solution from size s to size s + 1
+<span class="fc" id="L141">            var d = -r[c];</span>
+<span class="fc" id="L142">            var scale = Math.abs(d);</span>
+<span class="fc" id="L143">            var xs = -y[s];</span>
+<span class="fc bfc" id="L144" title="All 2 branches covered.">            for (var j = 0; j &lt; s; j++) {</span>
+<span class="fc" id="L145">                final var term = r[c + s - j] * g[s - 1 - j];</span>
+<span class="fc" id="L146">                d += term;</span>
+<span class="fc" id="L147">                scale += Math.abs(term);</span>
+<span class="fc" id="L148">                xs += r[c + s - j] * x[j];</span>
+            }
+<span class="fc" id="L150">            checkMinor(d, scale, s + 1);</span>
+<span class="fc" id="L151">            xs /= d;</span>
+<span class="fc" id="L152">            extendSolution(x, g, s, xs);</span>
+
+<span class="fc bfc" id="L154" title="All 2 branches covered.">            if (s &lt; c) {</span>
+                // extend auxiliary vectors from size s to size s + 1
+<span class="fc" id="L156">                var gs = -r[c - s - 1];</span>
+<span class="fc" id="L157">                var hs = -r[c + s + 1];</span>
+<span class="fc bfc" id="L158" title="All 2 branches covered.">                for (var j = 0; j &lt; s; j++) {</span>
+<span class="fc" id="L159">                    gs += r[c + j - s] * g[j];</span>
+<span class="fc" id="L160">                    hs += r[c + s - j] * h[j];</span>
+                }
+<span class="fc" id="L162">                extendAuxiliary(g, h, s, gs / d, hs / d);</span>
+            }
+        }
+<span class="fc" id="L165">    }</span>
+
+    /**
+     * Solves A * x = y, where A is a general (not necessarily symmetric) square Toeplitz matrix.
+     *
+     * @param r values of the Toeplitz matrix, where {@code r[N - 1 + i - j] = A[i][j]}. Its length must be exactly
+     *          {@code 2 * N - 1}, being N the length of y. Not modified.
+     * @param y right-hand side. It must contain at least 1 value. Not modified.
+     * @return a new array containing the solution.
+     * @throws WrongSizeException      if y is empty or the length of r is not valid.
+     * @throws SingularMatrixException if any leading principal minor of A is zero up to rounding errors, which does
+     *                                 not necessarily mean that A is singular.
+     */
+    public static double[] solve(final double[] r, final double[] y)
+            throws WrongSizeException, SingularMatrixException {
+<span class="fc" id="L180">        final var x = new double[y.length];</span>
+<span class="fc" id="L181">        solve(r, y, x);</span>
+<span class="fc" id="L182">        return x;</span>
+    }
+
+    /**
+     * Solves A * x = y, where A is a symmetric Toeplitz matrix. This method requires fewer operations and half of the
+     * additional memory of {@link #solve(double[], double[], double[])}.
+     *
+     * @param r values of the first column of the Toeplitz matrix, where {@code r[|i - j|] = A[i][j]}. It must have the
+     *          same length as y. Not modified.
+     * @param y right-hand side. It must contain at least 1 value. Not modified, unless it is the same array as x.
+     * @param x array where the solution is stored. It must have the same length as y, and it can be the same array as
+     *          y, but not the same array as r. If it is y, its original values are also lost when a
+     *          SingularMatrixException is thrown.
+     * @throws WrongSizeException      if y is empty or the length of r or x is not valid. Then, x is not modified.
+     * @throws SingularMatrixException if any leading principal minor of A is zero up to rounding errors, which does
+     *                                 not necessarily mean that A is singular. Contents of x are then unspecified.
+     */
+    public static void solveSymmetric(final double[] r, final double[] y, final double[] x)
+            throws WrongSizeException, SingularMatrixException {
+<span class="fc" id="L201">        final var n = y.length;</span>
+<span class="fc" id="L202">        checkSizes(n, x.length);</span>
+<span class="fc bfc" id="L203" title="All 2 branches covered.">        if (r.length != n) {</span>
+<span class="fc" id="L204">            throw new WrongSizeException(INVALID_SYMMETRIC_LENGTH);</span>
+        }
+
+<span class="fc" id="L207">        checkDiagonal(r[0]);</span>
+<span class="fc" id="L208">        x[0] = y[0] / r[0];</span>
+<span class="fc bfc" id="L209" title="All 2 branches covered.">        if (n == 1) {</span>
+<span class="fc" id="L210">            return;</span>
+        }
+
+        // because of symmetry, both auxiliary vectors are equal
+<span class="fc" id="L214">        final var g = new double[n - 1];</span>
+<span class="fc" id="L215">        g[0] = r[1] / r[0];</span>
+
+<span class="fc bfc" id="L217" title="All 2 branches covered.">        for (var s = 1; s &lt; n; s++) {</span>
+            // extend the solution from size s to size s + 1
+<span class="fc" id="L219">            var d = -r[0];</span>
+<span class="fc" id="L220">            var scale = Math.abs(d);</span>
+<span class="fc" id="L221">            var xs = -y[s];</span>
+<span class="fc bfc" id="L222" title="All 2 branches covered.">            for (var j = 0; j &lt; s; j++) {</span>
+<span class="fc" id="L223">                final var term = r[s - j] * g[s - 1 - j];</span>
+<span class="fc" id="L224">                d += term;</span>
+<span class="fc" id="L225">                scale += Math.abs(term);</span>
+<span class="fc" id="L226">                xs += r[s - j] * x[j];</span>
+            }
+<span class="fc" id="L228">            checkMinor(d, scale, s + 1);</span>
+<span class="fc" id="L229">            xs /= d;</span>
+<span class="fc" id="L230">            extendSolution(x, g, s, xs);</span>
+
+<span class="fc bfc" id="L232" title="All 2 branches covered.">            if (s &lt; n - 1) {</span>
+                // extend auxiliary vector from size s to size s + 1
+<span class="fc" id="L234">                var gs = -r[s + 1];</span>
+<span class="fc bfc" id="L235" title="All 2 branches covered.">                for (var j = 0; j &lt; s; j++) {</span>
+<span class="fc" id="L236">                    gs += r[s - j] * g[j];</span>
+                }
+<span class="fc" id="L238">                extendAuxiliary(g, s, gs / d);</span>
+            }
+        }
+<span class="fc" id="L241">    }</span>
+
+    /**
+     * Solves A * x = y, where A is a symmetric Toeplitz matrix.
+     *
+     * @param r values of the first column of the Toeplitz matrix, where {@code r[|i - j|] = A[i][j]}. It must have the
+     *          same length as y. Not modified.
+     * @param y right-hand side. It must contain at least 1 value. Not modified.
+     * @return a new array containing the solution.
+     * @throws WrongSizeException      if y is empty or the length of r is not valid.
+     * @throws SingularMatrixException if any leading principal minor of A is zero up to rounding errors, which does
+     *                                 not necessarily mean that A is singular.
+     */
+    public static double[] solveSymmetric(final double[] r, final double[] y)
+            throws WrongSizeException, SingularMatrixException {
+<span class="fc" id="L256">        final var x = new double[y.length];</span>
+<span class="fc" id="L257">        solveSymmetric(r, y, x);</span>
+<span class="fc" id="L258">        return x;</span>
+    }
+
+    /**
+     * Extends the solution of the system of size s to the one of size s + 1.
+     *
+     * @param x  solution to be extended.
+     * @param g  auxiliary vector of size s obtained from the rows of the matrix.
+     * @param s  current size.
+     * @param xs value to be set at position s of the solution.
+     */
+    private static void extendSolution(final double[] x, final double[] g, final int s, final double xs) {
+<span class="fc bfc" id="L270" title="All 2 branches covered.">        for (var j = 0; j &lt; s; j++) {</span>
+<span class="fc" id="L271">            x[j] -= xs * g[s - 1 - j];</span>
+        }
+<span class="fc" id="L273">        x[s] = xs;</span>
+<span class="fc" id="L274">    }</span>
+
+    /**
+     * Extends both auxiliary vectors from size s to size s + 1, in place. Since each element is updated using the
+     * previous value of the opposite element of the other vector, opposite elements are updated simultaneously. For odd
+     * sizes, the middle element is its own opposite, and is set twice to the same value.
+     *
+     * @param g  auxiliary vector obtained from the rows of the matrix.
+     * @param h  auxiliary vector obtained from the columns of the matrix.
+     * @param s  current size.
+     * @param gs value to be set at position s of g.
+     * @param hs value to be set at position s of h.
+     */
+    private static void extendAuxiliary(
+            final double[] g, final double[] h, final int s, final double gs, final double hs) {
+<span class="fc bfc" id="L289" title="All 2 branches covered.">        for (var j = 0; 2 * j &lt; s; j++) {</span>
+<span class="fc" id="L290">            final var k = s - 1 - j;</span>
+<span class="fc" id="L291">            final var gj = g[j];</span>
+<span class="fc" id="L292">            final var gk = g[k];</span>
+<span class="fc" id="L293">            final var hj = h[j];</span>
+<span class="fc" id="L294">            final var hk = h[k];</span>
+<span class="fc" id="L295">            g[j] = gj - gs * hk;</span>
+<span class="fc" id="L296">            g[k] = gk - gs * hj;</span>
+<span class="fc" id="L297">            h[j] = hj - hs * gk;</span>
+<span class="fc" id="L298">            h[k] = hk - hs * gj;</span>
+        }
+<span class="fc" id="L300">        g[s] = gs;</span>
+<span class="fc" id="L301">        h[s] = hs;</span>
+<span class="fc" id="L302">    }</span>
+
+    /**
+     * Extends the only auxiliary vector needed for symmetric matrices from size s to size s + 1, in place. Opposite
+     * elements are updated simultaneously. For odd sizes, the middle element is its own opposite, and is set twice to
+     * the same value.
+     *
+     * @param g  auxiliary vector.
+     * @param s  current size.
+     * @param gs value to be set at position s of g.
+     */
+    private static void extendAuxiliary(final double[] g, final int s, final double gs) {
+<span class="fc bfc" id="L314" title="All 2 branches covered.">        for (var j = 0; 2 * j &lt; s; j++) {</span>
+<span class="fc" id="L315">            final var k = s - 1 - j;</span>
+<span class="fc" id="L316">            final var gj = g[j];</span>
+<span class="fc" id="L317">            final var gk = g[k];</span>
+<span class="fc" id="L318">            g[j] = gj - gs * gk;</span>
+<span class="fc" id="L319">            g[k] = gk - gs * gj;</span>
+        }
+<span class="fc" id="L321">        g[s] = gs;</span>
+<span class="fc" id="L322">    }</span>
+
+    /**
+     * Checks lengths of the right-hand side and the solution.
+     *
+     * @param n              length of the right-hand side.
+     * @param solutionLength length of the solution.
+     * @throws WrongSizeException if right-hand side is empty or lengths are different.
+     */
+    private static void checkSizes(final int n, final int solutionLength) throws WrongSizeException {
+<span class="fc bfc" id="L332" title="All 2 branches covered.">        if (n &lt; 1) {</span>
+<span class="fc" id="L333">            throw new WrongSizeException(EMPTY_SYSTEM);</span>
+        }
+<span class="fc bfc" id="L335" title="All 2 branches covered.">        if (solutionLength != n) {</span>
+<span class="fc" id="L336">            throw new WrongSizeException(INVALID_SOLUTION_LENGTH);</span>
+        }
+<span class="fc" id="L338">    }</span>
+
+    /**
+     * Checks the value on the main diagonal, which is the leading principal minor of size 1.
+     *
+     * @param value value to be checked.
+     * @throws SingularMatrixException if value is zero.
+     */
+    private static void checkDiagonal(final double value) throws SingularMatrixException {
+<span class="fc bfc" id="L347" title="All 2 branches covered.">        if (value == 0.0) {</span>
+<span class="fc" id="L348">            throw new SingularMatrixException(ZERO_LEADING_MINOR);</span>
+        }
+<span class="fc" id="L350">    }</span>
+
+    /**
+     * Checks a denominator of the recursion, which is zero when a leading principal minor of the matrix is zero.
+     * Because of rounding errors, the computed denominator is usually not exactly zero in that case, so it is compared
+     * with the magnitude of the terms that were accumulated to obtain it.
+     *
+     * @param denominator denominator to be checked.
+     * @param scale       sum of absolute values of the accumulated terms. Always larger than zero, since it includes
+     *                    the value on the main diagonal.
+     * @param terms       number of accumulated terms.
+     * @throws SingularMatrixException if denominator is zero up to rounding errors.
+     */
+    private static void checkMinor(final double denominator, final double scale, final int terms)
+            throws SingularMatrixException {
+        // the ratio is NaN for NaN or infinite values, which are then propagated to the solution
+<span class="fc bfc" id="L366" title="All 2 branches covered.">        if (Math.abs(denominator) / scale &lt;= RELATIVE_TOLERANCE * terms) {</span>
+<span class="fc" id="L367">            throw new SingularMatrixException(ZERO_LEADING_MINOR);</span>
+        }
+<span class="fc" id="L369">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

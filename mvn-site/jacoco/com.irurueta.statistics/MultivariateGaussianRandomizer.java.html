@@ -1,0 +1,493 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>MultivariateGaussianRandomizer.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">com.irurueta:irurueta-algebra</a> &gt; <a href="index.source.html" class="el_package">com.irurueta.statistics</a> &gt; <span class="el_source">MultivariateGaussianRandomizer.java</span></div><h1>MultivariateGaussianRandomizer.java</h1><pre class="source lang-java linenums">/*
+ * Copyright (C) 2016 Alberto Irurueta Carro (alberto@irurueta.com)
+ *
+ * Licensed under the Apache License, Version 2.0 (the &quot;License&quot;);
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *         http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an &quot;AS IS&quot; BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.irurueta.statistics;
+
+import com.irurueta.algebra.AlgebraException;
+import com.irurueta.algebra.CholeskyDecomposer;
+import com.irurueta.algebra.Matrix;
+import com.irurueta.algebra.Utils;
+import com.irurueta.algebra.WrongSizeException;
+import java.util.Random;
+
+/**
+ * Generates pseudo-random values following a multivariate Gaussian distribution
+ * having the specified mean and covariance. By default, mean is equal to zero
+ * and the covariance is equal to the identity (unitary standard deviation).
+ * &lt;p&gt;
+ * Samples are generated as {@code x = mean + L * z}, where {@code L} is the lower
+ * triangular Cholesky factor of the covariance and {@code z} contains independent
+ * standard Gaussian values.
+ * &lt;p&gt;
+ * Mean and covariance are copied when they are set and when they are returned, so
+ * they are never shared with the caller.
+ */
+public class MultivariateGaussianRandomizer {
+
+    /**
+     * Error message: number of dimensions must be greater than zero.
+     */
+    private static final String DIMENSIONS_MUST_BE_POSITIVE = &quot;number of dimensions must be greater than zero&quot;;
+
+    /**
+     * Error message: mean and covariance must have the same size.
+     */
+    private static final String MEAN_MUST_MATCH_COVARIANCE = &quot;mean must have same covariance size&quot;;
+
+    /**
+     * Contains mean values to be used for random value generation.
+     */
+    private double[] mean;
+
+    /**
+     * Covariance matrix.
+     */
+    private Matrix covariance;
+
+    /**
+     * Lower triangular Cholesky decomposition of covariance matrix.
+     */
+    private Matrix l;
+
+    /**
+     * Generates the independent standard Gaussian values (zero mean and unitary
+     * standard deviation) that are transformed into multivariate samples.
+     */
+    private final GaussianRandomizer gaussianRandomizer;
+
+    /**
+     * Constructor.
+     * Uses one dimension, zero mean and unitary variance.
+     */
+    public MultivariateGaussianRandomizer() {
+<span class="fc" id="L76">        this(new Random());</span>
+<span class="fc" id="L77">    }</span>
+
+    /**
+     * Constructor.
+     * Because neither mean nor covariance are provided, one dimension, zero mean
+     * and unitary variance will be used instead.
+     *
+     * @param internalRandom internal random instance in charge of generating
+     *                       pseudo-random values.
+     * @throws NullPointerException thrown if provided internal random is null.
+     */
+    public MultivariateGaussianRandomizer(final Random internalRandom) {
+<span class="fc" id="L89">        this(internalRandom, 1);</span>
+<span class="fc" id="L90">    }</span>
+
+    /**
+     * Constructor.
+     * Uses zero mean and identity covariance.
+     *
+     * @param dims number of dimensions.
+     * @throws IllegalArgumentException if provided number of dimensions is zero or
+     *                                  negative.
+     */
+    public MultivariateGaussianRandomizer(final int dims) {
+<span class="fc" id="L101">        this(new Random(), dims);</span>
+<span class="fc" id="L102">    }</span>
+
+    /**
+     * Constructor.
+     * Uses zero mean and identity covariance.
+     *
+     * @param internalRandom internal random instance in charge of generating
+     *                       pseudo-random values.
+     * @param dims           number of dimensions.
+     * @throws IllegalArgumentException if provided number of dimensions is zero or
+     *                                  negative.
+     * @throws NullPointerException     thrown if provided internal random is null.
+     */
+<span class="fc" id="L115">    public MultivariateGaussianRandomizer(final Random internalRandom, final int dims) {</span>
+<span class="fc" id="L116">        gaussianRandomizer = new GaussianRandomizer(internalRandom);</span>
+<span class="fc bfc" id="L117" title="All 2 branches covered.">        if (dims &lt;= 0) {</span>
+<span class="fc" id="L118">            throw new IllegalArgumentException(DIMENSIONS_MUST_BE_POSITIVE);</span>
+        }
+
+<span class="fc" id="L121">        mean = new double[dims];</span>
+        try {
+<span class="fc" id="L123">            covariance = Matrix.identity(dims, dims);</span>
+<span class="fc" id="L124">            l = Matrix.identity(dims, dims);</span>
+<span class="nc" id="L125">        } catch (final WrongSizeException e) {</span>
+<span class="nc" id="L126">            throw new IllegalStateException(e);</span>
+<span class="fc" id="L127">        }</span>
+<span class="fc" id="L128">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param mean       mean to be set.
+     * @param covariance covariance to be set.
+     * @throws WrongSizeException               if mean length is not compatible with
+     *                                          covariance size. Mean length must be equal to size of square covariance
+     *                                          matrix.
+     * @throws InvalidCovarianceMatrixException if provided covariance matrix is
+     *                                          not finite, symmetric and positive definite.
+     */
+    public MultivariateGaussianRandomizer(final double[] mean, final Matrix covariance)
+            throws WrongSizeException, InvalidCovarianceMatrixException {
+<span class="fc" id="L143">        this(new Random(), mean, covariance);</span>
+<span class="fc" id="L144">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param internalRandom internal random instance in charge of generating
+     *                       pseudo-random values.
+     * @param mean           mean to be set.
+     * @param covariance     covariance to be set.
+     * @throws WrongSizeException               if mean length is not compatible with
+     *                                          covariance size. Mean length must be equal to size of square covariance
+     *                                          matrix.
+     * @throws InvalidCovarianceMatrixException if provided covariance matrix is
+     *                                          not finite, symmetric and positive definite.
+     * @throws NullPointerException             thrown if provided internal random is null.
+     */
+    public MultivariateGaussianRandomizer(
+            final Random internalRandom, final double[] mean, final Matrix covariance) throws WrongSizeException,
+<span class="fc" id="L162">            InvalidCovarianceMatrixException {</span>
+<span class="fc" id="L163">        gaussianRandomizer = new GaussianRandomizer(internalRandom);</span>
+<span class="fc" id="L164">        setMeanAndCovariance(mean, covariance);</span>
+<span class="fc" id="L165">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param distribution distribution whose mean and covariance will be used.
+     * @throws WrongSizeException               if mean and covariance of provided
+     *                                          distribution have different sizes.
+     * @throws InvalidCovarianceMatrixException if covariance of provided distribution
+     *                                          is not finite, symmetric and positive definite.
+     * @throws NullPointerException             if provided distribution is null.
+     */
+    public MultivariateGaussianRandomizer(final MultivariateNormalDist distribution)
+            throws WrongSizeException, InvalidCovarianceMatrixException {
+<span class="fc" id="L179">        this(new Random(), distribution);</span>
+<span class="fc" id="L180">    }</span>
+
+    /**
+     * Constructor.
+     *
+     * @param internalRandom internal random instance in charge of generating
+     *                       pseudo-random values.
+     * @param distribution   distribution whose mean and covariance will be used.
+     * @throws WrongSizeException               if mean and covariance of provided
+     *                                          distribution have different sizes.
+     * @throws InvalidCovarianceMatrixException if covariance of provided distribution
+     *                                          is not finite, symmetric and positive definite.
+     * @throws NullPointerException             if provided internal random or distribution
+     *                                          is null.
+     */
+    public MultivariateGaussianRandomizer(final Random internalRandom, final MultivariateNormalDist distribution)
+            throws WrongSizeException, InvalidCovarianceMatrixException {
+<span class="fc" id="L197">        this(internalRandom, distribution.getMean(), distribution.getCovariance());</span>
+<span class="fc" id="L198">    }</span>
+
+    /**
+     * Returns internal instance in charge of generating pseudo-random values.
+     *
+     * @return instance in charge of generating pseudo-random values.
+     */
+    public Random getInternalRandom() {
+<span class="fc" id="L206">        return gaussianRandomizer.getInternalRandom();</span>
+    }
+
+    /**
+     * Sets internal instance in charge of generating pseudo-random values. Secure
+     * instances can be used if the generated values need to be ensured &quot;more&quot;
+     * random at the expense of higher computational cost.
+     *
+     * @param internalRandom instance in charge of generating pseudo-random values.
+     * @throws NullPointerException if provided value is null.
+     */
+    public void setInternalRandom(final Random internalRandom) {
+<span class="fc" id="L218">        gaussianRandomizer.setInternalRandom(internalRandom);</span>
+<span class="fc" id="L219">    }</span>
+
+    /**
+     * Sets the seed of the internal random instance.
+     * Whenever the same seed is used with the same mean and covariance, the
+     * generated sequence of samples will be the same (unless the internal instance
+     * is a {@link java.security.SecureRandom}).
+     *
+     * @param seed value to be used as seed.
+     * @throws UnsupportedOperationException if the internal random instance does not
+     *                                       support setting a seed, such as
+     *                                       {@link java.util.concurrent.ThreadLocalRandom}.
+     */
+    public void setSeed(final long seed) {
+<span class="fc" id="L233">        gaussianRandomizer.setSeed(seed);</span>
+<span class="fc" id="L234">    }</span>
+
+    /**
+     * Returns number of dimensions of generated samples.
+     *
+     * @return number of dimensions.
+     */
+    public int getDimensions() {
+<span class="fc" id="L242">        return mean.length;</span>
+    }
+
+    /**
+     * Returns mean value to be used for Gaussian random value generation.
+     *
+     * @return a copy of the mean value.
+     */
+    public double[] getMean() {
+<span class="fc" id="L251">        return mean.clone();</span>
+    }
+
+    /**
+     * Sets mean value to be used for Gaussian random value generation, and keeps
+     * current covariance.
+     * To change the number of dimensions use
+     * {@link #setMeanAndCovariance(double[], Matrix)} instead.
+     *
+     * @param mean mean to be set. Its values are copied.
+     * @throws WrongSizeException if mean length is not equal to current number of
+     *                            dimensions. This instance is left unmodified.
+     */
+    public void setMean(final double[] mean) throws WrongSizeException {
+<span class="fc bfc" id="L265" title="All 2 branches covered.">        if (mean.length != this.mean.length) {</span>
+<span class="fc" id="L266">            throw new WrongSizeException(MEAN_MUST_MATCH_COVARIANCE);</span>
+        }
+<span class="fc" id="L268">        this.mean = mean.clone();</span>
+<span class="fc" id="L269">    }</span>
+
+    /**
+     * Returns covariance to be used for Gaussian random value generation.
+     *
+     * @return a copy of the covariance.
+     */
+    public Matrix getCovariance() {
+<span class="fc" id="L277">        return new Matrix(covariance);</span>
+    }
+
+    /**
+     * Sets covariance to be used for Gaussian random value generation, and keeps
+     * current mean.
+     * To change the number of dimensions use
+     * {@link #setMeanAndCovariance(double[], Matrix)} instead.
+     * If an exception is thrown, this instance is left unmodified.
+     *
+     * @param covariance covariance to be set. Its values are copied.
+     * @throws WrongSizeException               if covariance is not a square matrix having
+     *                                          the current number of dimensions.
+     * @throws InvalidCovarianceMatrixException if provided covariance matrix is
+     *                                          not finite, symmetric and positive definite.
+     */
+    public void setCovariance(final Matrix covariance) throws WrongSizeException, InvalidCovarianceMatrixException {
+<span class="fc" id="L294">        setMeanAndCovariance(mean, covariance);</span>
+<span class="fc" id="L295">    }</span>
+
+    /**
+     * Sets mean and covariance to generate multivariate Gaussian random values.
+     * If an exception is thrown, this instance is left unmodified.
+     *
+     * @param newMean       mean to be set. Its values are copied.
+     * @param newCovariance covariance to be set. Its values are copied.
+     * @throws WrongSizeException               if mean length is not compatible with
+     *                                          covariance size. Mean length must be equal to size of square covariance
+     *                                          matrix.
+     * @throws InvalidCovarianceMatrixException if provided covariance matrix is
+     *                                          not finite, symmetric and positive definite.
+     */
+    public final void setMeanAndCovariance(final double[] newMean, final Matrix newCovariance)
+            throws WrongSizeException, InvalidCovarianceMatrixException {
+<span class="fc" id="L311">        final var length = newMean.length;</span>
+<span class="pc bpc" id="L312" title="1 of 4 branches missed.">        if (newCovariance.getRows() != length || newCovariance.getColumns() != length) {</span>
+<span class="fc" id="L313">            throw new WrongSizeException(MEAN_MUST_MATCH_COVARIANCE);</span>
+        }
+
+<span class="fc" id="L316">        final var newL = choleskyFactor(newCovariance);</span>
+
+<span class="fc" id="L318">        mean = newMean.clone();</span>
+<span class="fc" id="L319">        covariance = new Matrix(newCovariance);</span>
+<span class="fc" id="L320">        l = newL;</span>
+<span class="fc" id="L321">    }</span>
+
+    /**
+     * Returns the distribution followed by generated values.
+     *
+     * @return a new distribution having a copy of current mean and covariance.
+     */
+    public MultivariateNormalDist getDistribution() {
+<span class="fc" id="L329">        final var result = new MultivariateNormalDist();</span>
+<span class="fc" id="L330">        getDistribution(result);</span>
+<span class="fc" id="L331">        return result;</span>
+    }
+
+    /**
+     * Stores current mean and covariance into provided distribution.
+     *
+     * @param result distribution where a copy of current mean and covariance will be
+     *               stored.
+     * @throws NullPointerException if provided distribution is null.
+     */
+    public void getDistribution(final MultivariateNormalDist result) {
+        try {
+            // covariance has already been validated
+<span class="fc" id="L344">            result.setMeanAndCovariance(getMean(), covariance, false);</span>
+<span class="nc" id="L345">        } catch (final InvalidCovarianceMatrixException e) {</span>
+<span class="nc" id="L346">            throw new IllegalStateException(e);</span>
+<span class="fc" id="L347">        }</span>
+<span class="fc" id="L348">    }</span>
+
+    /**
+     * Sets mean and covariance from provided distribution. The number of dimensions
+     * might change.
+     * Later changes in provided distribution do not affect this instance.
+     * If an exception is thrown, this instance is left unmodified.
+     *
+     * @param distribution distribution whose mean and covariance will be used.
+     * @throws WrongSizeException               if mean and covariance of provided
+     *                                          distribution have different sizes.
+     * @throws InvalidCovarianceMatrixException if covariance of provided distribution
+     *                                          is not finite, symmetric and positive definite, which can happen if
+     *                                          its validation was disabled.
+     * @throws NullPointerException             if provided distribution is null.
+     */
+    public void setDistribution(final MultivariateNormalDist distribution)
+            throws WrongSizeException, InvalidCovarianceMatrixException {
+<span class="fc" id="L366">        setMeanAndCovariance(distribution.getMean(), distribution.getCovariance());</span>
+<span class="fc" id="L367">    }</span>
+
+    /**
+     * Generate next set of multivariate Gaussian random values having current
+     * mean and covariance of this instance.
+     *
+     * @param values array where generated random values will be stored.
+     * @throws IllegalArgumentException if provided array length does not have the same length
+     *                                  as provided mean array.
+     */
+    public void next(final double[] values) {
+<span class="fc" id="L378">        final var n = values.length;</span>
+
+<span class="fc bfc" id="L380" title="All 2 branches covered.">        if (n != mean.length) {</span>
+<span class="fc" id="L381">            throw new IllegalArgumentException(&quot;values must have mean length&quot;);</span>
+        }
+
+        // generate initial Gaussian values with zero mean and unitary standard
+        // deviation
+<span class="fc" id="L386">        final var tmp = new double[n];</span>
+<span class="fc" id="L387">        gaussianRandomizer.fill(tmp);</span>
+
+        // multiply square root of covariance (its Lower triangular Cholesky
+        // decomposition) by the generated values and add mean
+<span class="fc bfc" id="L391" title="All 2 branches covered.">        for (var i = 0; i &lt; n; i++) {</span>
+<span class="fc" id="L392">            values[i] = 0.0;</span>
+
+            // only evaluate lower triangular portion
+<span class="fc bfc" id="L395" title="All 2 branches covered.">            for (var j = 0; j &lt;= i; j++) {</span>
+<span class="fc" id="L396">                values[i] += l.getElementAt(i, j) * tmp[j];</span>
+            }
+
+            // add mean
+<span class="fc" id="L400">            values[i] += mean[i];</span>
+        }
+<span class="fc" id="L402">    }</span>
+
+    /**
+     * Generate next set of multivariate Gaussian random values having current
+     * mean and covariance of this instance.
+     *
+     * @return a new array containing generated random values.
+     */
+    public double[] next() {
+<span class="fc" id="L411">        final var values = new double[mean.length];</span>
+<span class="fc" id="L412">        next(values);</span>
+<span class="fc" id="L413">        return values;</span>
+    }
+
+    /**
+     * Generates several samples having current mean and covariance of this instance.
+     * Generated values are the same as the ones obtained by calling {@link #next()}
+     * once per sample.
+     *
+     * @param samples number of samples to generate.
+     * @return a new matrix containing one sample on each row, and as many columns as
+     * the number of dimensions.
+     * @throws IllegalArgumentException if provided number of samples is zero or
+     *                                  negative.
+     */
+    public Matrix nextSamples(final int samples) {
+<span class="fc bfc" id="L428" title="All 2 branches covered.">        if (samples &lt;= 0) {</span>
+<span class="fc" id="L429">            throw new IllegalArgumentException(&quot;number of samples must be greater than zero&quot;);</span>
+        }
+
+        try {
+<span class="fc" id="L433">            final var result = new Matrix(samples, mean.length);</span>
+<span class="fc" id="L434">            nextSamples(result);</span>
+<span class="fc" id="L435">            return result;</span>
+<span class="nc" id="L436">        } catch (final WrongSizeException e) {</span>
+<span class="nc" id="L437">            throw new IllegalStateException(e);</span>
+        }
+    }
+
+    /**
+     * Fills provided matrix with samples having current mean and covariance of this
+     * instance. One sample is generated for each row of the matrix.
+     * Generated values are the same as the ones obtained by calling {@link #next()}
+     * once per sample.
+     *
+     * @param result matrix where samples will be stored.
+     * @throws IllegalArgumentException if the number of columns of provided matrix is
+     *                                  not equal to the number of dimensions.
+     */
+    public void nextSamples(final Matrix result) {
+<span class="fc" id="L452">        final var dims = mean.length;</span>
+<span class="fc bfc" id="L453" title="All 2 branches covered.">        if (result.getColumns() != dims) {</span>
+<span class="fc" id="L454">            throw new IllegalArgumentException(&quot;number of columns must be equal to the number of dimensions&quot;);</span>
+        }
+
+<span class="fc" id="L457">        final var values = new double[dims];</span>
+<span class="fc" id="L458">        final var samples = result.getRows();</span>
+<span class="fc bfc" id="L459" title="All 2 branches covered.">        for (var i = 0; i &lt; samples; i++) {</span>
+<span class="fc" id="L460">            next(values);</span>
+<span class="fc bfc" id="L461" title="All 2 branches covered.">            for (var j = 0; j &lt; dims; j++) {</span>
+<span class="fc" id="L462">                result.setElementAt(i, j, values[j]);</span>
+            }
+        }
+<span class="fc" id="L465">    }</span>
+
+    /**
+     * Validates provided covariance and computes its Cholesky factor.
+     *
+     * @param covariance covariance to be decomposed. Must be square.
+     * @return lower triangular Cholesky factor.
+     * @throws InvalidCovarianceMatrixException if provided covariance matrix is
+     *                                          not finite, symmetric and positive definite.
+     */
+    private static Matrix choleskyFactor(final Matrix covariance) throws InvalidCovarianceMatrixException {
+<span class="fc bfc" id="L476" title="All 2 branches covered.">        if (!Utils.isFinite(covariance)) {</span>
+<span class="fc" id="L477">            throw new InvalidCovarianceMatrixException(&quot;covariance matrix must only contain finite values&quot;);</span>
+        }
+
+        try {
+<span class="fc" id="L481">            final var decomposer = new CholeskyDecomposer(covariance);</span>
+<span class="fc" id="L482">            decomposer.decompose();</span>
+<span class="fc bfc" id="L483" title="All 2 branches covered.">            if (!decomposer.isSPD()) {</span>
+<span class="fc" id="L484">                throw new InvalidCovarianceMatrixException(</span>
+                        &quot;covariance matrix must be symmetric positive definite (non singular)&quot;);
+            }
+<span class="fc" id="L487">            return decomposer.getL();</span>
+<span class="nc" id="L488">        } catch (final AlgebraException e) {</span>
+<span class="nc" id="L489">            throw new IllegalStateException(e);</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
